@@ -9,6 +9,8 @@ Open it from the schema tree: right-click a record and choose **Preview Screen L
 
 ![Screen Preview panel with a populated record](/dspf-edit/screenshots/captura4.png)
 
+To see and edit several records at the same time, see [Several previews at once](#several-previews-at-once).
+
 ## Toolbar
 
 A single, compact toolbar sits above the preview with:
@@ -27,6 +29,10 @@ A single, compact toolbar sits above the preview with:
 ## Repositioning by drag
 
 Drag any field or constant directly on the preview to reposition it. The change is written back to the DDS source immediately.
+
+Clicking an element, without dragging it, takes the source's cursor and the tree to it. The focus stays in the preview while the source is in sight.
+
+`Ctrl`/`Cmd`+`Z` undoes the last change of the source, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it, whether it was made in the preview or not. The focus goes to the source to do it, so they don't work in [Focus mode](#focus-mode).
 
 ## Adding elements from the preview
 
@@ -132,6 +138,25 @@ Both the subfile pairing and keeping overlays when switching records can be turn
 
 **Double-click anywhere on a dimmed overlay record** to switch the preview to it, the same as picking it in the tree. Works anywhere across the rows the overlay occupies, not just directly on one of its fields/constants. On a field or constant, its own record wins; on an empty spot where several overlays overlap, the one drawn on top wins.
 
+## Several previews at once
+
+Right-click a record in the schema tree and choose **Preview in New Tab** to open it in a tab of its own, without changing what the other previews show. It opens in the same editor group as the preview there already is; drag the tab to another group to have them side by side.
+
+- The **main preview**, titled **Preview: RECORD**, follows the tree: selecting a record, or one of its fields or constants, switches it to that record.
+- A record's **own tab**, titled with just the record's name, stays on that record. A record has only one: choosing **Preview in New Tab** again shows it.
+
+Every preview works the same way, and all of them edit the same source, so a change made in one shows in all of them, and there is a single list of changes to undo.
+
+- Selecting a record, field or constant in the tree shows it in the record's own tab, if it has one, or otherwise in the main preview, if it's open. The same goes for **Preview Screen Layout**, the CodeLens above the record, and double-clicking an overlay, which open the main preview when needed.
+- Clicking an element in a preview takes the source and the tree to it. The other previews don't change.
+- Each preview has its own selection, overlays and display format. The selection stays on the same elements when lines are added or removed above them, wherever that's done. The indicators that are on belong to the record, so they're the same in all its previews.
+- A command run from the tree that depends on the display size (a file with more than one `DSPSIZ` format) uses the one of the preview last shown or clicked.
+- A **Copy...** waiting for a click to place the copy is canceled if lines are added or removed in the meantime.
+
+## Working with another source
+
+A preview belongs to the source of its record. While you work with another one, it doesn't show the record and only says which source it belongs to: `CTL01 belongs to CUSTOMER.dspf: go back to that source to work with it.` Going back to that source shows it again. The main preview also switches to the other source as soon as you select one of its records in the tree.
+
 ## Windows
 
 `WINDOW` records are drawn at their real screen position and can be resized/moved directly with the mouse. The window's `WDWTITLE` is shown if present, including a second title on the bottom border (`*BOTTOM`). Windows shared via `WINDOW(record-name)` are supported.
@@ -191,8 +216,12 @@ An output-capable (`O`/`B`) field carrying an active `DFTVAL('value')` previews 
 
 **Focus** maximizes the preview so it fills the editing area, hiding the DDS source editor beside it. **Show code** brings the source editor back.
 
+It maximizes the whole editor group the preview is in, so it's shared by all the [previews](#several-previews-at-once): the ones in that group stay available as its tabs, and one side by side with it, in another group, is hidden along with the source. **⚙ Configuration**, and a menu's **☰ Commands**, can't be opened while it's on.
+
+Focus turns off on its own when VS Code brings the groups back: on switching to another group, or opening or closing one. When there is no other group to hide, it doesn't turn on, and a message says so. Maximizing or restoring the group with VS Code's own command doesn't change the button.
+
 ## Staying in sync
 
-The preview stays in sync with the schema tree selection in both directions: selecting an element in the tree highlights it in the preview, and vice versa.
+The preview stays in sync with the schema tree selection in both directions: selecting an element in the tree highlights it in the preview, and vice versa. With several previews open, see [Several previews at once](#several-previews-at-once).
 
 If you hide the Side Bar (`Ctrl`/`Cmd`+`B`) to work with the preview alone, clicking an element doesn't bring it back. The clicked element is selected in the tree the next time you show it.

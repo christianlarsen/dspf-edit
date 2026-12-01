@@ -8,6 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - More DDS features and improvements planned.
 - Bug fixes and stability enhancements.
 
+## [1.22.0] - 2026-12-01
+### Added
+- Preview: **Preview in New Tab**, on a record's right-click menu ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). It opens the record in a tab of its own, next to the preview there already is, so several records can be previewed and edited at the same time. The tab is titled with the record's name, and stays on that record; the main preview (**Preview: RECORD**) is still the one that follows the tree. Selecting a record, field or constant in the tree goes to the record's own tab when it has one. A change made in any of them shows in all of them.
+- Preview: `Ctrl`/`Cmd`+`Z` undoes the last change of the source from the preview, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it.
+
+### Changed
+- Preview: clicking an element leaves the focus in the preview while the source is in sight. The source's cursor and the tree still go to the element, but the source no longer gets the focus, which made VS Code enlarge its editor group when it was at its minimum size.
+- Preview: when working with another source, a preview says which source it belongs to, instead of showing a record of the new one that has the same name. It comes back with its source, or when another record is selected.
+- Preview: **Focus** is shared by all the previews, and doesn't turn on when there is nothing beside the preview to hide.
+- The **Configuration** and **Menu Commands** panels, when already open, are shown where they are instead of being moved beside the active editor.
+
+### Fixed
+- Preview: after adding or removing lines in the source, the selection could end up on another element. It now stays on the same one, or goes away with it.
+- Preview: after the previewed record was deleted, its elements could still be clicked although they weren't drawn.
+- Preview: **Show code** stayed on the button after VS Code had already brought the source back (by switching to another editor group, or opening or closing one), and the button went back to **Focus** after changing a color.
+
 ## [1.21.0] - 2026-11-27
 ### Added
 - Subfiles: **Subfile Messages**, on the right-click menu of a `SFLCTL` record. A window to add, change and remove the record's `SFLMSG` keywords, the messages the program shows on the message line, each with its text, response indicator and the indicators that show it. It works like **Error Messages** on a field.

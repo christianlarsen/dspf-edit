@@ -2778,12 +2778,12 @@ export class RecordPreviewPanel {
         return !record || !isSflRecordInfo(record);
     };
 
-    /** The panel's tab title: "Preview: RECORD", or "Preview: MENU (menu)" for a menu image. Pinned
-     * (📌) when it's the record's own tab, to tell it from the main one. */
+    /** The panel's tab title: "Preview: RECORD", or "Preview: MENU (menu)" for a menu image. A
+     * record's own tab only has the name, to tell it from the main one. */
     private static titleFor(recordName: string, ownTab: boolean): string {
         const document = ExtensionState.lastDdsDocument;
-        const title = document && isMenuImageDocument(document) ? `Preview: ${recordName} (menu)` : `Preview: ${recordName}`;
-        return ownTab ? `📌 ${title}` : title;
+        const name = document && isMenuImageDocument(document) ? `${recordName} (menu)` : recordName;
+        return ownTab ? name : `Preview: ${name}`;
     };
 
     /**

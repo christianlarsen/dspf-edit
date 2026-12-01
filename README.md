@@ -79,7 +79,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
   - "+ Field" / "+ Constant": click a point on the screen to add one there, with the same prompts as the tree.
   - Select one element, several (Ctrl/Cmd+click) or a whole area ("⬚ Area") to get the "⋮ Actions" menu — also on right-click: colors, attributes, copy, delete, and for a single element the same commands as the tree (rename, indicators, validity checks, keying options, editing keywords, error messages, choices...). Several elements can be aligned left, center or right.
   - "Copy Format..." copies a field or constant's colors, attributes, indicators and/or number editing; "Paste Format" applies them to the selected elements.
-  - `Delete`/`Backspace` deletes the selected elements, after confirming.
+  - `Delete`/`Backspace` deletes the selected elements, after confirming. `Ctrl`/`Cmd`+`Z` undoes the last change.
 
 **Windows**
   - `WINDOW` records are drawn at their real position, with their title (`WDWTITLE`) and border; resize and move them with the mouse. Windows shared through `WINDOW(record-name)` are supported.
@@ -93,6 +93,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 **Several records at once**
   - Overlay other records, dimmed, behind the one being previewed, to see how they compose. A subfile's two records, and the record named in `WINDOW(record-name)`, come along on their own (configurable).
   - Double-click a dimmed record to switch the preview to it.
+  - "Preview in New Tab" opens a record in a tab of its own, to see and edit several at the same time, in tabs or side by side.
 
 **The panel**
   - A compact toolbar: size, display format, overlay, indicators, add buttons.
@@ -115,7 +116,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
   - Reference File (`REF`): the database file referenced fields take their definition from.
 
 **Records**
-  - New, copy, delete, sort elements, and preview (also an inline button on the record).
+  - New, copy, delete, sort elements, and preview (also an inline button on the record), in the main preview or in a new tab.
   - Add field, add constant, add "buttons" (constants for the record's command keys).
   - Command keys and indicators, as at file level; Change Input Default for the record.
   - Overlay (`OVERLAY`) and Return Cursor Location (`RTNCSRLOC`, and `SFLCSRRRN` on subfiles), creating and deleting their hidden fields.
@@ -225,11 +226,13 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.21.0** - 2026-11-25
-- Added: **Subfile Messages** on a subfile control record, to add, change and remove its `SFLMSG` messages, with their indicators and response indicator.
-- Added: **Edit Field** is a menu with the field's name, kind, size and usage: pick only what to change. Usage can now be changed between output, input and input/output, offering to remove the keywords the new usage doesn't allow.
-- Added: **indicator sets** in the preview: save the indicators on with a name and apply them again from the "⋮" menu next to "Indicators" (which also turns them all on or off), for each record, without writing anything into the source. Each record also keeps its own indicators when switching between records.
-- Changed: keywords **Edit Field** removes now go with their indicator lines.
+**1.22.0** - 2026-12-01
+- Added: **Preview in New Tab**, to have several records previewed and edit them at the same time ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). Each tab stays on its record; the main preview still follows the tree.
+- Added: undo and redo from the preview (`Ctrl`/`Cmd`+`Z`).
+- Changed: clicking an element in the preview no longer takes the focus to the source, which could resize the editors.
+- Changed: a preview says which source it belongs to while working with another one.
+- Changed: **Focus** is shared by all the previews, and follows VS Code when it brings the source back.
+- Fixed: the selection in the preview could end up on another element after adding or removing lines in the source.
 
 ---
 
