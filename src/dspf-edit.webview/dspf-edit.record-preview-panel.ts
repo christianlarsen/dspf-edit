@@ -14,6 +14,7 @@ import { UserEditDescription, getUserEditDescription } from '../dspf-edit.utils/
 import { getOverlaySubfilePair, getOverlayKeepOnSwitch } from '../dspf-edit.utils/dspf-edit.overlay-settings';
 import { DdsTreeProvider, DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { ExtensionState } from '../dspf-edit.states/state';
+import { HiddenGroups, PREVIEW_VIEW_TYPE, canHideGroups, hideOtherGroups, isHiddenTab, previewsInSeveralGroups, restoreGroups } from './dspf-edit.focus-layout';
 import { LineChange, changesLines, shiftLine } from '../dspf-edit.utils/dspf-edit.line-shift';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { layoutSubfileInstances } from '../dspf-edit.utils/dspf-edit.subfile-layout';
@@ -1380,6 +1381,11 @@ export class RecordPreviewPanel {
     /** The editor group maximized by "focus mode", while it's on. Shared by every panel: VS Code
      * maximizes a whole group, whichever of its tabs is shown. */
     private static focusColumn: vscode.ViewColumn | undefined;
+    /** What focus mode has hidden, while it's on with previews in several groups: nothing is maximized
+     * then (see dspf-edit.focus-layout.ts). */
+    private static hiddenGroups: HiddenGroups | undefined;
+    /** Set while the groups are being hidden or put back. */
+    private static changingFocus = false;
     private static focusSubscription: vscode.Disposable | undefined;
 
     private readonly panel: vscode.WebviewPanel;
@@ -1434,7 +1440,7 @@ export class RecordPreviewPanel {
         this.activeIndicators = activeIndicatorsFor(recordName);
 
         this.panel = vscode.window.createWebviewPanel(
-            'dspfEditRecordPreview',
+            PREVIEW_VIEW_TYPE,
             RecordPreviewPanel.titleFor(recordName, ownTab),
             // Next to the previews there are already, as another tab of their group
             { viewColumn: RecordPreviewPanel.previewsColumn() ?? vscode.ViewColumn.Beside, preserveFocus: true },
@@ -1489,7 +1495,11 @@ export class RecordPreviewPanel {
                 (others.find(other => other.panel.visible) ?? others[0])?.makeActive();
             };
             if (RecordPreviewPanel.panels.size === 0) {
-                RecordPreviewPanel.setFocusColumn(undefined);
+                if (RecordPreviewPanel.hiddenGroups) {
+                    void RecordPreviewPanel.showHiddenGroups();
+                } else {
+                    RecordPreviewPanel.setFocusColumn(undefined);
+                };
             };
         });
     }
@@ -1567,7 +1577,7 @@ export class RecordPreviewPanel {
      * triggered from the tree view — need this to avoid undoing the maximize.
      */
     static isFocusModeActive(): boolean {
-        return RecordPreviewPanel.focusColumn !== undefined;
+        return RecordPreviewPanel.focusColumn !== undefined || RecordPreviewPanel.hiddenGroups !== undefined;
     };
 
     /**
@@ -3219,6 +3229,18 @@ export class RecordPreviewPanel {
      * setFocusColumn).
      */
     private async toggleFocusMode(): Promise<void> {
+        if (RecordPreviewPanel.changingFocus) {
+            return;
+        };
+        if (RecordPreviewPanel.hiddenGroups) {
+            await RecordPreviewPanel.showHiddenGroups(this);
+            return;
+        };
+        if (!RecordPreviewPanel.isFocusModeActive() && previewsInSeveralGroups() && await canHideGroups()) {
+            await this.hideGroups();
+            return;
+        };
+
         const turnOn = !RecordPreviewPanel.isFocusModeActive();
         if (turnOn && vscode.window.tabGroups.all.length < 2) {
             vscode.window.showInformationMessage('Focus hides the code beside the preview: there is nothing beside it now.');
@@ -3248,6 +3270,104 @@ export class RecordPreviewPanel {
 
         for (const panel of RecordPreviewPanel.panels) {
             panel.postFocusMode();
+        };
+    };
+
+    /**
+     * Turns focus mode on with previews in several groups: hides the groups without one, leaving every
+     * preview in sight. It goes off by itself when something hidden is brought to the front.
+     */
+    private async hideGroups(): Promise<void> {
+        const { lastDdsDocument, lastDdsEditor } = ExtensionState;
+        const shown = [...RecordPreviewPanel.panels].filter(panel => panel.panel.visible && panel !== this);
+
+        RecordPreviewPanel.changingFocus = true;
+        try {
+            const hidden = await hideOtherGroups();
+            if (!hidden) {
+                vscode.window.showInformationMessage('Focus hides the code beside the previews: there is nothing beside them now.');
+                return;
+            };
+            RecordPreviewPanel.hiddenGroups = hidden;
+
+            // The merged tabs come to the front of the group they go to
+            for (const panel of shown.filter(p => RecordPreviewPanel.panels.has(p))) {
+                panel.panel.reveal(undefined, true);
+            };
+            this.panel.reveal(undefined, false);
+            await new Promise(resolve => setTimeout(resolve, 200));
+            await this.keepWorkingWith(lastDdsDocument, lastDdsEditor);
+
+            RecordPreviewPanel.focusSubscription?.dispose();
+            const showIfUncovered = () => {
+                if (vscode.window.tabGroups.all.some(group => group.activeTab && isHiddenTab(hidden, group.activeTab))) {
+                    void RecordPreviewPanel.showHiddenGroups();
+                };
+            };
+            RecordPreviewPanel.focusSubscription = vscode.Disposable.from(
+                vscode.window.tabGroups.onDidChangeTabs(showIfUncovered),
+                vscode.window.tabGroups.onDidChangeTabGroups(showIfUncovered)
+            );
+        } finally {
+            RecordPreviewPanel.changingFocus = false;
+            for (const panel of RecordPreviewPanel.panels) {
+                panel.postFocusMode();
+            };
+        };
+    };
+
+    /**
+     * Turns focus mode off after hideGroups: puts back what it hid.
+     * @param from - The preview it's turned off from, which keeps the focus. Without one, the source gets it
+     */
+    private static async showHiddenGroups(from?: RecordPreviewPanel): Promise<void> {
+        const hidden = RecordPreviewPanel.hiddenGroups;
+        if (!hidden || RecordPreviewPanel.changingFocus) {
+            return;
+        };
+
+        const { lastDdsDocument, lastDdsEditor } = ExtensionState;
+        const shown = [...RecordPreviewPanel.panels].filter(panel => panel.panel.visible);
+        RecordPreviewPanel.changingFocus = true;
+        RecordPreviewPanel.focusSubscription?.dispose();
+        RecordPreviewPanel.focusSubscription = undefined;
+        try {
+            await restoreGroups(hidden);
+            RecordPreviewPanel.hiddenGroups = undefined;
+
+            for (const panel of shown.filter(p => RecordPreviewPanel.panels.has(p))) {
+                panel.panel.reveal(undefined, true);
+            };
+            // The source goes where the cursor was taken to while it was hidden
+            const column = lastDdsDocument && vscode.window.tabGroups.all.find(group => group.tabs.some(tab =>
+                tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === lastDdsDocument.uri.toString()))?.viewColumn;
+            if (lastDdsDocument && column) {
+                await vscode.window.showTextDocument(lastDdsDocument, { viewColumn: column, selection: lastDdsEditor?.selection });
+            };
+            if (from && RecordPreviewPanel.panels.has(from)) {
+                from.panel.reveal(undefined, false);
+            };
+        } finally {
+            RecordPreviewPanel.hiddenGroups = undefined;
+            RecordPreviewPanel.changingFocus = false;
+            for (const panel of RecordPreviewPanel.panels) {
+                panel.postFocusMode();
+            };
+        };
+    };
+
+    /**
+     * Goes back to working with a source after hiding the groups, which brings any other source among
+     * them to the front for a moment. The source's own editor is hidden: edits don't need it, and it
+     * keeps the cursor for when it's shown again.
+     */
+    private async keepWorkingWith(document: vscode.TextDocument | undefined, editor: vscode.TextEditor | undefined): Promise<void> {
+        const changed = ExtensionState.lastDdsDocument !== document;
+        ExtensionState.lastDdsDocument = document;
+        ExtensionState.lastDdsEditor = editor;
+        if (changed && document) {
+            ExtensionState.clearTimeout();
+            this.forceReparse(document);
         };
     };
 
