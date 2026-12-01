@@ -98,7 +98,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 **The panel**
   - A compact toolbar: size, display format, overlay, indicators, add buttons.
   - Stays in sync with the structure tree, in both directions.
-  - "Focus" makes the preview fill the editing area; "Show code" brings the source back.
+  - "Focus" makes the preview, or several side by side, fill the editing area; "Show code" brings the source back.
   - "? Manual" opens the manual's guide for what you're previewing (windows, subfiles, the preview itself).
 
 📖 Manual: [Screen Preview](https://christianlarsen.github.io/dspf-edit/guides/screen-preview/) · [Windows](https://christianlarsen.github.io/dspf-edit/guides/windows/) · [Subfiles](https://christianlarsen.github.io/dspf-edit/guides/subfiles/) · [Multiple display sizes](https://christianlarsen.github.io/dspf-edit/guides/display-sizes/)
@@ -231,7 +231,7 @@ See the full changelog [here](./CHANGELOG.md).
 - Added: undo and redo from the preview (`Ctrl`/`Cmd`+`Z`).
 - Changed: clicking an element in the preview no longer takes the focus to the source, which could resize the editors.
 - Changed: a preview says which source it belongs to while working with another one.
-- Changed: **Focus** is shared by all the previews, and follows VS Code when it brings the source back.
+- Changed: **Focus** keeps every preview in sight when they're side by side, hiding only the rest. It's shared by all of them, and follows VS Code when it brings the source back.
 - Fixed: the selection in the preview could end up on another element after adding or removing lines in the source.
 
 ---

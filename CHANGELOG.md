@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Preview: clicking an element leaves the focus in the preview while the source is in sight. The source's cursor and the tree still go to the element, but the source no longer gets the focus, which made VS Code enlarge its editor group when it was at its minimum size.
 - Preview: when working with another source, a preview says which source it belongs to, instead of showing a record of the new one that has the same name. It comes back with its source, or when another record is selected.
+- Preview: with previews in several editor groups, **Focus** keeps them all in sight, to edit in any of them, and hides every other group. The source and whatever else was in those groups wait as tabs behind one of the previews, and **Show code** puts them back where they were, with the sizes they had.
 - Preview: **Focus** is shared by all the previews, and doesn't turn on when there is nothing beside the preview to hide.
 - The **Configuration** and **Menu Commands** panels, when already open, are shown where they are instead of being moved beside the active editor.
 

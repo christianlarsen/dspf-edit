@@ -216,9 +216,23 @@ An output-capable (`O`/`B`) field carrying an active `DFTVAL('value')` previews 
 
 **Focus** maximizes the preview so it fills the editing area, hiding the DDS source editor beside it. **Show code** brings the source editor back.
 
-It maximizes the whole editor group the preview is in, so it's shared by all the [previews](#several-previews-at-once): the ones in that group stay available as its tabs, and one side by side with it, in another group, is hidden along with the source. **⚙ Configuration**, and a menu's **☰ Commands**, can't be opened while it's on.
+It's shared by all the [previews](#several-previews-at-once): its button says the same in every one of them. **⚙ Configuration**, and a menu's **☰ Commands**, can't be opened from the preview while it's on. Clicking an element in a preview or in the tree doesn't bring the source back; its cursor goes there, and is there when the code is shown again.
 
-Focus turns off on its own when VS Code brings the groups back: on switching to another group, or opening or closing one. When there is no other group to hide, it doesn't turn on, and a message says so. Maximizing or restoring the group with VS Code's own command doesn't change the button.
+When there is nothing beside the previews to hide, Focus doesn't turn on, and a message says so.
+
+### With the previews in one group
+
+With one preview, or several as tabs of the same editor group, Focus maximizes that group.
+
+It turns off on its own when VS Code brings the other groups back: on switching to another group, or opening or closing one. Maximizing or restoring the group with VS Code's own command doesn't change the button.
+
+### With previews side by side
+
+With previews in several editor groups, Focus keeps all of them in sight, sharing the space equally, so you can edit in any of them. Every group without a preview is hidden. Its tabs, the source's among them, wait behind one of the previews: you'll see them next to its tab.
+
+**Show code** puts each tab back in its group, with the sizes the groups had. Bringing one of the hidden tabs to the front does the same, and so does closing the preview that covers it. Closing any other preview leaves Focus on with the ones left. If the previews' groups have changed in the meantime, what was hidden goes back into a single group on the left.
+
+With more than 8 editor groups, or with editors in other VS Code windows, Focus maximizes only the group of the preview it's clicked in.
 
 ## Staying in sync
 
