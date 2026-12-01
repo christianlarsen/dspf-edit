@@ -87,4 +87,4 @@ For a `WINDOW` record, **Change Window Position** moves the window without chang
 
 Opens the [Screen Preview](/dspf-edit/guides/screen-preview/) for this record — also available as an inline button on the record node.
 
-**Preview in New Tab** opens it in a tab of its own, to have several records open at once. See [Several previews at once](/dspf-edit/guides/screen-preview/#several-previews-at-once).
+**Preview in New Tab** opens it in a tab of its own, to have several records open at once — also available as an inline button. See [Several previews at once](/dspf-edit/guides/screen-preview/#several-previews-at-once).

@@ -140,10 +140,10 @@ Both the subfile pairing and keeping overlays when switching records can be turn
 
 ## Several previews at once
 
-Right-click a record in the schema tree and choose **Preview in New Tab** to open it in a tab of its own, without changing what the other previews show. It opens in the same editor group as the preview there already is; drag the tab to another group to have them side by side.
+Right-click a record in the schema tree and choose **Preview in New Tab**, or use its inline button next to the preview one, to open it in a tab of its own, without changing what the other previews show. It opens in the same editor group as the preview there already is; drag the tab to another group to have them side by side.
 
 - The **main preview**, titled **Preview: RECORD**, follows the tree: selecting a record, or one of its fields or constants, switches it to that record.
-- A record's **own tab**, titled with just the record's name, stays on that record. A record has only one: choosing **Preview in New Tab** again shows it.
+- A record's **own tab**, titled with just the record's name and with a pin icon, stays on that record. The pin isn't VS Code's own **Pin Tab**: the tab is closed as any other. A record has only one: choosing **Preview in New Tab** again shows it.
 
 Every preview works the same way, and all of them edit the same source, so a change made in one shows in all of them, and there is a single list of changes to undo.
 

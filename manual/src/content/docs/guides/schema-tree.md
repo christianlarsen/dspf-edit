@@ -36,7 +36,7 @@ Each record node shows its own record-level attributes, and lists its constants 
 - **Change Window Title** (window records only) — targets the size currently being worked on, when the record declares more than one.
 - **Sort elements.**
 - **Preview Screen Layout** — also available as an inline button on the record. See [Screen Preview](/dspf-edit/guides/screen-preview/).
-- **Preview in New Tab** — opens the record in a tab of its own. See [Several previews at once](/dspf-edit/guides/screen-preview/#several-previews-at-once).
+- **Preview in New Tab** — opens the record in a tab of its own; also available as an inline button. See [Several previews at once](/dspf-edit/guides/screen-preview/#several-previews-at-once).
 
 ## Constants
 

@@ -254,7 +254,8 @@
       },
       {
         "command": "dspf-edit.preview-record-new-tab",
-        "title": "Preview in New Tab"
+        "title": "Preview in New Tab",
+        "icon": "$(multiple-windows)"
       },
       {
         "command": "dspf-edit.sort-elements",
@@ -627,6 +628,11 @@
           "command": "dspf-edit.preview-record",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
           "group": "inline@1"
+        },
+        {
+          "command": "dspf-edit.preview-record-new-tab",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
+          "group": "inline@2"
         },
         {
           "command": "dspf-edit.rename-field",

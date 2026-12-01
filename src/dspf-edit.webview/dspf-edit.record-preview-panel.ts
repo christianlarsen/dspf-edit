@@ -1447,6 +1447,13 @@ export class RecordPreviewPanel {
             { enableScripts: true, retainContextWhenHidden: true }
         );
 
+        if (ownTab) {
+            // A pin on its tab, to tell it from the main preview
+            const icon = (theme: string) =>
+                vscode.Uri.joinPath(ExtensionState.context.extensionUri, 'assets', `preview-pin-${theme}.svg`);
+            this.panel.iconPath = { light: icon('light'), dark: icon('dark') };
+        };
+
         this.panel.webview.html = this.getHtml();
 
         this.panel.webview.onDidReceiveMessage(message => this.onDidReceiveMessage(message));

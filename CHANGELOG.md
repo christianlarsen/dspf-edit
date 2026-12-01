@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [1.22.0] - 2026-12-01
 ### Added
-- Preview: **Preview in New Tab**, on a record's right-click menu ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). It opens the record in a tab of its own, next to the preview there already is, so several records can be previewed and edited at the same time. The tab is titled with the record's name, and stays on that record; the main preview (**Preview: RECORD**) is still the one that follows the tree. Selecting a record, field or constant in the tree goes to the record's own tab when it has one. A change made in any of them shows in all of them.
+- Preview: **Preview in New Tab**, on a record's right-click menu and as an inline button next to the preview one ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). It opens the record in a tab of its own, next to the preview there already is, so several records can be previewed and edited at the same time. The tab is titled with the record's name, with a pin icon, and stays on that record; the main preview (**Preview: RECORD**) is still the one that follows the tree. Selecting a record, field or constant in the tree goes to the record's own tab when it has one. A change made in any of them shows in all of them.
 - Preview: `Ctrl`/`Cmd`+`Z` undoes the last change of the source from the preview, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it.
 
 ### Changed

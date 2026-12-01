@@ -116,7 +116,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
   - Reference File (`REF`): the database file referenced fields take their definition from.
 
 **Records**
-  - New, copy, delete, sort elements, and preview (also an inline button on the record), in the main preview or in a new tab.
+  - New, copy, delete, sort elements, and preview in the main preview or in a new tab (also inline buttons on the record).
   - Add field, add constant, add "buttons" (constants for the record's command keys).
   - Command keys and indicators, as at file level; Change Input Default for the record.
   - Overlay (`OVERLAY`) and Return Cursor Location (`RTNCSRLOC`, and `SFLCSRRRN` on subfiles), creating and deleting their hidden fields.
