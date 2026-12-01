@@ -14,6 +14,7 @@ import { UserEditDescription, getUserEditDescription } from '../dspf-edit.utils/
 import { getOverlaySubfilePair, getOverlayKeepOnSwitch } from '../dspf-edit.utils/dspf-edit.overlay-settings';
 import { DdsTreeProvider, DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { ExtensionState } from '../dspf-edit.states/state';
+import { LineChange, changesLines, shiftLine } from '../dspf-edit.utils/dspf-edit.line-shift';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { layoutSubfileInstances } from '../dspf-edit.utils/dspf-edit.subfile-layout';
 import { parseChoiceText, choiceBlankLinesBefore } from '../dspf-edit.utils/dspf-edit.choice-text';
@@ -1376,11 +1377,13 @@ export class RecordPreviewPanel {
     private treeSubscription: vscode.Disposable | undefined;
     private treeProvider: DdsTreeProvider | undefined;
     /** Records the user has checked in the Overlay list, drawn dimmed behind the previewed record.
-     * Kept when switching records within the same DDS file (see overlayFileUri), unless the
+     * Kept when switching records within the same DDS file (see documentUri), unless the
      * "keep overlays" setting is off. */
     private overlayRecordNames: Set<string> = new Set();
-    /** The DDS document the overlay selection belongs to; switching to another file clears it. */
-    private overlayFileUri: string | undefined = ExtensionState.lastDdsDocument?.uri.toString();
+    /** The DDS document the previewed record belongs to. While another one is being worked with, the
+     * panel shows and edits nothing (see isForCurrentDocument): the parsed model is always the
+     * current document's, so its lines and records would be taken for this one's. */
+    private documentUri: string | undefined = ExtensionState.lastDdsDocument?.uri.toString();
     private indicatorsEnabled = false;
     /** The indicators on for the previewed record (see activeIndicatorsFor): the rest are off. */
     private activeIndicators: Set<number>;
@@ -1407,6 +1410,10 @@ export class RecordPreviewPanel {
      * a node in a hidden tree would bring the whole Side Bar back on its own. */
     private pendingTreeSyncLine: number | undefined;
     private treeVisibilitySubscription: vscode.Disposable | undefined;
+    /** Edits that moved source lines since the webview was last refreshed: what it has selected is
+     * moved along with them on the next refresh, at the same time as it gets the new items. */
+    private pendingLineEdits: LineChange[][] = [];
+    private documentChangeSubscription: vscode.Disposable;
 
     private constructor(recordName: string) {
         this.recordName = recordName;
@@ -1429,7 +1436,14 @@ export class RecordPreviewPanel {
 
         this.panel.webview.onDidReceiveMessage(message => this.onDidReceiveMessage(message));
 
+        this.documentChangeSubscription = vscode.workspace.onDidChangeTextDocument(event => {
+            if (event.document.uri.toString() === this.documentUri && changesLines(event.contentChanges)) {
+                this.pendingLineEdits.push([...event.contentChanges]);
+            };
+        });
+
         this.panel.onDidDispose(() => {
+            this.documentChangeSubscription.dispose();
             this.treeSubscription?.dispose();
             this.treeVisibilitySubscription?.dispose();
             RecordPreviewPanel.panels.delete(this);
@@ -1451,9 +1465,11 @@ export class RecordPreviewPanel {
     /**
      * Name of the record currently shown in the open preview panel, if any. Used to tell whether
      * a tree selection needs to retarget the panel or just highlight an item already shown in it.
+     * None while the panel belongs to another document, where the same name is another record.
      */
     static getCurrentRecordName(): string | undefined {
-        return RecordPreviewPanel.main?.recordName;
+        const main = RecordPreviewPanel.main;
+        return main?.isForCurrentDocument() ? main.recordName : undefined;
     };
 
     /**
@@ -1543,9 +1559,9 @@ export class RecordPreviewPanel {
             existing.recordName = recordName;
             existing.treeProvider = treeProvider;
             const fileUri = ExtensionState.lastDdsDocument?.uri.toString();
-            if (fileUri !== existing.overlayFileUri || !getOverlayKeepOnSwitch()) {
+            if (fileUri !== existing.documentUri || !getOverlayKeepOnSwitch()) {
                 existing.overlayRecordNames = new Set();
-                existing.overlayFileUri = fileUri;
+                existing.documentUri = fileUri;
             };
             // indicatorsEnabled (the "Indicators" toggle checkbox) and activeDisplayFormat (the
             // selected DSPSIZ format, e.g. *DS3) are deliberately NOT reset here — they're panel-wide
@@ -1586,7 +1602,41 @@ export class RecordPreviewPanel {
     update(recordInfo: FieldsPerRecord | undefined, size: DdsSize | undefined): void {
         this.lastRecordInfo = recordInfo;
         this.lastSize = size;
+        this.postLineShift();
         this.render();
+    };
+
+    /** Whether the previewed record belongs to the DDS document being worked with. */
+    private isForCurrentDocument(): boolean {
+        return ExtensionState.lastDdsDocument?.uri.toString() === this.documentUri;
+    };
+
+    /**
+     * Tells the webview where the source lines are after the edits made since its last refresh, so
+     * what it has selected stays the same field/constant instead of whatever is on that line now.
+     * Drops a "Copy..." waiting to be placed, as its source may have moved too.
+     */
+    private postLineShift(): void {
+        const edits = this.pendingLineEdits;
+        this.pendingLineEdits = [];
+        if (edits.length === 0) {
+            return;
+        };
+
+        this.pendingCopySource = undefined;
+        const move = (line: number) => edits.reduce<number | undefined>(
+            (current, changes) => current === undefined ? undefined : shiftLine(current, changes), line);
+
+        // Every line there was before the edits (at most)
+        const removed = edits.flat().reduce((total, change) => total + change.range.end.line - change.range.start.line, 0);
+        const lineCount = (ExtensionState.lastDdsDocument?.lineCount ?? 0) + removed;
+        this.panel.webview.postMessage({
+            type: 'linesShifted',
+            lines: Array.from({ length: lineCount }, (_, line) => move(line) ?? null)
+        });
+        if (this.pendingTreeSyncLine !== undefined) {
+            this.pendingTreeSyncLine = move(this.pendingTreeSyncLine);
+        };
     };
 
     /**
@@ -1668,6 +1718,20 @@ export class RecordPreviewPanel {
      * without needing a fresh parse.
      */
     private render(): void {
+        if (!this.isForCurrentDocument()) {
+            this.lastItems = [];
+            this.pendingCopySource = undefined;
+            if (RecordPreviewPanel.main === this) {
+                ExtensionState.previewDisplayFormat = undefined;
+            };
+            const source = this.documentUri ? vscode.Uri.parse(this.documentUri).path.split('/').pop() : undefined;
+            this.panel.webview.postMessage({
+                type: 'notFound',
+                text: source ? `${this.recordName} belongs to ${source}: go back to that source to work with it.` : undefined
+            });
+            return;
+        };
+
         const geometry = this.resolveActiveGeometry();
         if (!geometry) {
             this.lastItems = [];
@@ -2798,6 +2862,12 @@ export class RecordPreviewPanel {
      * and overlay selection.
      */
     private async onDidReceiveMessage(message: any): Promise<void> {
+        // The panel of another document: only what doesn't depend on the source
+        if (!this.isForCurrentDocument() && !['toggleFocusMode', 'openConfiguration', 'openManual'].includes(message?.type)) {
+            this.render();
+            return;
+        };
+
         if (message?.type === 'openMenuCommands' && ExtensionState.lastDdsDocument && this.isMenu() && !this.focusModeActive) {
             await vscode.commands.executeCommand('dspf-edit.menu-commands', ExtensionState.lastDdsDocument.uri);
             return;
@@ -3720,6 +3790,11 @@ export class RecordPreviewPanel {
             return;
         };
 
+        // The menu stays open while switching to another source
+        if (!this.isForCurrentDocument()) {
+            return;
+        };
+
         if (selection.command === 'copy') {
             this.pendingCopySource = nodes[0];
             this.panel.webview.postMessage({ type: 'startCopyPlacement', kind: nodes[0].ddsElement.kind });
@@ -4255,6 +4330,17 @@ export class RecordPreviewPanel {
         border: 1px solid #333333;
         cursor: default;
     }
+    /* Nothing to show (see 'notFound'): only the reason why, above the buttons that don't need a record */
+    #notice {
+        display: none;
+        margin-bottom: 8px;
+    }
+    body.unavailable #notice {
+        display: block;
+    }
+    body.unavailable :is(#pendingRefsIcon, #info, #toolbarRow2, #toolbarRow3, #toolbarRow4, #indicatorList, #functionKeyList, #screen) {
+        display: none !important;
+    }
     #functionKeyList {
         display: none;
         margin-bottom: 6px;
@@ -4296,6 +4382,7 @@ export class RecordPreviewPanel {
 </style>
 </head>
 <body>
+<div id="notice"></div>
 <div id="toolbarRow1" class="toolbar-row">
     <span id="pendingRefsIcon">⚠</span>
     <span id="info">Loading...</span>
@@ -4358,6 +4445,7 @@ export class RecordPreviewPanel {
     const canvas = document.getElementById('screen');
     const ctx = canvas.getContext('2d');
     const info = document.getElementById('info');
+    const notice = document.getElementById('notice');
     const focusModeBtn = document.getElementById('focusModeBtn');
     const configBtn = document.getElementById('configBtn');
     const pendingRefsIcon = document.getElementById('pendingRefsIcon');
@@ -5352,6 +5440,15 @@ export class RecordPreviewPanel {
         }
     }
 
+    // Drops any drag, resize or rectangle in progress: they hold items of the source as it was.
+    function cancelGestures() {
+        dragState = null;
+        resizeState = null;
+        moveWindowState = null;
+        elementResizeState = null;
+        marqueeState = null;
+    }
+
     function setPlacingKind(kind) {
         placingKind = kind;
         addConstantBtn.classList.toggle('active', placingKind === 'constant');
@@ -6124,6 +6221,7 @@ export class RecordPreviewPanel {
     window.addEventListener('message', (event) => {
         const message = event.data;
         if (message.type === 'render') {
+            document.body.classList.remove('unavailable');
             if (message.recordName !== currentRecordName) {
                 currentRecordName = message.recordName;
                 selectedLineIndices.clear();
@@ -6203,8 +6301,26 @@ export class RecordPreviewPanel {
             currentHiddenItems = message.hiddenItems || [];
             draw(message.size, message.items, message.backgroundItems, message.windowFrame, message.windowTitles, message.outerFrame);
         } else if (message.type === 'notFound') {
-            info.textContent = 'Record no longer exists.';
+            notice.textContent = message.text || 'Record no longer exists.';
+            document.body.classList.add('unavailable');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Nothing left to click, drag or delete
+            currentItems = [];
+            currentHiddenItems = [];
+            currentBackgroundItems = [];
+            cancelGestures();
+            setPlacingKind(null);
+            selectedLineIndices.clear();
+            updateSelectionBar();
+        } else if (message.type === 'linesShifted') {
+            // The source lines moved: what is selected moves along (null: the line was removed)
+            selectedLineIndices = new Set([...selectedLineIndices]
+                .map(line => message.lines[line])
+                .filter(line => typeof line === 'number'));
+            cancelGestures();
+            if (placingKind === 'copy-field' || placingKind === 'copy-constant') {
+                setPlacingKind(null);
+            }
         } else if (message.type === 'selectLine') {
             selectedLineIndices = new Set([message.lineIndex]);
             draw(currentSize, currentItems, currentBackgroundItems, currentWindowFrame, currentWindowTitles, currentOuterFrame);
