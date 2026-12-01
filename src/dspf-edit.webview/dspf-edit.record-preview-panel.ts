@@ -1371,6 +1371,10 @@ export class RecordPreviewPanel {
     private static readonly panels: Set<RecordPreviewPanel> = new Set();
     /** The main preview panel, the one that follows the tree selection. */
     private static main: RecordPreviewPanel | undefined;
+    /** The editor group maximized by "focus mode", while it's on. Shared by every panel: VS Code
+     * maximizes a whole group, whichever of its tabs is shown. */
+    private static focusColumn: vscode.ViewColumn | undefined;
+    private static focusSubscription: vscode.Disposable | undefined;
 
     private readonly panel: vscode.WebviewPanel;
     private recordName: string;
@@ -1401,7 +1405,6 @@ export class RecordPreviewPanel {
     /** The previewed record's own items as last sent to the webview, so actions on a selection
      * (see `alignElements`) work from the exact positions and widths the user is looking at. */
     private lastItems: PreviewItem[] = [];
-    private focusModeActive = false;
     /** The field/constant node armed by the Actions menu's "Copy...", waiting for the webview to
      * report a canvas click (`copyElementAt`) to actually place it. Cleared once consumed. */
     private pendingCopySource: DdsNode | undefined;
@@ -1451,6 +1454,9 @@ export class RecordPreviewPanel {
                 RecordPreviewPanel.main = undefined;
                 ExtensionState.previewDisplayFormat = undefined;
             };
+            if (RecordPreviewPanel.panels.size === 0) {
+                RecordPreviewPanel.setFocusColumn(undefined);
+            };
         });
     }
 
@@ -1473,12 +1479,12 @@ export class RecordPreviewPanel {
     };
 
     /**
-     * Whether the open preview panel currently has its "focus mode" on (source editor's group
+     * Whether the previews' "focus mode" is on (source editor's group
      * maximized away). Commands that jump the source editor to a line after an edit — normally
      * triggered from the tree view — need this to avoid undoing the maximize.
      */
     static isFocusModeActive(): boolean {
-        return RecordPreviewPanel.main?.focusModeActive ?? false;
+        return RecordPreviewPanel.focusColumn !== undefined;
     };
 
     /**
@@ -1532,6 +1538,7 @@ export class RecordPreviewPanel {
     static refreshTheme(): void {
         for (const panel of RecordPreviewPanel.panels) {
             panel.panel.webview.html = panel.getHtml();
+            panel.postFocusMode();
             panel.render();
         };
     };
@@ -1580,6 +1587,7 @@ export class RecordPreviewPanel {
         const created = new RecordPreviewPanel(recordName);
         created.treeProvider = treeProvider;
         RecordPreviewPanel.panels.add(created);
+        created.postFocusMode();
         RecordPreviewPanel.main = created;
         return created;
     };
@@ -2868,7 +2876,7 @@ export class RecordPreviewPanel {
             return;
         };
 
-        if (message?.type === 'openMenuCommands' && ExtensionState.lastDdsDocument && this.isMenu() && !this.focusModeActive) {
+        if (message?.type === 'openMenuCommands' && ExtensionState.lastDdsDocument && this.isMenu() && !RecordPreviewPanel.isFocusModeActive()) {
             await vscode.commands.executeCommand('dspf-edit.menu-commands', ExtensionState.lastDdsDocument.uri);
             return;
         };
@@ -3068,7 +3076,7 @@ export class RecordPreviewPanel {
             // Guards the same rule the button's own disabled state already enforces: opening the
             // Configuration panel "beside" this one would silently drop focus mode (see
             // 'focusModeChanged' in the injected script) instead of respecting it.
-            if (!this.focusModeActive) {
+            if (!RecordPreviewPanel.isFocusModeActive()) {
                 await vscode.commands.executeCommand('dspf-edit.configure-preview-colors');
             };
             return;
@@ -3106,14 +3114,46 @@ export class RecordPreviewPanel {
     /**
      * Toggles "focus mode": maximizes the preview's editor group so it fills the editing area,
      * hiding the DDS source editor beside it. The Side Bar (tree view) isn't part of the editor
-     * grid, so it stays visible throughout. Uses VS Code's own maximize-group state rather than
-     * tracking layout ourselves, so it only reflects toggles made through this button.
+     * grid, so it stays visible throughout. VS Code doesn't tell whether a group is maximized, so
+     * it only reflects toggles made through this button, and what is known to undo them (see
+     * setFocusColumn).
      */
     private async toggleFocusMode(): Promise<void> {
+        const turnOn = !RecordPreviewPanel.isFocusModeActive();
+        if (turnOn && vscode.window.tabGroups.all.length < 2) {
+            vscode.window.showInformationMessage('Focus hides the code beside the preview: there is nothing beside it now.');
+            return;
+        };
+
         this.panel.reveal(undefined, false);
         await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
-        this.focusModeActive = !this.focusModeActive;
-        this.panel.webview.postMessage({ type: 'focusModeChanged', active: this.focusModeActive });
+        RecordPreviewPanel.setFocusColumn(turnOn ? this.panel.viewColumn : undefined);
+    };
+
+    /**
+     * Records which editor group focus mode has maximized (undefined: none, it's off) and shows it on
+     * every panel's button. While on, it goes off by itself when VS Code restores the groups: on
+     * switching to another group, and on opening or closing one.
+     */
+    private static setFocusColumn(column: vscode.ViewColumn | undefined): void {
+        RecordPreviewPanel.focusColumn = column;
+        RecordPreviewPanel.focusSubscription?.dispose();
+        RecordPreviewPanel.focusSubscription = column === undefined ? undefined
+            : vscode.window.tabGroups.onDidChangeTabGroups(event => {
+                if (event.opened.length > 0 || event.closed.length > 0
+                    || vscode.window.tabGroups.activeTabGroup.viewColumn !== column) {
+                    RecordPreviewPanel.setFocusColumn(undefined);
+                };
+            });
+
+        for (const panel of RecordPreviewPanel.panels) {
+            panel.postFocusMode();
+        };
+    };
+
+    /** Shows on this panel's own button whether focus mode is on. */
+    private postFocusMode(): void {
+        this.panel.webview.postMessage({ type: 'focusModeChanged', active: RecordPreviewPanel.isFocusModeActive() });
     };
 
     /**
