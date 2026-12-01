@@ -1366,7 +1366,10 @@ function activeIndicatorsFor(recordName: string): Set<number> {
  */
 export class RecordPreviewPanel {
 
-    private static current: RecordPreviewPanel | undefined;
+    /** Every open preview panel. */
+    private static readonly panels: Set<RecordPreviewPanel> = new Set();
+    /** The main preview panel, the one that follows the tree selection. */
+    private static main: RecordPreviewPanel | undefined;
 
     private readonly panel: vscode.WebviewPanel;
     private recordName: string;
@@ -1429,8 +1432,9 @@ export class RecordPreviewPanel {
         this.panel.onDidDispose(() => {
             this.treeSubscription?.dispose();
             this.treeVisibilitySubscription?.dispose();
-            if (RecordPreviewPanel.current === this) {
-                RecordPreviewPanel.current = undefined;
+            RecordPreviewPanel.panels.delete(this);
+            if (RecordPreviewPanel.main === this) {
+                RecordPreviewPanel.main = undefined;
                 ExtensionState.previewDisplayFormat = undefined;
             };
         });
@@ -1441,7 +1445,7 @@ export class RecordPreviewPanel {
      * should retarget it to a different record).
      */
     static isOpen(): boolean {
-        return RecordPreviewPanel.current !== undefined;
+        return RecordPreviewPanel.main !== undefined;
     };
 
     /**
@@ -1449,7 +1453,7 @@ export class RecordPreviewPanel {
      * a tree selection needs to retarget the panel or just highlight an item already shown in it.
      */
     static getCurrentRecordName(): string | undefined {
-        return RecordPreviewPanel.current?.recordName;
+        return RecordPreviewPanel.main?.recordName;
     };
 
     /**
@@ -1458,7 +1462,7 @@ export class RecordPreviewPanel {
      * triggered from the tree view — need this to avoid undoing the maximize.
      */
     static isFocusModeActive(): boolean {
-        return RecordPreviewPanel.current?.focusModeActive ?? false;
+        return RecordPreviewPanel.main?.focusModeActive ?? false;
     };
 
     /**
@@ -1501,38 +1505,40 @@ export class RecordPreviewPanel {
      * @param lineIndex - Zero-based source line index to highlight
      */
     static selectLineIfOpen(lineIndex: number): void {
-        RecordPreviewPanel.current?.panel.webview.postMessage({ type: 'selectLine', lineIndex });
+        RecordPreviewPanel.main?.panel.webview.postMessage({ type: 'selectLine', lineIndex });
     };
 
     /**
-     * Rebuilds and re-renders the open preview panel's HTML — used after a preview color
+     * Rebuilds and re-renders the HTML of every open preview panel — used after a preview color
      * changes (see dspf-edit.utils/dspf-edit.preview-colors.ts), since `getHtml()` only runs
      * once at construction otherwise. No-op if no panel is open.
      */
     static refreshTheme(): void {
-        const panel = RecordPreviewPanel.current;
-        if (!panel) { return; };
-        panel.panel.webview.html = panel.getHtml();
-        panel.render();
+        for (const panel of RecordPreviewPanel.panels) {
+            panel.panel.webview.html = panel.getHtml();
+            panel.render();
+        };
     };
 
     /**
-     * Re-renders the open preview panel after an overlay setting or the display type changes (see
+     * Re-renders every open preview panel after an overlay setting or the display type changes (see
      * dspf-edit.utils/dspf-edit.overlay-settings.ts and dspf-edit.display-type-settings.ts). No-op
      * if no panel is open.
      */
     static refreshOverlays(): void {
-        RecordPreviewPanel.current?.render();
+        for (const panel of RecordPreviewPanel.panels) {
+            panel.render();
+        };
     };
 
     /**
-     * Gets the single preview panel, retargeting it to the given record if it already exists,
+     * Gets the main preview panel, retargeting it to the given record if it already exists,
      * or creates a new one.
      * @param recordName - Name of the record to preview
      * @param treeProvider - The tree provider, used to force a re-parse right after a drag/resize edit
      */
     static getOrCreate(recordName: string, treeProvider: DdsTreeProvider): RecordPreviewPanel {
-        const existing = RecordPreviewPanel.current;
+        const existing = RecordPreviewPanel.main;
         if (existing) {
             existing.recordName = recordName;
             existing.treeProvider = treeProvider;
@@ -1557,7 +1563,8 @@ export class RecordPreviewPanel {
 
         const created = new RecordPreviewPanel(recordName);
         created.treeProvider = treeProvider;
-        RecordPreviewPanel.current = created;
+        RecordPreviewPanel.panels.add(created);
+        RecordPreviewPanel.main = created;
         return created;
     };
 

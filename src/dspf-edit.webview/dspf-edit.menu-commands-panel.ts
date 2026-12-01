@@ -92,7 +92,7 @@ export class MenuCommandsPanel {
             current.menuImageUri = menuImageUri;
             current.commandsUri = commandsUri;
             current.panel.title = current.title();
-            current.panel.reveal(vscode.ViewColumn.Beside, false);
+            current.panel.reveal(undefined, false);
             await current.postRows();
             return;
         };
