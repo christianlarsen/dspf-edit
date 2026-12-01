@@ -1371,6 +1371,12 @@ export class RecordPreviewPanel {
     private static readonly panels: Set<RecordPreviewPanel> = new Set();
     /** The main preview panel, the one that follows the tree selection. */
     private static main: RecordPreviewPanel | undefined;
+    /** The panel last opened, shown or clicked: its display format is the one tree commands use. */
+    private static active: RecordPreviewPanel | undefined;
+    /** The source line a click in a preview is selecting in the tree: that selection isn't the user's
+     * own, so no preview follows it. Kept for a moment, as the tree reports it later. */
+    private static treeSyncLine: number | undefined;
+    private static treeSyncTimeout: NodeJS.Timeout | undefined;
     /** The editor group maximized by "focus mode", while it's on. Shared by every panel: VS Code
      * maximizes a whole group, whichever of its tabs is shown. */
     private static focusColumn: vscode.ViewColumn | undefined;
@@ -1418,14 +1424,20 @@ export class RecordPreviewPanel {
     private pendingLineEdits: LineChange[][] = [];
     private documentChangeSubscription: vscode.Disposable;
 
-    private constructor(recordName: string) {
+    /**
+     * @param recordName - Name of the record to preview
+     * @param ownTab - Whether it's a "Preview in New Tab" panel: always this record's, whatever is
+     * selected in the tree
+     */
+    private constructor(recordName: string, private readonly ownTab: boolean) {
         this.recordName = recordName;
         this.activeIndicators = activeIndicatorsFor(recordName);
 
         this.panel = vscode.window.createWebviewPanel(
             'dspfEditRecordPreview',
-            RecordPreviewPanel.titleFor(recordName),
-            { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+            RecordPreviewPanel.titleFor(recordName, ownTab),
+            // Next to the previews there are already, as another tab of their group
+            { viewColumn: RecordPreviewPanel.previewsColumn() ?? vscode.ViewColumn.Beside, preserveFocus: true },
             // retainContextWhenHidden: without it, VS Code tears down the webview's live page
             // (canvas, drag state, everything) whenever it's hidden — which moving/dragging the
             // panel to a different editor group briefly does — and only reloads the static HTML on
@@ -1438,6 +1450,15 @@ export class RecordPreviewPanel {
         this.panel.webview.html = this.getHtml();
 
         this.panel.webview.onDidReceiveMessage(message => this.onDidReceiveMessage(message));
+
+        RecordPreviewPanel.panels.add(this);
+        this.postFocusMode();
+        this.makeActive();
+        this.panel.onDidChangeViewState(() => {
+            if (this.panel.active) {
+                this.makeActive();
+            };
+        });
 
         this.documentChangeSubscription = vscode.workspace.onDidChangeTextDocument(event => {
             if (event.document.uri.toString() === this.documentUri && changesLines(event.contentChanges)) {
@@ -1452,7 +1473,13 @@ export class RecordPreviewPanel {
             RecordPreviewPanel.panels.delete(this);
             if (RecordPreviewPanel.main === this) {
                 RecordPreviewPanel.main = undefined;
+            };
+            if (RecordPreviewPanel.active === this) {
+                RecordPreviewPanel.active = undefined;
                 ExtensionState.previewDisplayFormat = undefined;
+                // Whichever preview is in sight now
+                const others = [...RecordPreviewPanel.panels];
+                (others.find(other => other.panel.visible) ?? others[0])?.makeActive();
             };
             if (RecordPreviewPanel.panels.size === 0) {
                 RecordPreviewPanel.setFocusColumn(undefined);
@@ -1460,8 +1487,57 @@ export class RecordPreviewPanel {
         });
     }
 
+    /** The editor group the open previews are in: the active one's, or any other's. */
+    private static previewsColumn(): vscode.ViewColumn | undefined {
+        return (RecordPreviewPanel.active ?? [...RecordPreviewPanel.panels][0])?.panel.viewColumn;
+    };
+
+    /** Makes this the panel whose display format tree commands use. */
+    private makeActive(): void {
+        RecordPreviewPanel.active = this;
+        ExtensionState.previewDisplayFormat = this.isForCurrentDocument() ? this.activeDisplayFormat : undefined;
+    };
+
+    /** The record's own tab ("Preview in New Tab") in the current document, if it has one. */
+    private static ownTabOf(recordName: string): RecordPreviewPanel | undefined {
+        return [...RecordPreviewPanel.panels].find(panel =>
+            panel.ownTab && panel.recordName === recordName && panel.isForCurrentDocument());
+    };
+
+    /** Brings the panel to the front of its group, wherever that is, without taking the focus. */
+    private show(): void {
+        this.panel.reveal(undefined, true);
+        this.makeActive();
+    };
+
     /**
-     * Whether a preview panel is currently open (used to decide whether tree selection changes
+     * Shows the record's own tab, if it has one.
+     * @returns Whether it has
+     */
+    static showOwnTab(recordName: string): boolean {
+        const ownTab = RecordPreviewPanel.ownTabOf(recordName);
+        ownTab?.show();
+        return ownTab !== undefined;
+    };
+
+    /**
+     * Opens a tab of its own for the record, leaving the other previews as they are.
+     * @param recordName - Name of the record to preview
+     * @param treeProvider - The tree provider, used to force a re-parse right after a drag/resize edit
+     */
+    static createOwnTab(recordName: string, treeProvider: DdsTreeProvider): RecordPreviewPanel {
+        const created = new RecordPreviewPanel(recordName, true);
+        created.treeProvider = treeProvider;
+        return created;
+    };
+
+    /** Whether a tree selection comes from a click in a preview, which no preview has to follow. */
+    static isTreeSync(lineIndex: number): boolean {
+        return RecordPreviewPanel.treeSyncLine === lineIndex;
+    };
+
+    /**
+     * Whether the main preview panel is currently open (used to decide whether tree selection changes
      * should retarget it to a different record).
      */
     static isOpen(): boolean {
@@ -1521,13 +1597,14 @@ export class RecordPreviewPanel {
     };
 
     /**
-     * Highlights the given source line in the open preview panel (the persistent selection box
+     * Highlights the given source line in the record's own tab, or in the main preview panel (the persistent selection box
      * shown when clicking a field/constant), without navigating the editor or changing the
      * previewed record. Used to mirror a tree selection into the preview. No-op if no panel is open.
+     * @param recordName - Record the line belongs to
      * @param lineIndex - Zero-based source line index to highlight
      */
-    static selectLineIfOpen(lineIndex: number): void {
-        RecordPreviewPanel.main?.panel.webview.postMessage({ type: 'selectLine', lineIndex });
+    static selectLineIfOpen(recordName: string, lineIndex: number): void {
+        (RecordPreviewPanel.ownTabOf(recordName) ?? RecordPreviewPanel.main)?.panel.webview.postMessage({ type: 'selectLine', lineIndex });
     };
 
     /**
@@ -1577,17 +1654,15 @@ export class RecordPreviewPanel {
             // Each record keeps its own indicators (see activeIndicatorsFor): another record
             // usually has different ones, and coming back shows it as it was left.
             existing.activeIndicators = activeIndicatorsFor(recordName);
-            existing.panel.title = RecordPreviewPanel.titleFor(recordName);
+            existing.panel.title = RecordPreviewPanel.titleFor(recordName, false);
             // Reveal without forcing a column: the user may have moved the panel elsewhere
             // (e.g. to a bottom group), and switching records shouldn't snap it back to "Beside".
-            existing.panel.reveal(undefined, true);
+            existing.show();
             return existing;
         };
 
-        const created = new RecordPreviewPanel(recordName);
+        const created = new RecordPreviewPanel(recordName, false);
         created.treeProvider = treeProvider;
-        RecordPreviewPanel.panels.add(created);
-        created.postFocusMode();
         RecordPreviewPanel.main = created;
         return created;
     };
@@ -1683,7 +1758,9 @@ export class RecordPreviewPanel {
         if (availableFormats.length > 0 && !this.activeDisplayFormat) {
             this.activeDisplayFormat = availableFormats[0].name;
         };
-        ExtensionState.previewDisplayFormat = this.activeDisplayFormat;
+        if (RecordPreviewPanel.active === this) {
+            ExtensionState.previewDisplayFormat = this.activeDisplayFormat;
+        };
 
         // With a format actively selected, re-resolve the record's size live (it may be
         // conditioned differently per format, e.g. a WINDOW() line per format); otherwise use the
@@ -1729,7 +1806,7 @@ export class RecordPreviewPanel {
         if (!this.isForCurrentDocument()) {
             this.lastItems = [];
             this.pendingCopySource = undefined;
-            if (RecordPreviewPanel.main === this) {
+            if (RecordPreviewPanel.active === this) {
                 ExtensionState.previewDisplayFormat = undefined;
             };
             const source = this.documentUri ? vscode.Uri.parse(this.documentUri).path.split('/').pop() : undefined;
@@ -2537,7 +2614,16 @@ export class RecordPreviewPanel {
                 this.activeIndicators.add(number);
             };
         };
-        this.render();
+        this.renderRecord();
+    };
+
+    /** Re-renders every panel showing this record: they share the indicators that are on. */
+    private renderRecord(): void {
+        for (const panel of RecordPreviewPanel.panels) {
+            if (panel.recordName === this.recordName && panel.documentUri === this.documentUri) {
+                panel.render();
+            };
+        };
     };
 
     /**
@@ -2692,10 +2778,12 @@ export class RecordPreviewPanel {
         return !record || !isSflRecordInfo(record);
     };
 
-    /** The panel's tab title: "Preview: RECORD", or "Preview: MENU (menu)" for a menu image. */
-    private static titleFor(recordName: string): string {
+    /** The panel's tab title: "Preview: RECORD", or "Preview: MENU (menu)" for a menu image. Pinned
+     * (📌) when it's the record's own tab, to tell it from the main one. */
+    private static titleFor(recordName: string, ownTab: boolean): string {
         const document = ExtensionState.lastDdsDocument;
-        return document && isMenuImageDocument(document) ? `Preview: ${recordName} (menu)` : `Preview: ${recordName}`;
+        const title = document && isMenuImageDocument(document) ? `Preview: ${recordName} (menu)` : `Preview: ${recordName}`;
+        return ownTab ? `📌 ${title}` : title;
     };
 
     /**
@@ -2898,6 +2986,11 @@ export class RecordPreviewPanel {
             return;
         };
 
+        if (message?.type === 'undo' || message?.type === 'redo') {
+            await this.undoInSource(message.type);
+            return;
+        };
+
         if (message?.type === 'move' && Array.isArray(message.moves)) {
             // On a menu, nothing goes on the rows the created menu keeps for itself
             const refusal = this.menuPlacementRefusalFor(message.moves.map((move: { lineIndex: number; newRow: number; newCol: number; rowOffset: number; colOffset: number }) =>
@@ -3033,7 +3126,7 @@ export class RecordPreviewPanel {
             } else {
                 this.activeIndicators.add(message.number);
             };
-            this.render();
+            this.renderRecord();
             return;
         };
 
@@ -3168,9 +3261,32 @@ export class RecordPreviewPanel {
         };
 
         const position = new vscode.Position(lineIndex, 0);
-        await RecordPreviewPanel.revealInSourceEditor(editor, position);
+        // Without giving the focus to the source while it's in sight: VS Code enlarges a group at its
+        // minimum size when it becomes the active one, so every click would resize the editors.
+        const visible = vscode.window.visibleTextEditors;
+        const inSight = visible.includes(editor) ? editor : visible.find(other => other.document === editor.document);
+        if (inSight) {
+            inSight.selection = new vscode.Selection(position, position);
+            inSight.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+        } else {
+            await RecordPreviewPanel.revealInSourceEditor(editor, position);
+        };
 
         await this.syncTreeSelection(lineIndex);
+    };
+
+    /**
+     * Undoes or redoes the last change of the source, from the preview: VS Code only does it on the
+     * focused editor, so the source gets the focus. Does nothing in focus mode, which that would undo.
+     */
+    private async undoInSource(command: 'undo' | 'redo'): Promise<void> {
+        const { editor } = checkForEditorAndDocument();
+        if (!editor || RecordPreviewPanel.isFocusModeActive()) {
+            return;
+        };
+
+        await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn });
+        await vscode.commands.executeCommand(command);
     };
 
     /**
@@ -3187,6 +3303,11 @@ export class RecordPreviewPanel {
             return;
         };
 
+        // Only the last element clicked in any of the previews is selected
+        for (const panel of RecordPreviewPanel.panels) {
+            panel.pendingTreeSyncLine = undefined;
+        };
+
         if (!treeView.visible) {
             this.pendingTreeSyncLine = lineIndex;
             this.treeVisibilitySubscription ??= treeView.onDidChangeVisibility(event => {
@@ -3199,9 +3320,13 @@ export class RecordPreviewPanel {
             return;
         };
 
-        this.pendingTreeSyncLine = undefined;
         const node = await this.treeProvider.findFieldOrConstantNode(lineIndex);
         if (node) {
+            RecordPreviewPanel.treeSyncLine = lineIndex;
+            clearTimeout(RecordPreviewPanel.treeSyncTimeout);
+            RecordPreviewPanel.treeSyncTimeout = setTimeout(() => {
+                RecordPreviewPanel.treeSyncLine = undefined;
+            }, 1000);
             try {
                 await treeView.reveal(node, { select: true, focus: false, expand: true });
             } catch {
@@ -5582,6 +5707,19 @@ export class RecordPreviewPanel {
             marqueeState = null;
             draw(currentSize, currentItems, currentBackgroundItems, currentWindowFrame, currentWindowTitles, currentOuterFrame);
             return;
+        }
+
+        // Undo/redo act on the source: the preview has nothing of its own to undo. Except in a toolbar
+        // text box, where they undo what was typed.
+        if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.target !== overlaySearch) {
+            const key = ev.key.toLowerCase();
+            const command = key === 'z' ? (ev.shiftKey ? 'redo' : 'undo') : (key === 'y' && ev.ctrlKey ? 'redo' : null);
+            if (command) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                vscode.postMessage({ type: command });
+                return;
+            }
         }
 
         // Delete/Backspace (Mac laptop keyboards only have the latter) removes the current

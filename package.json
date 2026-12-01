@@ -253,6 +253,10 @@
         "icon": "$(open-preview)"
       },
       {
+        "command": "dspf-edit.preview-record-new-tab",
+        "title": "Preview in New Tab"
+      },
+      {
         "command": "dspf-edit.sort-elements",
         "title": "Sort Elements"
       },
@@ -533,6 +537,11 @@
           "command": "dspf-edit.preview-record",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
           "group": "records_navigation5@1"
+        },
+        {
+          "command": "dspf-edit.preview-record-new-tab",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
+          "group": "records_navigation5@2"
         },
         {
           "command": "dspf-edit.add-constant",
