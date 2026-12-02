@@ -12,11 +12,11 @@ import { ExtensionState } from './dspf-edit.states/state';
 import { initializeDocumentListeners } from './dspf-edit.listeners/listeners';
 import { registerColumnRuler } from './dspf-edit.listeners/dspf-edit.column-ruler';
 import { PreviewColorsPanel } from './dspf-edit.webview/dspf-edit.preview-colors-panel';
-import { setReferencedLengthResolver } from './dspf-edit.parser/dspf-edit.parser';
+import { setReferencedLengthResolver, setFieldWidthResolver } from './dspf-edit.parser/dspf-edit.parser';
 import { getResolvedRef } from './dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { registerValidation } from './dspf-edit.validation/dspf-edit.validation';
 import { registerMenuMemberCommands, onDidChangeMenuCommands, onDidChangeMenuCreateOptions } from './dspf-edit.commands/dspf-edit.menu-members';
-import { RecordPreviewPanel } from './dspf-edit.webview/dspf-edit.record-preview-panel';
+import { RecordPreviewPanel, displayedFieldWidth } from './dspf-edit.webview/dspf-edit.record-preview-panel';
 import { MenuCommandsPanel } from './dspf-edit.webview/dspf-edit.menu-commands-panel';
 import { registerCompileMenu } from './dspf-edit.commands/dspf-edit.compile-menu';
 import { getMenuMemberKind } from './dspf-edit.utils/dspf-edit.menu';
@@ -34,6 +34,8 @@ export function activate(context: vscode.ExtensionContext) {
 		const documentUri = ExtensionState.lastDdsDocument?.uri.toString();
 		return documentUri ? getResolvedRef(documentUri, recordName, fieldName, overrides)?.length : undefined;
 	});
+	// ...and after an edited numeric field (EDTCDE/EDTWRD) using its edited width, as the preview draws it
+	setFieldWidthResolver(displayedFieldWidth);
 
 	// Create the tree data provider
 	const treeProvider = new DdsTreeProvider();

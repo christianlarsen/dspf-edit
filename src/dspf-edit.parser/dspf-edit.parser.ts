@@ -32,7 +32,44 @@ export let currentDdsElements: DdsElement[] = [];
  * field written as "+n" means "n blank positions after the end of that preceding field/constant" —
  * both defined relative to whatever came immediately before in this record, not to any fixed origin.
  */
-let lastPositionInRecord: { row: number; col: number; length: number } | undefined;
+let lastPositionInRecord: { row: number; col: number; length: number; field?: FieldWidthInfo } | undefined;
+
+/**
+ * The keywords of the last field read, while its keyword-only lines below it are still being read:
+ * an EDTCDE/EDTWRD there changes how wide it is on the screen. Undefined after a constant or a hidden
+ * field, which a following keyword line doesn't belong to.
+ */
+let lastFieldKeywords: string[] | undefined;
+
+/** What it takes to know how wide a field shows on the screen (see setFieldWidthResolver). */
+export interface FieldWidthInfo {
+    recordName: string;
+    name: string;
+    type: string | undefined;
+    usage: string | undefined;
+    length: number;
+    decimals: number | undefined;
+    referenced: boolean;
+    refOverrides?: RefOverrides;
+    /** Its keywords, from its own line and the keyword-only lines below it */
+    keywords: string[];
+};
+
+/** Tells how many positions a field takes on the screen, or undefined to count its length. */
+type FieldWidthResolver = (field: FieldWidthInfo) => number | undefined;
+
+let fieldWidthResolver: FieldWidthResolver | undefined;
+
+/**
+ * Gives the parser a way to know how wide a field shows on the screen. A "+n" position counts from
+ * there, so after an edited numeric field (EDTCDE/EDTWRD, with its decimal point, separators and
+ * sign) it isn't its length. Set once by the extension, with what the preview draws; when unset, or
+ * when it returns undefined, the field's length is counted.
+ * @param resolver - Returns the field's width on the screen
+ */
+export function setFieldWidthResolver(resolver: FieldWidthResolver | undefined): void {
+    fieldWidthResolver = resolver;
+};
 
 /** Looks up a referenced field's real length once it has been resolved (see setReferencedLengthResolver). */
 type ReferencedLengthResolver = (recordName: string, fieldName: string, overrides?: RefOverrides) => number | undefined;
@@ -169,6 +206,7 @@ function clearGlobalState(): void {
     fieldsPerRecords.length = 0;
     attributesFileLevel.length = 0;
     lastPositionInRecord = undefined;
+    lastFieldKeywords = undefined;
     resetPendingIndicatorGroups();
 
     // Reset both display-size slots so switching to a document with fewer (or no) DSPSIZ formats
@@ -332,9 +370,10 @@ function resolvePosition(
 
     let resolvedCol = col;
     if (colRelative && col !== undefined) {
-        const previousEndCol = lastPositionInRecord
-            ? lastPositionInRecord.col + lastPositionInRecord.length
-            : 0;
+        // Asked only now, once every keyword line of the preceding field has been read
+        const previous = lastPositionInRecord;
+        const previousLength = previous?.field ? fieldWidthResolver?.(previous.field) ?? previous.length : previous?.length;
+        const previousEndCol = previous ? previous.col + (previousLength ?? 0) : 0;
         resolvedCol = previousEndCol + col;
     };
 
@@ -390,6 +429,7 @@ function parseRecordElement(
     // A new record always starts with an explicit absolute position — relative "+n"/blank-row
     // notation is only relative to a preceding field/constant within the same record.
     lastPositionInRecord = undefined;
+    lastFieldKeywords = undefined;
 
     // Update global state
     records.push(name);
@@ -558,7 +598,17 @@ function parseFieldElement(
         // Still unresolved with no length of its own: it shows as a 1-character marker in the
         // preview, so count that much rather than 0, which would put the next element on top of it.
         const pendingLength = isReferenced && length === 0 ? 1 : length;
-        lastPositionInRecord = { row: resolvedRow, col: resolvedCol, length: systemWidth ?? resolvedLength ?? pendingLength };
+        const field: FieldWidthInfo = {
+            recordName: lastRecord, name: components.fieldName, type, usage, length, decimals,
+            referenced: isReferenced, refOverrides, keywords: attributes.map(attribute => attribute.value)
+        };
+        lastPositionInRecord = {
+            row: resolvedRow, col: resolvedCol, length: systemWidth ?? resolvedLength ?? pendingLength,
+            field: systemWidth === undefined ? field : undefined
+        };
+        lastFieldKeywords = field.keywords;
+    } else {
+        lastFieldKeywords = undefined;
     };
 
     const element = {
@@ -633,6 +683,7 @@ function parseConstantElement(
         const systemWidth = SYSTEM_FIELD_PLACEHOLDER[strippedValue.trim().toUpperCase()]?.length;
         lastPositionInRecord = { row: resolvedRow, col: resolvedCol, length: systemWidth ?? strippedValue.length };
     };
+    lastFieldKeywords = undefined;
 
     const element = {
         kind: 'constant' as const,
@@ -840,6 +891,11 @@ function parseAttributeElement(
         // this same pass (see parseFieldElement/parseConstantElement). Updating fieldsPerRecords here,
         // as soon as the keyword is read, makes it visible to every field/constant parsed afterwards.
         // syncRecordAttributes() overwrites this with the final, equivalent list once parsing ends.
+        // A keyword line below a field: it may change how wide the field shows (see lastFieldKeywords)
+        if (hasFieldInCurrentRecord) {
+            lastFieldKeywords?.push(...attributes.map(attribute => attribute.value));
+        };
+
         if (!hasFieldInCurrentRecord && lastRecord) {
             const currentRecordEntry = fieldsPerRecords.find(r => r.record === lastRecord);
             if (currentRecordEntry) {

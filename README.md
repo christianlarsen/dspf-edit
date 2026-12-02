@@ -226,12 +226,13 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.22.0** - 2026-12-01
+**1.22.0** - 2026-12-02
 - Added: **Preview in New Tab**, to have several records previewed and edit them at the same time ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). Each tab stays on its record; the main preview still follows the tree.
 - Added: undo and redo from the preview (`Ctrl`/`Cmd`+`Z`).
 - Changed: clicking an element in the preview no longer takes the focus to the source, which could resize the editors.
 - Changed: a preview says which source it belongs to while working with another one.
 - Changed: **Focus** keeps every preview in sight when they're side by side, hiding only the rest. It's shared by all of them, and follows VS Code when it brings the source back.
+- Fixed: a field positioned `+n` after an edited numeric field (`EDTCDE`/`EDTWRD`) showed too far to the left in the preview ([#120](https://github.com/christianlarsen/dspf-edit/issues/120)).
 - Fixed: the selection in the preview could end up on another element after adding or removing lines in the source.
 
 ---
