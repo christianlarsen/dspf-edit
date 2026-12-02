@@ -185,7 +185,7 @@ Through the [Code for i](https://marketplace.visualstudio.com/items?itemName=Hal
 ### 🎛️ Configuration panel
   - Preview colors, decimal format and date separator, and **Display Type** (graphical or text only).
   - How **New Record** creates windows: asking, at a fixed position, or relative to the cursor.
-  - Which records the preview overlays on its own, and the column ruler.
+  - Which records the preview overlays on its own, whether moving an element keeps its relative ("+n") position, and the column ruler.
 
 📖 Manual: [Configuration](https://christianlarsen.github.io/dspf-edit/guides/configuration/)
 
@@ -226,15 +226,8 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.22.0** - 2026-12-02
-- Added: **Preview in New Tab**, to have several records previewed and edit them at the same time ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). Each tab stays on its record; the main preview still follows the tree.
-- Added: undo and redo from the preview (`Ctrl`/`Cmd`+`Z`).
-- Changed: clicking an element in the preview no longer takes the focus to the source, which could resize the editors.
-- Changed: a preview says which source it belongs to while working with another one.
-- Changed: **Focus** keeps every preview in sight when they're side by side, hiding only the rest. It's shared by all of them, and follows VS Code when it brings the source back.
-- Fixed: a referenced field with its length, type and decimals in the source needed resolving to show at its size in the preview; it no longer does ([#119](https://github.com/christianlarsen/dspf-edit/issues/119)).
-- Fixed: a field positioned `+n` after an edited numeric field (`EDTCDE`/`EDTWRD`) showed too far to the left in the preview ([#120](https://github.com/christianlarsen/dspf-edit/issues/120)).
-- Fixed: the selection in the preview could end up on another element after adding or removing lines in the source.
+**1.23.0** - 2026-12-04
+- Added: an option to keep relative positions ("+n") when moving fields and constants in the preview, along their row ([#121](https://github.com/christianlarsen/dspf-edit/issues/121)).
 
 ---
 

@@ -130,6 +130,21 @@ export interface RefOverrides {
   type?: string;
 };
 
+/**
+ * How a field or constant is positioned relative to the one before it in its record (DDS relative
+ * record format): with "+n" in its Position, and/or with its Line left blank.
+ */
+export interface RelativePosition {
+  /** Its Position is "+n": n blank positions after the end of the element before it */
+  colRelative: boolean;
+  /** Its Line is blank: on the same row as the element before it */
+  rowFromPrevious: boolean;
+  /** The column the "+n" counts from: the end of the element before it (its column plus its width on the screen) */
+  base: number;
+  /** Source line of the element before it, if there is one */
+  previousLine?: number;
+};
+
 export interface DdsField {
   kind: 'field';
   name: string;
@@ -156,6 +171,8 @@ export interface DdsField {
   indicators?: DdsIndicator[];
   /** Set when this field's line is conditioned by a display format name (e.g. "*DS3"). */
   displayFormat?: string;
+  /** Set when its position is relative to the element before it */
+  relative?: RelativePosition;
 };
 
 /** Field attribute (e.g., EDTCDE, DSPATR) */
@@ -184,6 +201,8 @@ export interface DdsConstant {
   children?: DdsElement[];
   /** Set when this constant's line is conditioned by a display format name (e.g. "*DS3"). */
   displayFormat?: string;
+  /** Set when its position is relative to the element before it */
+  relative?: RelativePosition;
 };
 
 /** Constant attribute (similar to field attributes but for constants) */
@@ -274,6 +293,8 @@ export interface FieldInfo {
   lastLineIndex: number;
   /** Set when this field's line is conditioned by a display format name (e.g. "*DS3"). */
   displayFormat?: string;
+  /** Set when its position is relative to the element before it */
+  relative?: RelativePosition;
 };
 
 /** Simplified constant info */
@@ -289,6 +310,8 @@ export interface ConstantInfo {
   lastLineIndex: number;
   /** Set when this constant's line is conditioned by a display format name (e.g. "*DS3"). */
   displayFormat?: string;
+  /** Set when its position is relative to the element before it */
+  relative?: RelativePosition;
 };
 
 /*** Attribute with indicadors info */

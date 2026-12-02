@@ -16,6 +16,8 @@ import { DdsTreeProvider, DdsNode } from '../dspf-edit.providers/dspf-edit.provi
 import { ExtensionState } from '../dspf-edit.states/state';
 import { HiddenGroups, PREVIEW_VIEW_TYPE, canHideGroups, hideOtherGroups, isHiddenTab, previewsInSeveralGroups, restoreGroups } from './dspf-edit.focus-layout';
 import { isDefinedInSource } from '../dspf-edit.utils/dspf-edit.referenced-definition';
+import { PositionedElement, planMoves, MIN_PLUS, MAX_PLUS } from '../dspf-edit.utils/dspf-edit.relative-move';
+import { getMoveRelativeToFixed } from '../dspf-edit.utils/dspf-edit.move-settings';
 import { LineChange, changesLines, shiftLine } from '../dspf-edit.utils/dspf-edit.line-shift';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { layoutSubfileInstances } from '../dspf-edit.utils/dspf-edit.subfile-layout';
@@ -3510,6 +3512,16 @@ export class RecordPreviewPanel {
         };
     };
 
+    /** Says why a move wasn't made. */
+    private showMoveRefusal(message: string): void {
+        vscode.window.showWarningMessage(message);
+    };
+
+    /** Asks before a move that moves other elements too. */
+    private async confirmMove(message: string): Promise<boolean> {
+        return await vscode.window.showWarningMessage(message, { modal: true }, 'Move') === 'Move';
+    };
+
     /**
      * Applies a drag-and-drop move from the preview (one item, or several dragged together as a
      * multi-selection): writes each one's new row/column back into its own DDS source line, at the
@@ -3517,6 +3529,10 @@ export class RecordPreviewPanel {
      * WorkspaceEdit, so a group move is also a single undo step.
      * Each screen position is converted back to record-local coordinates using the offset that was
      * applied when its item was built (non-zero only for a window's own fields/constants).
+     * An element positioned relative to the one before it ("+n", blank Line) gets a fixed position,
+     * unless the "Moving Elements" setting keeps it relative (see planMoves): then it gets a new "+n",
+     * a move it can't make that way is refused with a message, and moving others along with it, being
+     * positioned after it, is asked about first. One message for the whole selection.
      * @param moves - One entry per moved field/constant: its line index, new screen row/col, and
      * the row/col offset to subtract to get back to record-local coordinates
      */
@@ -3526,22 +3542,54 @@ export class RecordPreviewPanel {
             return;
         };
 
+        const keepRelative = !getMoveRelativeToFixed();
+        const recordInfo = this.lastRecordInfo;
+        const elements: PositionedElement[] = recordInfo
+            ? [...recordInfo.fields, ...recordInfo.constants]
+                .filter(element => element.row > 0 && element.col > 0)
+                .map(element => ({ lineIndex: element.lineIndex, name: element.name, row: element.row, col: element.col, relative: element.relative }))
+            : [];
+        const plan = planMoves(elements, moves.map(move => ({
+            lineIndex: move.lineIndex, row: move.newRow - move.rowOffset, col: move.newCol - move.colOffset
+        })), keepRelative);
+
+        if ('refused' in plan) {
+            const names = plan.refused.join(', ');
+            const one = plan.refused.length === 1;
+            this.showMoveRefusal(plan.reason === 'row'
+                ? `${names} ${one ? 'is' : 'are'} positioned relative to the element before ${one ? 'it' : 'them'}, so ${one ? 'it' : 'they'} can only move along ${one ? 'its' : 'their'} row. Nothing was moved.`
+                : `${names} must stay between +${MIN_PLUS} and +${MAX_PLUS} positions after the end of the element before ${one ? 'it' : 'them'}. Nothing was moved.`);
+            this.render();
+            return;
+        };
+
+        if (keepRelative && plan.followers.length > 0) {
+            const count = plan.followers.length;
+            const confirmed = await this.confirmMove(
+                `This also moves ${count === 1 ? 'an element' : `${count} elements`} positioned after the moved ${moves.length === 1 ? 'one' : 'ones'}: ${plan.followers.join(', ')}.`
+            );
+            if (!confirmed) {
+                this.render();
+                return;
+            };
+        };
+
         // The raw source columns are always "Line spec" (38-41) / "Position spec" (41-44) — i.e.
         // row/col in that fixed order — for every record type, subfile detail (SFL) records included.
         const workspaceEdit = new vscode.WorkspaceEdit();
         const uri = editor.document.uri;
 
-        for (const move of moves) {
-            if (move.lineIndex >= editor.document.lineCount) {
+        for (const edit of plan.edits) {
+            if (edit.lineIndex >= editor.document.lineCount) {
                 continue;
             };
 
-            const localRow = move.newRow - move.rowOffset;
-            const localCol = move.newCol - move.colOffset;
-
-            const currentRowField = editor.document.lineAt(move.lineIndex).text.substring(38, 41);
-            workspaceEdit.replace(uri, new vscode.Range(move.lineIndex, 38, move.lineIndex, 41), formatRowField(localRow, currentRowField));
-            workspaceEdit.replace(uri, new vscode.Range(move.lineIndex, 41, move.lineIndex, 44), String(localCol).padStart(3, ' '));
+            if (edit.row !== undefined) {
+                const currentRowField = editor.document.lineAt(edit.lineIndex).text.substring(38, 41);
+                workspaceEdit.replace(uri, new vscode.Range(edit.lineIndex, 38, edit.lineIndex, 41), formatRowField(edit.row, currentRowField));
+            };
+            const col = typeof edit.col === 'number' ? String(edit.col) : `+${edit.col.plus}`;
+            workspaceEdit.replace(uri, new vscode.Range(edit.lineIndex, 41, edit.lineIndex, 44), col.padStart(3, ' '));
         };
 
         if (!(await applyWorkspaceEdit(workspaceEdit, moves.length > 1 ? 'move the elements' : 'move the element'))) {

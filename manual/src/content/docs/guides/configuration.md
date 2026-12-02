@@ -53,6 +53,10 @@ Two settings in the **Preview Overlay** section of the **⚙ Configuration** pan
 
 The record named in `WINDOW(record-name)` is always shown, whatever these settings say, since the window is built from it.
 
+## Moving elements
+
+**Change relative positions to fixed ones when moving an element** (on by default) decides what happens when a field or constant with a relative position (a "+n" Position, or a blank Line) is dragged in the preview. On, it gets a fixed position. Off, it stays relative: it can only be moved along its row, and its "+n" is written again. See [Repositioning by drag](/dspf-edit/guides/screen-preview/#repositioning-by-drag).
+
 ## Source editor
 
 The **Source Editor** section of the **⚙ Configuration** panel has one setting, off by default:

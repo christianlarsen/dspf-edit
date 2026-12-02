@@ -30,6 +30,12 @@ A single, compact toolbar sits above the preview with:
 
 Drag any field or constant directly on the preview to reposition it. The change is written back to the DDS source immediately.
 
+A field or constant with a relative position (a "+n" Position, n positions after the end of the element before it, or a blank Line, on its row) gets a fixed position when moved: its Line and Position are written. To keep it relative, uncheck **Change relative positions to fixed ones when moving an element** in the [Configuration](/dspf-edit/guides/configuration/#moving-elements) panel. Then:
+
+- It can only be moved along its row, after the end of the element before it, and its "+n" is written again. Moving it to another row, onto the element before it or more than 99 positions after it (DDS allows +1 to +99) does nothing, and a message says why.
+- The elements positioned after it move along with it, as they're relative to it. When there are any, it asks first, naming them.
+- With several elements selected, the same goes for each one. If one of them can't be moved, none is, and there's a single message.
+
 Clicking an element, without dragging it, takes the source's cursor and the tree to it. The focus stays in the preview while the source is in sight.
 
 `Ctrl`/`Cmd`+`Z` undoes the last change of the source, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it, whether it was made in the preview or not. The focus goes to the source to do it, so they don't work in [Focus mode](#focus-mode).

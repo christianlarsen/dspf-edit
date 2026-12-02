@@ -12,6 +12,7 @@ import {
     DdsAttribute,
     DdsSize,
     RefOverrides,
+    RelativePosition,
     fileSizeAttributes,
     records,
     fieldsPerRecords,
@@ -32,7 +33,7 @@ export let currentDdsElements: DdsElement[] = [];
  * field written as "+n" means "n blank positions after the end of that preceding field/constant" —
  * both defined relative to whatever came immediately before in this record, not to any fixed origin.
  */
-let lastPositionInRecord: { row: number; col: number; length: number; field?: FieldWidthInfo } | undefined;
+let lastPositionInRecord: { row: number; col: number; length: number; lineIndex: number; field?: FieldWidthInfo } | undefined;
 
 /**
  * The keywords of the last field read, while its keyword-only lines below it are still being read:
@@ -361,7 +362,7 @@ function resolvePosition(
     row: number | undefined,
     col: number | undefined,
     colRelative: boolean
-): { row: number | undefined; col: number | undefined } {
+): { row: number | undefined; col: number | undefined; relative?: RelativePosition } {
     if (row === undefined && col === undefined) {
         return { row, col };
     };
@@ -369,15 +370,26 @@ function resolvePosition(
     const resolvedRow = row !== undefined ? row : lastPositionInRecord?.row;
 
     let resolvedCol = col;
+    let relativeBase: number | undefined;
     if (colRelative && col !== undefined) {
         // Asked only now, once every keyword line of the preceding field has been read
         const previous = lastPositionInRecord;
         const previousLength = previous?.field ? fieldWidthResolver?.(previous.field) ?? previous.length : previous?.length;
         const previousEndCol = previous ? previous.col + (previousLength ?? 0) : 0;
         resolvedCol = previousEndCol + col;
+        relativeBase = previousEndCol;
     };
 
-    return { row: resolvedRow, col: resolvedCol };
+    // Kept so that moving it in the preview can keep it relative (see RelativePosition)
+    const relative = colRelative || row === undefined
+        ? {
+            colRelative, rowFromPrevious: row === undefined,
+            base: relativeBase ?? (lastPositionInRecord ? lastPositionInRecord.col + lastPositionInRecord.length : 0),
+            previousLine: lastPositionInRecord?.lineIndex
+        }
+        : undefined;
+
+    return { row: resolvedRow, col: resolvedCol, relative };
 };
 
 /**
@@ -583,7 +595,7 @@ function parseFieldElement(
     // differs only in Position, exactly as the row/column labels say. That swap was reverted here;
     // see the row/column reads in dspf-edit.commands/*.ts and dspf-edit.utils/dspf-edit.helper.ts,
     // which all assume this same direct mapping.)
-    const { row: resolvedRow, col: resolvedCol } = resolvePosition(components.row, components.col, components.colRelative);
+    const { row: resolvedRow, col: resolvedCol, relative } = resolvePosition(components.row, components.col, components.colRelative);
     const finalRow = resolvedRow;
     const finalCol = resolvedCol;
 
@@ -603,7 +615,7 @@ function parseFieldElement(
             referenced: isReferenced, refOverrides, keywords: attributes.map(attribute => attribute.value)
         };
         lastPositionInRecord = {
-            row: resolvedRow, col: resolvedCol, length: systemWidth ?? resolvedLength ?? pendingLength,
+            row: resolvedRow, col: resolvedCol, length: systemWidth ?? resolvedLength ?? pendingLength, lineIndex,
             field: systemWidth === undefined ? field : undefined
         };
         lastFieldKeywords = field.keywords;
@@ -629,6 +641,7 @@ function parseFieldElement(
         attributes: attributes || [],
         indicators: components.indicators || undefined,
         displayFormat: components.displayFormat,
+        relative: isHidden ? undefined : relative,
     };
 
     return { element, nextIndex, lastRecord };
@@ -671,7 +684,7 @@ function parseConstantElement(
     // Resolve DDS relative record format ("+n" position, blank line) against the preceding
     // field/constant in this record, using the raw row/col as written in source — see the matching
     // comment in parseFieldElement on why this is never swapped for a subfile (SFL) record.
-    const { row: resolvedRow, col: resolvedCol } = resolvePosition(components.row, components.col, components.colRelative);
+    const { row: resolvedRow, col: resolvedCol, relative } = resolvePosition(components.row, components.col, components.colRelative);
     const finalRow = resolvedRow;
     const finalCol = resolvedCol;
 
@@ -681,7 +694,7 @@ function parseConstantElement(
         // position lands after the actual rendered text, not the source keyword's length.
         const strippedValue = stripConstantQuotes(fullValue);
         const systemWidth = SYSTEM_FIELD_PLACEHOLDER[strippedValue.trim().toUpperCase()]?.length;
-        lastPositionInRecord = { row: resolvedRow, col: resolvedCol, length: systemWidth ?? strippedValue.length };
+        lastPositionInRecord = { row: resolvedRow, col: resolvedCol, length: systemWidth ?? strippedValue.length, lineIndex };
     };
     lastFieldKeywords = undefined;
 
@@ -697,7 +710,8 @@ function parseConstantElement(
         recordname: lastRecord,
         attributes: attributes || [],
         indicators: components.indicators,
-        displayFormat: components.displayFormat
+        displayFormat: components.displayFormat,
+        relative
     };
 
     return { element, nextIndex: lastLineIndex, lastRecord };
@@ -1170,7 +1184,8 @@ function addFieldToRecord(field: any, recordEntry: any, seenFieldNames: Set<stri
             indicators: field.indicators || [],
             lineIndex: field.lineIndex,
             lastLineIndex: field.lastLineIndex || field.lineIndex,
-            displayFormat: field.displayFormat
+            displayFormat: field.displayFormat,
+            relative: field.relative
         });
     }
 };
@@ -1222,7 +1237,8 @@ function addConstantToRecord(constant: any, recordEntry: any, seenLineIndexes: S
             indicators: constant.indicators || [],
             lineIndex: constant.lineIndex,
             lastLineIndex: constant.lastLineIndex,
-            displayFormat: constant.displayFormat
+            displayFormat: constant.displayFormat,
+            relative: constant.relative
         });
     };
 };
