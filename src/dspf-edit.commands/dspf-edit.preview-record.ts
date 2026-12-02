@@ -20,7 +20,13 @@ import { RecordPreviewPanel } from '../dspf-edit.webview/dspf-edit.record-previe
 export function previewRecord(context: vscode.ExtensionContext, treeProvider: DdsTreeProvider): void {
     context.subscriptions.push(
         vscode.commands.registerCommand("dspf-edit.preview-record", (node: DdsNode) => {
-            handlePreviewRecordCommand(node, treeProvider);
+            handlePreviewRecordCommand(node, treeProvider, showRecordInPreview);
+        })
+    );
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand("dspf-edit.preview-record-new-tab", (node: DdsNode) => {
+            handlePreviewRecordCommand(node, treeProvider, showRecordInOwnTab);
         })
     );
 
@@ -37,18 +43,18 @@ export function previewRecord(context: vscode.ExtensionContext, treeProvider: Dd
         context.subscriptions.push(
             treeView.onDidChangeSelection(event => {
                 try {
-                    if (!RecordPreviewPanel.isOpen()) {
-                        return;
-                    };
-
                     const element = event.selection[0]?.ddsElement;
                     if (element?.kind === 'record') {
-                        showRecordInPreview(element.name, treeProvider);
+                        followRecord(element.name, treeProvider);
                     } else if (element?.kind === 'field' || element?.kind === 'constant') {
-                        if (element.recordname !== RecordPreviewPanel.getCurrentRecordName()) {
-                            showRecordInPreview(element.recordname, treeProvider);
+                        if (RecordPreviewPanel.isTreeSync(element.lineIndex)) {
+                            return;
                         };
-                        RecordPreviewPanel.selectLineIfOpen(element.lineIndex);
+                        // The main preview already showing the record isn't brought forward
+                        if (element.recordname !== RecordPreviewPanel.getCurrentRecordName() || RecordPreviewPanel.showOwnTab(element.recordname)) {
+                            followRecord(element.recordname, treeProvider);
+                        };
+                        RecordPreviewPanel.selectLineIfOpen(element.recordname, element.lineIndex);
                     };
                 } catch (error) {
                     console.error('Error updating record preview on selection change:', error);
@@ -59,11 +65,28 @@ export function previewRecord(context: vscode.ExtensionContext, treeProvider: Dd
 };
 
 /**
- * Handles the preview record command: opens (or reveals) the preview panel for the selected record.
- * @param node - The DDS node containing the record to preview
+ * Shows the record selected in the tree in its own tab, or in the main preview panel if it's open.
+ * Never opens a preview.
+ * @param recordName - Name of the record selected, or of the selected field/constant's record
  * @param treeProvider - The tree provider, whose refresh event drives the panel's updates
  */
-function handlePreviewRecordCommand(node: DdsNode, treeProvider: DdsTreeProvider): void {
+function followRecord(recordName: string, treeProvider: DdsTreeProvider): void {
+    if (!RecordPreviewPanel.showOwnTab(recordName) && RecordPreviewPanel.isOpen()) {
+        showRecordInPreview(recordName, treeProvider);
+    };
+};
+
+/**
+ * Handles the preview commands: opens (or reveals) the preview panel for the selected record.
+ * @param node - The DDS node containing the record to preview
+ * @param treeProvider - The tree provider, whose refresh event drives the panel's updates
+ * @param show - How to show the record: in the main preview panel or in its own tab
+ */
+function handlePreviewRecordCommand(
+    node: DdsNode,
+    treeProvider: DdsTreeProvider,
+    show: (recordName: string, treeProvider: DdsTreeProvider) => void
+): void {
     try {
         if (!node || !node.ddsElement) {
             vscode.window.showWarningMessage("No record selected to preview.");
@@ -82,7 +105,7 @@ function handlePreviewRecordCommand(node: DdsNode, treeProvider: DdsTreeProvider
             return;
         };
 
-        showRecordInPreview(element.name, treeProvider);
+        show(element.name, treeProvider);
 
     } catch (error) {
         console.error('Error previewing record:', error);
@@ -91,14 +114,30 @@ function handlePreviewRecordCommand(node: DdsNode, treeProvider: DdsTreeProvider
 };
 
 /**
- * Shows the given record in the (single, shared) preview panel, creating it if needed,
- * and keeps it refreshed on every subsequent tree/model refresh.
+ * Shows the given record in its own tab if it has one, or else in the main preview panel, creating it
+ * if needed, and keeps it refreshed on every subsequent tree/model refresh.
  * @param recordName - Name of the record to preview
  * @param treeProvider - The tree provider, whose refresh event drives the panel's updates
  */
 function showRecordInPreview(recordName: string, treeProvider: DdsTreeProvider): void {
-    const panel = RecordPreviewPanel.getOrCreate(recordName, treeProvider);
+    if (!RecordPreviewPanel.showOwnTab(recordName)) {
+        keepRefreshed(RecordPreviewPanel.getOrCreate(recordName, treeProvider), recordName, treeProvider);
+    };
+};
 
+/**
+ * Shows the given record in its own tab, opening it if needed. The other previews stay as they are.
+ * @param recordName - Name of the record to preview
+ * @param treeProvider - The tree provider, whose refresh event drives the panel's updates
+ */
+function showRecordInOwnTab(recordName: string, treeProvider: DdsTreeProvider): void {
+    if (!RecordPreviewPanel.showOwnTab(recordName)) {
+        keepRefreshed(RecordPreviewPanel.createOwnTab(recordName, treeProvider), recordName, treeProvider);
+    };
+};
+
+/** Shows the record in the panel, now and on every tree/model refresh. */
+function keepRefreshed(panel: RecordPreviewPanel, recordName: string, treeProvider: DdsTreeProvider): void {
     const refresh = () => {
         const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
         const size = getRecordSize(recordName) ?? getDefaultSize();

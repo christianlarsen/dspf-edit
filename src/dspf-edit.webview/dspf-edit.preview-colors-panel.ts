@@ -57,7 +57,7 @@ export class PreviewColorsPanel {
     static show(): void {
         if (PreviewColorsPanel.current) {
             PreviewColorsPanel.current.refresh();
-            PreviewColorsPanel.current.panel.reveal(vscode.ViewColumn.Beside, false);
+            PreviewColorsPanel.current.panel.reveal(undefined, false);
             return;
         };
         PreviewColorsPanel.current = new PreviewColorsPanel();

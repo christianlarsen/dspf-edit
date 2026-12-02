@@ -8,7 +8,7 @@
     "url": "https://www.linkedin.com/in/christianlarsenvalverde/"
   },
   "publisher": "ChristianLarsen",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/christianlarsen/dspf-edit"
@@ -251,6 +251,11 @@
         "command": "dspf-edit.preview-record",
         "title": "Preview Screen Layout",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "dspf-edit.preview-record-new-tab",
+        "title": "Preview in New Tab",
+        "icon": "$(multiple-windows)"
       },
       {
         "command": "dspf-edit.sort-elements",
@@ -535,6 +540,11 @@
           "group": "records_navigation5@1"
         },
         {
+          "command": "dspf-edit.preview-record-new-tab",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
+          "group": "records_navigation5@2"
+        },
+        {
           "command": "dspf-edit.add-constant",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
           "group": "records_navigation0@1"
@@ -618,6 +628,11 @@
           "command": "dspf-edit.preview-record",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
           "group": "inline@1"
+        },
+        {
+          "command": "dspf-edit.preview-record-new-tab",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/",
+          "group": "inline@2"
         },
         {
           "command": "dspf-edit.rename-field",
