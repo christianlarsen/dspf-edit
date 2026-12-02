@@ -3,6 +3,7 @@ import { parseDocument, setFieldWidthResolver } from '../dspf-edit.parser/dspf-e
 import { DdsElement, DdsField } from '../dspf-edit.model/dspf-edit.model';
 import { displayedFieldWidth } from '../dspf-edit.webview/dspf-edit.record-preview-panel';
 import { ExtensionState } from '../dspf-edit.states/state';
+import { isDefinedInSource } from '../dspf-edit.utils/dspf-edit.referenced-definition';
 
 /** An 80-column DDS source line from 1-based source positions, as the DDS reference numbers them. */
 function srcLine(parts: Record<number, string>): string {
@@ -105,6 +106,34 @@ suite('Parser: "+n" after an edited field', () => {
             srcLine({ 19: 'F2', 33: ' 1A O', 42: ' +1' })
         ].join('\n');
         assert.deepStrictEqual(columns(parseDocument(hidden), ['F1', 'F2']), [2, 4]);
+    });
+
+    test('a referenced field not resolved yet counts the length coded in the source (issue #119)', () => {
+        setFieldWidthResolver(displayedFieldWidth);
+        const referenced = [
+            srcLine({ 45: 'REF(AFFKDA)' }),
+            srcLine({ 17: 'R', 19: 'REC' }),
+            // A length of its own replaces the referenced one: "9Y 0" with EDTCDE(J) is "9.999.999-" ... (12)
+            srcLine({ 19: 'INVNR', 29: 'R', 30: '    9', 35: 'Y', 36: ' 0', 38: 'O', 39: '  1', 42: '  2', 45: 'REFFLD(INVNR)' }),
+            srcLine({ 45: 'EDTCDE(J)' }),
+            srcLine({ 19: 'NEXT1', 33: ' 1A O', 42: ' +1' }),
+            // A change (+2) isn't a length: unknown until resolved, a 1-character marker
+            srcLine({ 19: 'FIRMA', 29: 'R', 30: '   +2', 38: 'O', 42: ' +1', 45: 'REFFLD(FIRMA)' }),
+            srcLine({ 19: 'NEXT2', 33: ' 1A O', 42: ' +1' })
+        ].join('\n');
+        assert.deepStrictEqual(columns(parseDocument(referenced), ['NEXT1', 'FIRMA', 'NEXT2']), [15, 17, 19]);
+    });
+
+    test('a referenced field with its length, type and decimals in the source is defined there', () => {
+        assert.strictEqual(isDefinedInSource({ length: 9, type: 'Y', decimals: 0 }), true);
+        assert.strictEqual(isDefinedInSource({ length: 3, type: 'A' }), true);
+        // Without decimals a numeric one takes the database field's
+        assert.strictEqual(isDefinedInSource({ length: 9, type: 'Y' }), false);
+        // Without a type, it isn't known whether it's numeric
+        assert.strictEqual(isDefinedInSource({ length: 9, decimals: 0 }), false);
+        // A change isn't a length
+        assert.strictEqual(isDefinedInSource({ lengthDelta: 2, type: 'A' }), false);
+        assert.strictEqual(isDefinedInSource(undefined), false);
     });
 
     test('without a resolver, the length is counted as before', () => {

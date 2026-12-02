@@ -54,7 +54,16 @@ Use **Resolve All Referenced Fields** from the status bar to resolve every pendi
 
 The [Screen Preview](/dspf-edit/guides/screen-preview/) also says so when the record it shows, or one of its overlays, still has pending referenced fields: a warning icon (⚠) shows in front of the screen size, and hovering it gives the count.
 
-Referenced fields are not resolved on their own when the file is opened. Until a field is resolved it shows as a single marker character, since its real length isn't known, and anything positioned after it with `+n` (relative to the end of the preceding field or constant) is not in its final place either. Once resolved, the field takes its real size and what follows it moves to where it belongs.
+Referenced fields are not resolved on their own when the file is opened: use **Resolve All Referenced Fields** from the status bar, or resolve each one from the Schema Tree.
+
+A referenced field doesn't need resolving when its source gives it its own length, data type and, for a numeric type, decimal positions (for example `R` with `9Y 0`). A length, data type or decimal positions of its own replace the referenced field's, and then the database field's editing and validity checking keywords aren't taken either, as the DDS reference says, so nothing on the screen depends on the database field. The preview shows it as any other field, and it isn't counted as pending. Selecting it in the preview says `referenced, defined here`.
+
+Any other referenced field is shown in the reference color with a dashed box until it's resolved:
+
+- With a length of its own but no data type or decimal positions, it shows at that length. Whether it's numeric comes from the database field.
+- Without a length of its own, including a length written as a change (`+2`, `-1`), it shows as a single marker character, since its real length isn't known. Anything positioned after it with `+n` (relative to the end of the preceding field or constant) is not in its final place either.
+
+Once resolved, the field takes its real size and what follows it moves to where it belongs.
 
 ## Where the definition is looked up
 

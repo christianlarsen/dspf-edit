@@ -232,6 +232,7 @@ See the full changelog [here](./CHANGELOG.md).
 - Changed: clicking an element in the preview no longer takes the focus to the source, which could resize the editors.
 - Changed: a preview says which source it belongs to while working with another one.
 - Changed: **Focus** keeps every preview in sight when they're side by side, hiding only the rest. It's shared by all of them, and follows VS Code when it brings the source back.
+- Fixed: a referenced field with its length, type and decimals in the source needed resolving to show at its size in the preview; it no longer does ([#119](https://github.com/christianlarsen/dspf-edit/issues/119)).
 - Fixed: a field positioned `+n` after an edited numeric field (`EDTCDE`/`EDTWRD`) showed too far to the left in the preview ([#120](https://github.com/christianlarsen/dspf-edit/issues/120)).
 - Fixed: the selection in the preview could end up on another element after adding or removing lines in the source.
 
