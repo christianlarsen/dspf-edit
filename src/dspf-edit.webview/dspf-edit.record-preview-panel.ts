@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { FieldsPerRecord, FieldInfo, DdsSize, DdsAttribute, AttributeWithIndicators, DdsIndicator, fieldsPerRecords, attributesFileLevel, records, getDefaultSize, getAvailableDisplayFormats, getSizeForFormat, SYSTEM_FIELD_PLACEHOLDER, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
+import { FieldsPerRecord, FieldInfo, RefOverrides, DdsSize, DdsAttribute, AttributeWithIndicators, DdsIndicator, fieldsPerRecords, attributesFileLevel, records, getDefaultSize, getAvailableDisplayFormats, getSizeForFormat, SYSTEM_FIELD_PLACEHOLDER, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, updateTreeProvider, applyWorkspaceEdit, applyDisplayFormatSplitEdit, isMenuImageDocument } from '../dspf-edit.utils/dspf-edit.helper';
 import { getBackgroundColor, getDdsColorMap, getReferencedFieldColor } from '../dspf-edit.utils/dspf-edit.preview-colors';
 import { getDecimalSeparators } from '../dspf-edit.utils/dspf-edit.decimal-format';
@@ -15,6 +15,7 @@ import { getOverlaySubfilePair, getOverlayKeepOnSwitch } from '../dspf-edit.util
 import { DdsTreeProvider, DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { ExtensionState } from '../dspf-edit.states/state';
 import { HiddenGroups, PREVIEW_VIEW_TYPE, canHideGroups, hideOtherGroups, isHiddenTab, previewsInSeveralGroups, restoreGroups } from './dspf-edit.focus-layout';
+import { isDefinedInSource } from '../dspf-edit.utils/dspf-edit.referenced-definition';
 import { LineChange, changesLines, shiftLine } from '../dspf-edit.utils/dspf-edit.line-shift';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { layoutSubfileInstances } from '../dspf-edit.utils/dspf-edit.subfile-layout';
@@ -94,10 +95,10 @@ interface PreviewItem {
      */
     sourceRecord?: string;
     /**
-     * True for a referenced field (REFFLD/position-29 `R`): its real type/length live in the
-     * external database field, which dspf-edit has no way to read, so it can't be previewed at its
-     * real width. Rendered as a single placeholder character in a distinct color with a dashed box,
-     * instead of pretending to know its size.
+     * True for a referenced field (REFFLD/position-29 `R`) not resolved yet, and not defined in the
+     * source either (see isDefinedInSource): its real type/length live in the external database field. Rendered in a distinct color with a dashed box: as a
+     * single placeholder character, or at the length coded in the source when there is one (see
+     * hasCodedLength), instead of pretending to know its size.
      */
     isReferenced?: boolean;
     /**
@@ -124,6 +125,9 @@ interface PreviewItem {
      */
     dataLength?: number;
     decimals?: number;
+    /** For a referenced field, shown in the selection bar: resolved, defined in the source (see
+     * isDefinedInSource) or still pending. Undefined for any other field, and for a constant. */
+    reference?: 'resolved' | 'defined' | 'pending';
     /** A field's RANGE()/COMP()/VALUES() validity checks, formatted as they read in DDS source
      * (e.g. "VALUES(0 2 4 5 7 8)"), for display in the preview's selection bar. Undefined when the
      * field has none, or for a constant. */
@@ -650,7 +654,8 @@ export function displayedFieldWidth(field: FieldWidthInfo): number | undefined {
     const resolved = field.referenced && documentUri
         ? getResolvedRef(documentUri, field.recordName, field.name, field.refOverrides)
         : undefined;
-    if (field.referenced && !resolved) {
+    // Until resolved, only a length of its own in the source tells how wide it is
+    if (field.referenced && !resolved && !hasCodedLength(field.refOverrides)) {
         return undefined;
     };
 
@@ -659,6 +664,15 @@ export function displayedFieldWidth(field: FieldWidthInfo): number | undefined {
     const type = resolved?.type ?? field.type;
     const mask = getEditingMask(attributes, type, field.usage, length, rawDecimals ?? 0, rawDecimals);
     return mask ? mask.length : undefined;
+};
+
+/**
+ * Whether a referenced field has a length of its own in the source (positions 30-34): a plain number
+ * replaces the referenced field's length, so it's known before resolving. A +n/-n change isn't.
+ * @param overrides - The field's overrides of the referenced field
+ */
+function hasCodedLength(overrides: RefOverrides | undefined): boolean {
+    return overrides?.length !== undefined;
 };
 
 /**
@@ -2146,12 +2160,15 @@ export class RecordPreviewPanel {
                 // A referenced field (REFFLD/position-29 `R`) has no type/length of its own in the
                 // source — they live in the external database field, which dspf-edit can't read on
                 // its own — so it's shown as a single marker character instead of a guessed-width
-                // placeholder, unless its real type/length has already been resolved (via the
+                // placeholder, or at the length coded in the source when it has one (a plain number
+                // there replaces the referenced field's length), unless its real type/length has already been resolved (via the
                 // "Resolve Referenced Field" tree command), in which case it renders like any other
                 // field, in its normal color — as STRSDA shows it. The reference color is only kept
                 // for unresolved fields, as a cue that they still need resolving.
                 const resolvedRef = field.referenced && documentUri ? getResolvedRef(documentUri, recordInfo.record, field.name, field.refOverrides) : undefined;
-                const isReferenced = field.referenced === true && !resolvedRef;
+                // Defined in the source (length, type and decimals of its own): there's nothing the
+                // database field would change on the screen, so it's drawn as any other field
+                const isReferenced = field.referenced === true && !resolvedRef && !isDefinedInSource(field.refOverrides);
                 // The displayed text's own length drives the item's width/hit-box (below), not the
                 // parsed field length: a system keyword field (DATE, USER...) always renders at a
                 // fixed width of its own, regardless of whatever the source's length column holds
@@ -2166,7 +2183,8 @@ export class RecordPreviewPanel {
                 const defaultValueText = !isReferenced ? getDefaultValueText(activeAttrs) : null;
                 const text = defaultValueText !== null
                     ? fitDefaultValueText(defaultValueText, effectiveLength)
-                    : isReferenced
+                    // Unresolved: a 1-character marker, unless its length is coded in the source
+                    : isReferenced && !hasCodedLength(field.refOverrides)
                         ? getFieldPlaceholderText(field.name, field.type, field.usage, 1)
                         : getFieldPlaceholderText(field.name, effectiveType, field.usage, effectiveLength, editingMask, rawDecimals);
                 const color = isReferenced
@@ -2210,7 +2228,8 @@ export class RecordPreviewPanel {
                     minLength,
                     dataLength: isReferenced ? undefined : effectiveLength,
                     decimals: isReferenced ? undefined : effectiveDecimals,
-                    validityChecks: this.formatValidityChecksForField(field.attributes)
+                    validityChecks: this.formatValidityChecksForField(field.attributes),
+                    reference: !field.referenced ? undefined : resolvedRef ? 'resolved' as const : isReferenced ? 'pending' as const : 'defined' as const
                 };
 
                 // CNTFLD(n) wraps a field too long for one line across multiple rows, n characters
@@ -5527,10 +5546,18 @@ export class RecordPreviewPanel {
             } else if (item.kind === 'constant') {
                 label = '1 constant selected — Pos= ' + item.row + ', ' + item.col + ', width ' + item.length;
             } else {
-                label = '1 field selected — Pos= ' + item.row + ', ' + item.col;
+                label = item.name + ' — Pos= ' + item.row + ', ' + item.col;
             }
             if (item.kind === 'field' && item.validityChecks) {
                 label += ' — ' + item.validityChecks;
+            }
+            // Whether a referenced field still depends on the database field it refers to
+            if (item.reference === 'pending') {
+                label += ' — referenced, not resolved';
+            } else if (item.reference === 'defined') {
+                label += ' — referenced, defined here';
+            } else if (item.reference === 'resolved') {
+                label += ' — referenced, resolved';
             }
             selectionLabel.textContent = label;
         }

@@ -9,6 +9,7 @@ import { DdsAttribute, DdsElement, DdsField, RefOverrides, attributesFileLevel, 
 import { DecimalFormat } from '../dspf-edit.utils/dspf-edit.decimal-format';
 import { DateSeparatorFormat } from '../dspf-edit.utils/dspf-edit.date-format';
 import { USER_EDIT_CODES, UserEditDescription, UserEditDescriptions } from '../dspf-edit.utils/dspf-edit.user-edit-codes';
+import { isDefinedInSource } from '../dspf-edit.utils/dspf-edit.referenced-definition';
 
 /**
  * Isolated from the rest of the extension on purpose: this is the only file that knows about the
@@ -245,9 +246,13 @@ function collectReferencedFields(elements: DdsElement[]): DdsField[] {
     return fields;
 };
 
-/** Every referenced field in the document that hasn't been resolved yet. */
+/**
+ * Every referenced field in the document that hasn't been resolved yet. A field defined in the source
+ * (see isDefinedInSource) isn't pending: resolving it would change nothing on the screen.
+ */
 export function getPendingReferencedFields(documentUri: string, elements: DdsElement[]): DdsField[] {
-    return collectReferencedFields(elements).filter(field => !getResolvedRef(documentUri, field.recordname, field.name));
+    return collectReferencedFields(elements).filter(field =>
+        !isDefinedInSource(field.refOverrides) && !getResolvedRef(documentUri, field.recordname, field.name));
 };
 
 /**

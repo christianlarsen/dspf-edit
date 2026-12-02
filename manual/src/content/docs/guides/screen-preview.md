@@ -49,7 +49,7 @@ Select a field or constant — or several, with `Ctrl`/`Cmd`+click or with [a re
 
 ![Multi-select actions menu in the preview](/dspf-edit/screenshots/captura6.png)
 
-What is selected shows to the right of the **Indicators** toggle: how many elements, or, for a single one, its name, length and position. A long text is cut short with `…`; hover it to see it whole.
+What is selected shows to the right of the **Indicators** toggle: how many elements, or, for a single one, its name, length and position. For a [referenced field](/dspf-edit/guides/referenced-fields/) it also says whether it's resolved, defined in the source (`referenced, defined here`: it takes nothing from the database field) or not resolved yet. A long text is cut short with `…`; hover it to see it whole.
 
 With a selection active, pressing `Delete` or `Backspace` deletes it directly — same confirmation dialog as the menu's own **Delete**, without having to open the menu first.
 
