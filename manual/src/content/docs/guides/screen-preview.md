@@ -202,6 +202,8 @@ The decimal point and thousands-separator convention used to preview `EDTCDE()`-
 
 An `EDTCDE()` shows the same on an input-capable field (usage `I` or `B`) as on an output one, as in STRSDA: a 6,2 field with `EDTCDE(J)` previews as `9.999,99-` either way (European convention).
 
+A field or constant positioned `+n` after an edited field starts `n` positions after the end of the edited width, not of the field's length, as on the real screen. For example, after a `1Y 0` field with `EDTCDE(M)`, shown as `9-`, a `+3` leaves 3 blanks after the sign.
+
 The user-defined edit codes, `EDTCDE(5)` to `EDTCDE(9)`, are previewed once their definitions have been fetched from the IBM i — see [User-defined edit codes](/dspf-edit/guides/configuration/#user-defined-edit-codes).
 
 ## Time fields

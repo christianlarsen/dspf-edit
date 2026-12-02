@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - More DDS features and improvements planned.
 - Bug fixes and stability enhancements.
 
-## [1.22.0] - 2026-12-01
+## [1.22.0] - 2026-12-02
 ### Added
 - Preview: **Preview in New Tab**, on a record's right-click menu and as an inline button next to the preview one ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). It opens the record in a tab of its own, next to the preview there already is, so several records can be previewed and edited at the same time. The tab is titled with the record's name, with a pin icon, and stays on that record; the main preview (**Preview: RECORD**) is still the one that follows the tree. Selecting a record, field or constant in the tree goes to the record's own tab when it has one. A change made in any of them shows in all of them.
 - Preview: `Ctrl`/`Cmd`+`Z` undoes the last change of the source from the preview, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it.
@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The **Configuration** and **Menu Commands** panels, when already open, are shown where they are instead of being moved beside the active editor.
 
 ### Fixed
+- Preview: a field or constant positioned `+n` after an edited numeric field (`EDTCDE`/`EDTWRD`) was placed counting the field's length, not the width it takes on the screen with its decimal point, separators and sign, so it showed too far to the left, and every edited field before it added to the difference ([#120](https://github.com/christianlarsen/dspf-edit/issues/120)). It now counts the same width the preview draws, also with the editing keyword on a line of its own below the field, as the system does. The same goes for an input-capable numeric field that shows a sign or decimal point position of its own.
 - Preview: after adding or removing lines in the source, the selection could end up on another element. It now stays on the same one, or goes away with it.
 - Preview: after the previewed record was deleted, its elements could still be clicked although they weren't drawn.
 - Preview: **Show code** stayed on the button after VS Code had already brought the source back (by switching to another editor group, or opening or closing one), and the button went back to **Focus** after changing a color.

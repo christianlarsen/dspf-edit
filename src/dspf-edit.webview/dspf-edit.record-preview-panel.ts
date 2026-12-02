@@ -20,7 +20,7 @@ import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { layoutSubfileInstances } from '../dspf-edit.utils/dspf-edit.subfile-layout';
 import { parseChoiceText, choiceBlankLinesBefore } from '../dspf-edit.utils/dspf-edit.choice-text';
 import { getDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settings';
-import { resolveRecordSizeForFormat, filterForActiveFormat, pickForActiveFormat, parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
+import { FieldWidthInfo, resolveRecordSizeForFormat, filterForActiveFormat, pickForActiveFormat, parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { editWindowTitleForRecord } from '../dspf-edit.commands/dspf-edit.window-title';
 import { deleteUnusedWindowPositionFields } from '../dspf-edit.commands/dspf-edit.window-position-fields';
 import { changeWindowPositionForRecord } from '../dspf-edit.commands/dspf-edit.window-resize';
@@ -630,6 +630,35 @@ function getEditingMask(attributes: AttributeWithIndicators[] | undefined, type:
     };
 
     return getUneditedNumericMask(type, usage, length, rawDecimals);
+};
+
+/**
+ * How many positions a field takes on the screen, as the preview draws it: for the parser, so that a
+ * "+n" after it counts from its end (see setFieldWidthResolver). Only for an edited or input-capable
+ * numeric field, the ones wider than their length; undefined for any other, whose length is counted.
+ * A referenced field counts only once resolved.
+ * @param field - The field, with its keywords
+ */
+export function displayedFieldWidth(field: FieldWidthInfo): number | undefined {
+    const attributes = field.keywords.map(value => ({ value, lineIndex: 0, lastLineIndex: 0 }));
+    // A field wrapped on several lines, or a selection field, isn't drawn as one run of characters
+    if (getContinuedFieldWidth(attributes) !== null || isChoiceField(attributes) || getDefaultValueText(attributes) !== null) {
+        return undefined;
+    };
+
+    const documentUri = ExtensionState.lastDdsDocument?.uri.toString();
+    const resolved = field.referenced && documentUri
+        ? getResolvedRef(documentUri, field.recordName, field.name, field.refOverrides)
+        : undefined;
+    if (field.referenced && !resolved) {
+        return undefined;
+    };
+
+    const length = resolved?.length ?? field.length;
+    const rawDecimals = resolved?.decimals ?? field.decimals;
+    const type = resolved?.type ?? field.type;
+    const mask = getEditingMask(attributes, type, field.usage, length, rawDecimals ?? 0, rawDecimals);
+    return mask ? mask.length : undefined;
 };
 
 /**
