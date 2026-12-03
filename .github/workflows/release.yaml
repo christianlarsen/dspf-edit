@@ -3,6 +3,8 @@ name: Release Extension
 on:
   release:
     types: [created]
+  # Manual run, if the release event is lost: in "Use workflow from", pick the release tag
+  workflow_dispatch:
 
 jobs:
   release:
