@@ -5,7 +5,7 @@ description: A green-screen-style, drag-and-drop preview that stays in sync with
 
 The Screen Preview is a visual, green-screen-style rendering of a record's fields and constants — colors, `DSPATR` attributes, and placeholders for output/input/both fields — built to match how the field would actually appear under **STRSDA**.
 
-Open it from the schema tree: right-click a record and choose **Preview Screen Layout**, or use the inline preview button next to the record. A **Preview (DSPF-edit)** CodeLens above each record's `R` line in the DDS source opens it too — handy if another extension (e.g. IBM i Renderer) already puts its own "Preview" CodeLens on the same line, since that one can't be redirected to DSPF-edit's preview.
+Open it from the schema tree: right-click a record and choose **Preview Screen Layout**, or use the inline preview button next to the record. A **Preview (DSPF-edit)** CodeLens above each record's `R` line in the DDS source opens it too — handy if another extension (e.g. IBM i Renderer) already puts its own "Preview" CodeLens on the same line, since that one can't be redirected to DSPF-edit's preview. Next to it, **Preview in New Tab** opens the record in a tab of its own (see [Several previews at once](#several-previews-at-once)).
 
 ![Screen Preview panel with a populated record](/dspf-edit/screenshots/captura4.png)
 
@@ -146,14 +146,15 @@ Both the subfile pairing and keeping overlays when switching records can be turn
 
 ## Several previews at once
 
-Right-click a record in the schema tree and choose **Preview in New Tab**, or use its inline button next to the preview one, to open it in a tab of its own, without changing what the other previews show. It opens in the same editor group as the preview there already is; drag the tab to another group to have them side by side.
+Right-click a record in the schema tree and choose **Preview in New Tab**, use its inline button next to the preview one, or click the **Preview in New Tab** CodeLens above the record's `R` line in the source, to open it in a tab of its own, without changing what the other previews show. It opens in the same editor group as the preview there already is; drag the tab to another group to have them side by side.
 
 - The **main preview**, titled **Preview: RECORD**, follows the tree: selecting a record, or one of its fields or constants, switches it to that record.
 - A record's **own tab**, titled with just the record's name and with a pin icon, stays on that record. The pin isn't VS Code's own **Pin Tab**: the tab is closed as any other. A record has only one: choosing **Preview in New Tab** again shows it.
 
 Every preview works the same way, and all of them edit the same source, so a change made in one shows in all of them, and there is a single list of changes to undo.
 
-- Selecting a record, field or constant in the tree shows it in the record's own tab, if it has one, or otherwise in the main preview, if it's open. The same goes for **Preview Screen Layout**, the CodeLens above the record, and double-clicking an overlay, which open the main preview when needed.
+- Selecting a record, field or constant in the tree shows it in the record's own tab, if it has one, or otherwise in the main preview, if it's open. The same goes for double-clicking an overlay, which opens the main preview when needed.
+- **Preview Screen Layout** and the **Preview (DSPF-edit)** CodeLens always show the record in the main preview, even when it has a tab of its own.
 - Clicking an element in a preview takes the source and the tree to it. The other previews don't change.
 - Each preview has its own selection, overlays and display format. The selection stays on the same elements when lines are added or removed above them, wherever that's done. The indicators that are on belong to the record, so they're the same in all its previews.
 - A command run from the tree that depends on the display size (a file with more than one `DSPSIZ` format) uses the one of the preview last shown or clicked.

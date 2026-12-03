@@ -93,7 +93,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 **Several records at once**
   - Overlay other records, dimmed, behind the one being previewed, to see how they compose. A subfile's two records, and the record named in `WINDOW(record-name)`, come along on their own (configurable).
   - Double-click a dimmed record to switch the preview to it.
-  - "Preview in New Tab" opens a record in a tab of its own, to see and edit several at the same time, in tabs or side by side.
+  - "Preview in New Tab" (in the tree, or as a CodeLens above the record) opens a record in a tab of its own, to see and edit several at the same time, in tabs or side by side.
 
 **The panel**
   - A compact toolbar: size, display format, overlay, indicators, add buttons.
@@ -228,6 +228,8 @@ See the full changelog [here](./CHANGELOG.md).
 ### Latest
 **1.23.0** - 2026-12-04
 - Added: an option to keep relative positions ("+n") when moving fields and constants in the preview, along their row ([#121](https://github.com/christianlarsen/dspf-edit/issues/121)).
+- Added: a "Preview in New Tab" CodeLens above each record in the source ([#126](https://github.com/christianlarsen/dspf-edit/issues/126)).
+- Changed: "Preview Screen Layout" and the "Preview (DSPF-edit)" CodeLens always open the main preview, even when the record has a tab of its own.
 
 ---
 

@@ -20,7 +20,7 @@ import { RecordPreviewPanel } from '../dspf-edit.webview/dspf-edit.record-previe
 export function previewRecord(context: vscode.ExtensionContext, treeProvider: DdsTreeProvider): void {
     context.subscriptions.push(
         vscode.commands.registerCommand("dspf-edit.preview-record", (node: DdsNode) => {
-            handlePreviewRecordCommand(node, treeProvider, showRecordInPreview);
+            handlePreviewRecordCommand(node, treeProvider, showRecordInMainPreview);
         })
     );
 
@@ -30,11 +30,26 @@ export function previewRecord(context: vscode.ExtensionContext, treeProvider: Dd
         })
     );
 
-    // Invoked by the "Preview (DSPF-edit)" CodeLens (see dspf-edit.record-codelens-provider.ts)
-    // with just the record's name, rather than a tree node.
+    // Used by double-clicking an overlay, with just the record's name: goes to the record's own
+    // tab if it has one, as selecting it in the tree does.
     context.subscriptions.push(
         vscode.commands.registerCommand("dspf-edit.preview-record-by-name", (recordName: string) => {
             showRecordInPreview(recordName, treeProvider);
+        })
+    );
+
+    // Invoked by the "Preview (DSPF-edit)" CodeLens (see dspf-edit.record-codelens-provider.ts)
+    // with just the record's name, rather than a tree node.
+    context.subscriptions.push(
+        vscode.commands.registerCommand("dspf-edit.preview-record-main-by-name", (recordName: string) => {
+            showRecordInMainPreview(recordName, treeProvider);
+        })
+    );
+
+    // Invoked by the "Preview in New Tab" CodeLens, also with just the record's name.
+    context.subscriptions.push(
+        vscode.commands.registerCommand("dspf-edit.preview-record-new-tab-by-name", (recordName: string) => {
+            showRecordInOwnTab(recordName, treeProvider);
         })
     );
 
@@ -123,6 +138,16 @@ function showRecordInPreview(recordName: string, treeProvider: DdsTreeProvider):
     if (!RecordPreviewPanel.showOwnTab(recordName)) {
         keepRefreshed(RecordPreviewPanel.getOrCreate(recordName, treeProvider), recordName, treeProvider);
     };
+};
+
+/**
+ * Shows the given record in the main preview panel, creating it if needed, even when the record has
+ * a tab of its own: asking for the preview explicitly (tree command, CodeLens) opens that one.
+ * @param recordName - Name of the record to preview
+ * @param treeProvider - The tree provider, whose refresh event drives the panel's updates
+ */
+function showRecordInMainPreview(recordName: string, treeProvider: DdsTreeProvider): void {
+    keepRefreshed(RecordPreviewPanel.getOrCreate(recordName, treeProvider), recordName, treeProvider);
 };
 
 /**

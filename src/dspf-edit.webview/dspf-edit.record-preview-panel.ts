@@ -3130,9 +3130,9 @@ export class RecordPreviewPanel {
         };
 
         if (message?.type === 'switchToRecord' && typeof message.recordName === 'string') {
-            // Reuses the exact same retargeting path as the tree/CodeLens (dspf-edit.preview-record.ts's
-            // "dspf-edit.preview-record-by-name"), so the panel keeps following the newly-targeted
-            // record's own refresh source afterwards, same as any other way of switching records.
+            // Reuses the tree's retargeting path (dspf-edit.preview-record.ts's
+            // "dspf-edit.preview-record-by-name"): the record's own tab if it has one, else this panel,
+            // which keeps following the newly-targeted record's own refresh source afterwards.
             await vscode.commands.executeCommand('dspf-edit.preview-record-by-name', message.recordName);
             return;
         };
