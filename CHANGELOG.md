@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - More DDS features and improvements planned.
 - Bug fixes and stability enhancements.
 
+## [1.23.0] - 2026-12-04
+### Added
+- Preview: fields and constants with a relative position ("+n" Position, or a blank Line) can stay relative when moved ([#121](https://github.com/christianlarsen/dspf-edit/issues/121)). A new **Moving Elements** setting in the **⚙ Configuration** panel, **Change relative positions to fixed ones when moving an element**, is on by default, as moving has always worked. When off, an element with a relative position can only be moved along its row, after the end of the element before it, and its "+n" is written again; moving it to another row, onto the element before it or more than 99 positions after it is refused with a message. Since the elements positioned after it move along with it, it asks first, naming them. With several elements selected, the same goes for each one, with a single message.
+- Preview: a **Preview in New Tab** CodeLens above each record's `R` line in the source, next to **Preview (DSPF-edit)**, opens the record in a tab of its own without going to the tree ([#126](https://github.com/christianlarsen/dspf-edit/issues/126)).
+
+### Changed
+- Preview: **Preview Screen Layout** and the **Preview (DSPF-edit)** CodeLens always open the record in the main preview (**Preview: RECORD**). When the record had a tab of its own, they showed that tab instead, so with it already in sight nothing seemed to happen. Selecting a record, field or constant in the tree still goes to the record's own tab.
+
 ## [1.22.0] - 2026-12-02
 ### Added
 - Preview: **Preview in New Tab**, on a record's right-click menu and as an inline button next to the preview one ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). It opens the record in a tab of its own, next to the preview there already is, so several records can be previewed and edited at the same time. The tab is titled with the record's name, with a pin icon, and stays on that record; the main preview (**Preview: RECORD**) is still the one that follows the tree. Selecting a record, field or constant in the tree goes to the record's own tab when it has one. A change made in any of them shows in all of them.

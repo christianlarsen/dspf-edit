@@ -93,7 +93,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 **Several records at once**
   - Overlay other records, dimmed, behind the one being previewed, to see how they compose. A subfile's two records, and the record named in `WINDOW(record-name)`, come along on their own (configurable).
   - Double-click a dimmed record to switch the preview to it.
-  - "Preview in New Tab" opens a record in a tab of its own, to see and edit several at the same time, in tabs or side by side.
+  - "Preview in New Tab" (in the tree, or as a CodeLens above the record) opens a record in a tab of its own, to see and edit several at the same time, in tabs or side by side.
 
 **The panel**
   - A compact toolbar: size, display format, overlay, indicators, add buttons.
@@ -185,7 +185,7 @@ Through the [Code for i](https://marketplace.visualstudio.com/items?itemName=Hal
 ### 🎛️ Configuration panel
   - Preview colors, decimal format and date separator, and **Display Type** (graphical or text only).
   - How **New Record** creates windows: asking, at a fixed position, or relative to the cursor.
-  - Which records the preview overlays on its own, and the column ruler.
+  - Which records the preview overlays on its own, whether moving an element keeps its relative ("+n") position, and the column ruler.
 
 📖 Manual: [Configuration](https://christianlarsen.github.io/dspf-edit/guides/configuration/)
 
@@ -226,15 +226,10 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.22.0** - 2026-12-02
-- Added: **Preview in New Tab**, to have several records previewed and edit them at the same time ([#118](https://github.com/christianlarsen/dspf-edit/issues/118)). Each tab stays on its record; the main preview still follows the tree.
-- Added: undo and redo from the preview (`Ctrl`/`Cmd`+`Z`).
-- Changed: clicking an element in the preview no longer takes the focus to the source, which could resize the editors.
-- Changed: a preview says which source it belongs to while working with another one.
-- Changed: **Focus** keeps every preview in sight when they're side by side, hiding only the rest. It's shared by all of them, and follows VS Code when it brings the source back.
-- Fixed: a referenced field with its length, type and decimals in the source needed resolving to show at its size in the preview; it no longer does ([#119](https://github.com/christianlarsen/dspf-edit/issues/119)).
-- Fixed: a field positioned `+n` after an edited numeric field (`EDTCDE`/`EDTWRD`) showed too far to the left in the preview ([#120](https://github.com/christianlarsen/dspf-edit/issues/120)).
-- Fixed: the selection in the preview could end up on another element after adding or removing lines in the source.
+**1.23.0** - 2026-12-04
+- Added: an option to keep relative positions ("+n") when moving fields and constants in the preview, along their row ([#121](https://github.com/christianlarsen/dspf-edit/issues/121)).
+- Added: a "Preview in New Tab" CodeLens above each record in the source ([#126](https://github.com/christianlarsen/dspf-edit/issues/126)).
+- Changed: "Preview Screen Layout" and the "Preview (DSPF-edit)" CodeLens always open the main preview, even when the record has a tab of its own.
 
 ---
 

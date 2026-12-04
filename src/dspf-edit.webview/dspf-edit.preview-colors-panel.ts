@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { PREVIEW_COLOR_SETTINGS, readColorSetting, resetPreviewColors, setPreviewColor } from '../dspf-edit.utils/dspf-edit.preview-colors';
 import { DECIMAL_FORMAT_OPTIONS, DecimalFormat, getDecimalFormat, resetDecimalFormat, setDecimalFormat } from '../dspf-edit.utils/dspf-edit.decimal-format';
 import { DATE_SEPARATOR_OPTIONS, DateSeparatorFormat, getDateSeparatorFormat, resetDateSeparatorFormat, setDateSeparatorFormat } from '../dspf-edit.utils/dspf-edit.date-format';
+import { getMoveRelativeToFixed, setMoveRelativeToFixed } from '../dspf-edit.utils/dspf-edit.move-settings';
 import { getOverlaySubfilePair, setOverlaySubfilePair, getOverlayKeepOnSwitch, setOverlayKeepOnSwitch } from '../dspf-edit.utils/dspf-edit.overlay-settings';
 import { resolveDecimalFormatFromSystem, resolveDateSeparatorFormatFromSystem, resolveUserEditDescriptionsFromSystem } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { resetUserEditDescriptions, setUserEditDescriptions } from '../dspf-edit.utils/dspf-edit.user-edit-codes';
@@ -170,6 +171,9 @@ export class PreviewColorsPanel {
                 break;
             case 'setOverlayKeepOnSwitch':
                 await setOverlayKeepOnSwitch(!!message.value);
+                break;
+            case 'setMoveRelativeToFixed':
+                await setMoveRelativeToFixed(!!message.value);
                 break;
             case 'setNewWindowMode':
                 await setNewWindowMode(message.value as NewWindowMode);
@@ -401,6 +405,18 @@ ${displayTypeRows}
 
 <hr class="section">
 
+<h2>Moving Elements</h2>
+<p class="hint">Dragging fields and constants in the preview. A relative position is a "+n" Position (n positions after the end of the element before it) or a blank Line (on the same row as it).</p>
+<div class="row">
+    <label class="radio-label">
+        <input type="checkbox" id="moveRelativeToFixed" ${getMoveRelativeToFixed() ? 'checked' : ''}>
+        Change relative positions to fixed ones when moving an element
+    </label>
+</div>
+<p class="hint">When unchecked, an element with a relative position stays relative: it can only be moved along its row, after the element before it, and its "+n" is written again.</p>
+
+<hr class="section">
+
 <h2>Source Editor</h2>
 <p class="hint">Help while editing the DDS source by hand.</p>
 <div class="row">
@@ -465,6 +481,10 @@ ${displayTypeRows}
 
     document.getElementById('columnRuler').addEventListener('change', (ev) => {
         vscode.postMessage({ type: 'setColumnRuler', value: ev.target.checked });
+    });
+
+    document.getElementById('moveRelativeToFixed').addEventListener('change', (ev) => {
+        vscode.postMessage({ type: 'setMoveRelativeToFixed', value: ev.target.checked });
     });
 
     document.getElementById('overlayKeepOnSwitch').addEventListener('change', (ev) => {
