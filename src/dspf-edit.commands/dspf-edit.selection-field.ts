@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
-import { getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes, findRecord, DdsField } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes, findRecord, DdsField, DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { insertKeywordLines, replaceKeywordTextInLines, paginateKeywordText } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
@@ -42,7 +42,7 @@ interface Choice extends ChoiceKeyword {
     lineIndex: number;
     lastLineIndex: number;
     conditionText: string;
-    indicators?: any[];
+    indicators?: DdsIndicator[];
     /** MLTCHCFLD: its CHCCTL keyword and field, if it has one. */
     control?: { field: string; keywordText: string; lineIndex: number; lastLineIndex: number };
 };
@@ -131,7 +131,7 @@ async function handleChoicesCommand(node: DdsNode): Promise<void> {
 
 /** Reads a field's selection keyword, choices and control fields; undefined when it isn't a selection field. */
 function readSelectionField(element: DdsField): SelectionField | undefined {
-    const attributes = (element.attributes ?? []) as { value: string; indicators?: any[]; lineIndex: number; lastLineIndex?: number }[];
+    const attributes = (element.attributes ?? []) as { value: string; indicators?: DdsIndicator[]; lineIndex: number; lastLineIndex?: number }[];
     const keywordAttr = attributes.find(attr => parseSelectionKeyword(attr.value));
     if (!keywordAttr) {return undefined;}
 

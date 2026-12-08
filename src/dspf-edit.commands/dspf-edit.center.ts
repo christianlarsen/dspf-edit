@@ -193,8 +193,8 @@ function calculateFieldCenterPosition(element: DdsField, maxCols: number): numbe
  * shown per line before wrapping to the next row (same column) for a field too long to fit on one line.
  * @param attributes - The field's DDS attributes
  */
-function getContinuedFieldWidth(attributes: any[] | undefined): number | undefined {
-    const attr = attributes?.find((a: any) => /^CNTFLD\(/i.test(a.value));
+function getContinuedFieldWidth(attributes: { value: string }[] | undefined): number | undefined {
+    const attr = attributes?.find((a) => /^CNTFLD\(/i.test(a.value));
     const width = attr?.value.match(/^CNTFLD\(\s*(\d+)\s*\)$/i)?.[1];
     return width ? Number(width) : undefined;
 };

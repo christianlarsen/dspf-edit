@@ -5,6 +5,7 @@
 */
 
 import * as vscode from 'vscode';
+import type { DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
 
 export class ExtensionState {
 
@@ -12,7 +13,7 @@ export class ExtensionState {
     static lastDdsDocument: vscode.TextDocument | undefined;
     static lastDdsEditor: vscode.TextEditor | undefined;
     static updateTimeout: NodeJS.Timeout | undefined;
-    static treeProvider: any;
+    static treeProvider: DdsTreeProvider;
     /** Display format (e.g. "*DS4") selected in the open Screen Preview, if any — lets commands
      * run from the tree use it instead of asking which size to use. */
     static previewDisplayFormat: string | undefined;

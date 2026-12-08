@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord, DdsField } from '../dspf-edit.model/dspf-edit.model';
+import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord, DdsField, DdsElement } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
@@ -40,11 +40,14 @@ export function splitFieldLines(context: vscode.ExtensionContext): void {
 
 async function handleSplitFieldLinesCommand(node: DdsNode): Promise<void> {
     await runWithDdsEditor('splitting the field into lines', async ({ editor }) => {
-        const element = node.ddsElement as any;
+        const element = node.ddsElement;
         const problem = whyCannotSplit(element);
         if (problem) {
             vscode.window.showWarningMessage(problem);
             return;
+        };
+        if (element.kind !== 'field') {
+            return; // whyCannotSplit has already said so
         };
 
         const fieldInfo = findFieldInfo(element);
@@ -106,7 +109,7 @@ const CONFLICTING_KEYWORDS: { pattern: RegExp; name: string }[] = [
 ];
 
 /** Why the field can't be split into lines, or undefined when it can. */
-function whyCannotSplit(element: DdsField): string | undefined {
+function whyCannotSplit(element: DdsElement): string | undefined {
     if (element.kind !== 'field') {
         return 'Only fields can be split into lines.';
     };

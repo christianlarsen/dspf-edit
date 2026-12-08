@@ -200,6 +200,8 @@ export interface DdsConstant {
   row: number;
   column: number;
   lineIndex: number;
+  /** Last source line of its text, when it is continued on further lines */
+  lastLineIndex?: number;
   recordname: string;
   attribute?: string;
   attributes?: DdsAttribute[];
@@ -552,7 +554,7 @@ export function fieldExistsInRecord(fieldName: string, recordName: string): bool
  * @param element - The DDS field element
  * @returns Field information or null if not found
  */
-export function getFieldInfo(element: DdsField): any {
+export function getFieldInfo(element: DdsField): FieldInfo | null | undefined {
   const recordInfo = findRecord(element.recordname);
   if (!recordInfo) {
     return null;

@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { collectNewChoices, buildSelectionFieldLines, insertControlFields } from './dspf-edit.selection-field';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord, getPositionBounds, fieldExistsInRecord, DdsField } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord, getPositionBounds, fieldExistsInRecord, DdsField, DdsRecord } from '../dspf-edit.model/dspf-edit.model';
 import { RefKeywordTarget, parseRefKeyword } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { replaceKeywordTextInLines, findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
@@ -428,7 +428,8 @@ async function handleAddFieldCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        const element = node.ddsElement;
+        // validateNodeForAdd made sure it is a record
+        const element = node.ddsElement as DdsRecord;
 
         // Collect complete field configuration (the quick kind+usage+size flow, or the full
         // usage/referenced/type flow behind its "More options..." entry)
@@ -785,7 +786,7 @@ async function collectReferencedFieldDefinition(fieldName: string, source: Refer
  * @param recordElement - The record element where the field will be added
  * @returns The field's name (for the success message) and its generated source line, or null if cancelled
  */
-async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordElement: any): Promise<{ name: string; line: string; controlFieldLines?: string[] } | null> {
+async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordElement: { name: string }): Promise<{ name: string; line: string; controlFieldLines?: string[] } | null> {
     const fieldName = await promptForNewFieldName(recordElement);
     if (!fieldName) {
         return null;
@@ -860,7 +861,7 @@ async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordEle
 /**
  * Prompts for new field name with validation against existing fields
  */
-async function promptForNewFieldName(recordElement: any): Promise<string | undefined> {
+async function promptForNewFieldName(recordElement: { name: string }): Promise<string | undefined> {
     const newName = await vscode.window.showInputBox({
         title: `Add new field to record '${recordElement.name}'`,
         prompt: "Enter the field name (max 10 characters, no spaces, cannot start with number)",
@@ -874,7 +875,7 @@ async function promptForNewFieldName(recordElement: any): Promise<string | undef
 /**
  * Validates new field name ensuring it doesn't exist in the record
  */
-function validateNewFieldName(value: string, recordElement: any): string | null {
+function validateNewFieldName(value: string, recordElement: { name: string }): string | null {
     const basicValidation = validateFieldNameFormat(value);
     if (basicValidation) {
         return basicValidation;
@@ -1263,7 +1264,7 @@ function validateFieldLength(value: string): string | null {
 /**
  * Collects field position information with relative positioning options
  */
-async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string, recordElement: any, fieldSize?: FieldSize): Promise<FieldPosition | null> {
+async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string, recordElement: { name: string }, fieldSize?: FieldSize): Promise<FieldPosition | null> {
     // First ask if user wants relative or absolute positioning
     const positioningType = await vscode.window.showQuickPick(
         [
@@ -1298,7 +1299,7 @@ async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string
 /**
  * Gets relative position information based on existing fields and constants
  */
-async function getRelativeFieldPosition(editor: vscode.TextEditor, recordElement: any, fieldSize?: FieldSize): Promise<FieldPosition | null> {
+async function getRelativeFieldPosition(editor: vscode.TextEditor, recordElement: { name: string }, fieldSize?: FieldSize): Promise<FieldPosition | null> {
     // Get existing elements (fields and constants) in this record
     const existingElements = await getExistingElementsInRecord(editor, recordElement.name);
     
@@ -1726,7 +1727,7 @@ export function generateNewFieldLine(config: NewFieldConfig): string {
 /**
  * Inserts the new field into the document
  */
-export async function insertNewField(editor: vscode.TextEditor, recordElement: any, fieldLine: string): Promise<void> {
+export async function insertNewField(editor: vscode.TextEditor, recordElement: { name: string }, fieldLine: string): Promise<void> {
     const workspaceEdit = new vscode.WorkspaceEdit();
     const uri = editor.document.uri;
 
@@ -2210,7 +2211,7 @@ function buildUpdatedLine(originalLine: string, newName: string, newSize: FieldS
 
     const typeCharacter = line.substring(DDS_COL.DATA_TYPE, DDS_COL.DATA_TYPE + 1);
     // A blank type is numeric too when the field has decimal positions (e.g. "5 0B").
-    const isNumericField = FIELD_CONSTANTS.NUMERIC_TYPES.includes(typeCharacter as any)
+    const isNumericField = (FIELD_CONSTANTS.NUMERIC_TYPES as readonly string[]).includes(typeCharacter)
         || (typeCharacter === ' ' && line.substring(DDS_COL.DECIMALS_START, DDS_COL.DECIMALS_END).trim() !== '');
 
     if (isNumericField && newSize.decimals !== undefined) {

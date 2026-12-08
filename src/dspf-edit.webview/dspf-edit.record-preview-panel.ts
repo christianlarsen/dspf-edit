@@ -502,7 +502,7 @@ export class RecordPreviewPanel {
      * Only one subscription is kept per panel; callers may call this again safely.
      * @param onRefresh - Callback invoked whenever the tree/model is refreshed
      */
-    setRefreshSource(event: vscode.Event<any>, onRefresh: () => void): void {
+    setRefreshSource(event: vscode.Event<unknown>, onRefresh: () => void): void {
         this.treeSubscription?.dispose();
         this.treeSubscription = event(onRefresh);
     };
@@ -3114,7 +3114,8 @@ export class RecordPreviewPanel {
             return;
         };
 
-        await pasteFormat(editor, nodes.map(n => n.ddsElement));
+        // resolveElementNodes only returns fields and constants
+        await pasteFormat(editor, nodes.map(n => n.ddsElement as DdsField | DdsConstant));
         this.forceReparse(editor.document);
     };
 

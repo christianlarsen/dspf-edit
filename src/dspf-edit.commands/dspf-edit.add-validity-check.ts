@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, findRecord, getFieldInfo, DdsField } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, findRecord, getFieldInfo, DdsField, FieldInfo } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
@@ -72,7 +72,7 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
 
         // Only input (I) and input/output (B) fields can have validity checks — usage, not data
         // type; a blank usage is output-only in a display file.
-        const usage = ((node.ddsElement as any).usage || '').trim().toUpperCase();
+        const usage = (node.ddsElement.usage || '').trim().toUpperCase();
         if (usage !== 'I' && usage !== 'B') {
             vscode.window.showWarningMessage('Validity checks cannot be added to output fields.');
             return;
@@ -301,7 +301,7 @@ async function removeOneValidityCheck(
  * @param fieldInfo - Field information to determine valid options
  * @param current - The check's current value, when changing an existing one of this same type
  */
-async function collectOneValidityCheck(type: ValidityCheck['type'], fieldInfo: any, current?: ValidityCheck): Promise<ValidityCheck | null> {
+async function collectOneValidityCheck(type: ValidityCheck['type'], fieldInfo: FieldInfo, current?: ValidityCheck): Promise<ValidityCheck | null> {
     if (type === 'RANGE') {
         return collectRangeParameters(fieldInfo, current);
     };
@@ -319,7 +319,7 @@ async function collectOneValidityCheck(type: ValidityCheck['type'], fieldInfo: a
  * @param current - The check's current from/to values, when changing an existing RANGE
  * @returns RANGE validity check or null if cancelled
  */
-async function collectRangeParameters(fieldInfo: any, current?: ValidityCheck): Promise<ValidityCheck | null> {
+async function collectRangeParameters(fieldInfo: FieldInfo, current?: ValidityCheck): Promise<ValidityCheck | null> {
     const fieldType = fieldInfo.type || 'A';
     const isNumeric = ['P', 'S', 'B', 'F', 'I'].includes(fieldType);
 
@@ -369,7 +369,7 @@ async function collectRangeParameters(fieldInfo: any, current?: ValidityCheck): 
  * @param current - The check's current operator/value, when changing an existing COMP
  * @returns COMP validity check or null if cancelled
  */
-async function collectCompParameters(fieldInfo: any, current?: ValidityCheck): Promise<ValidityCheck | null> {
+async function collectCompParameters(fieldInfo: FieldInfo, current?: ValidityCheck): Promise<ValidityCheck | null> {
     const operators = [
         'EQ - Equal to',
         'NE - Not equal to',
@@ -425,7 +425,7 @@ async function collectCompParameters(fieldInfo: any, current?: ValidityCheck): P
  * numeric, and a blank Type is character only when decimal positions are also blank.
  * @param fieldInfo - Field information
  */
-function isNumericFieldForValues(fieldInfo: any): boolean {
+function isNumericFieldForValues(fieldInfo: FieldInfo): boolean {
     const trimmedType = (fieldInfo.type || '').trim().toUpperCase();
     return trimmedType !== '' ? trimmedType !== 'A' : fieldInfo.decimals !== undefined;
 };
@@ -510,7 +510,7 @@ function validateValueToken(token: string, isNumeric: boolean, length: number): 
  * @param current - The check's current values list, when changing an existing VALUES
  * @returns VALUES validity check or null if cancelled
  */
-async function collectValuesParameters(fieldInfo: any, current?: ValidityCheck): Promise<ValidityCheck | null> {
+async function collectValuesParameters(fieldInfo: FieldInfo, current?: ValidityCheck): Promise<ValidityCheck | null> {
     if ((fieldInfo.type || '').trim().toUpperCase() === 'F') {
         vscode.window.showWarningMessage('VALUES cannot be specified on a floating-point field.');
         return null;

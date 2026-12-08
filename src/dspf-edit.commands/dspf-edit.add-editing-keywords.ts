@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { findRecord, getFieldInfo, DdsField } from '../dspf-edit.model/dspf-edit.model';
+import { findRecord, getFieldInfo, DdsField, FieldInfo } from '../dspf-edit.model/dspf-edit.model';
 import { isAttributeLine, findElementInsertionPoint, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
@@ -326,7 +326,7 @@ function getCurrentEditingForField(element: DdsField): EditConfiguration[] {
  * @param element - The DDS field element (for its `referenced`/`recordname`/`name`)
  * @param documentUri - The document's URI (as a string), used as the resolved-cache key
  */
-function getEffectiveFieldInfo(fieldInfo: any, element: DdsField, documentUri: string): any {
+function getEffectiveFieldInfo(fieldInfo: FieldInfo, element: DdsField, documentUri: string): FieldInfo {
     if (!element.referenced) {
         return fieldInfo;
     };
@@ -347,7 +347,7 @@ function getEffectiveFieldInfo(fieldInfo: any, element: DdsField, documentUri: s
  * @param element - The DDS field element
  * @param effectiveFieldInfo - The field info actually checked (post `getEffectiveFieldInfo`)
  */
-function numericFieldWarning(keywordLabel: string, element: DdsField, effectiveFieldInfo: any): string {
+function numericFieldWarning(keywordLabel: string, element: DdsField, effectiveFieldInfo: FieldInfo): string {
     const base = `${keywordLabel} can only be applied to numeric fields (types P, S, B, F, I).`;
     if (element.referenced && !effectiveFieldInfo.type) {
         return `${base} This is a referenced field with an unresolved type — run "Resolve Referenced Field" first to check whether it's numeric.`;
@@ -361,7 +361,7 @@ function numericFieldWarning(keywordLabel: string, element: DdsField, effectiveF
  * @param fieldInfo - Field information
  * @returns true if usage is I (input) or B (both)
  */
-function isInputCapableField(fieldInfo: any): boolean {
+function isInputCapableField(fieldInfo: FieldInfo): boolean {
     const usage = (fieldInfo.usage || '').trim().toUpperCase();
     return usage === 'I' || usage === 'B';
 };
@@ -379,7 +379,7 @@ function inputCapableFieldWarning(element: DdsField): string {
  * @param fieldInfo - Field information
  * @returns true if field is numeric
  */
-function isNumericField(fieldInfo: any): boolean {
+function isNumericField(fieldInfo: FieldInfo): boolean {
     const fieldType = (fieldInfo.type || '').trim();
 
     // A blank Type column is DDS's own default and is ambiguous on its own: it's alphanumeric
@@ -416,47 +416,6 @@ function isNumericField(fieldInfo: any): boolean {
     ];
     
     return numericTypes.includes(fieldType.toUpperCase());
-};
-
-/**
- * Alternative version with more detailed type checking
- * @param fieldInfo - Field information including type and other attributes
- * @returns true if field is numeric and supports edit codes/words
- */
-function isNumericFieldDetailed(fieldInfo: any): boolean {
-    const fieldType = (fieldInfo.type || '').toUpperCase();
-    
-    // Primary numeric types that always support editing
-    const primaryNumericTypes = ['P', 'S', 'B', 'F', 'I', 'Y'];
-    
-    if (primaryNumericTypes.includes(fieldType)) {
-        return true;
-    };
-    
-    // Date/Time types that can have numeric editing
-    const dateTimeTypes = ['L', 'T', 'Z'];
-    if (dateTimeTypes.includes(fieldType)) {
-        return true;
-    };
-    
-    // Special case: Alphanumeric fields (A) can be treated as numeric
-    // if they have numeric edit codes or are defined with numeric usage
-    if (fieldType === 'A') {
-        // Check if field has numeric-related attributes
-        const attributes = fieldInfo.attributes || [];
-        const hasNumericEdit = attributes.some((attr: string) => 
-            /^(EDTCDE|EDTWRD)\s*\(/.test(attr.toUpperCase())
-        );
-        return hasNumericEdit;
-    };
-    
-    // Hexadecimal fields (H) are typically not editable as numeric,
-    // but in some contexts they might be
-    if (fieldType === 'H') {
-        return false; // Usually false, but can be customized based on needs
-    };
-    
-    return false;
 };
 
 // EDIT CODE DEFINITIONS
@@ -523,7 +482,7 @@ const DATE_EDIT_CODE_VALID_LENGTHS: Record<'W' | 'Y', number[]> = {
  * @param fieldInfo - Field information
  * @returns Selected edit code configuration
  */
-async function collectEditCode(fieldInfo: any): Promise<EditConfiguration | null> {
+async function collectEditCode(fieldInfo: FieldInfo): Promise<EditConfiguration | null> {
     const availableEditCodes = getAvailableEditCodes();
 
     const items = availableEditCodes.map(ec => ({
@@ -619,8 +578,8 @@ async function collectEditCode(fieldInfo: any): Promise<EditConfiguration | null
  * @param current - The field's current EDTWRD (already quoted, e.g. "'   0.  '"), if changing one
  * @returns Selected edit word configuration
  */
-async function collectEditWord(fieldInfo: any, current?: EditConfiguration): Promise<EditConfiguration | null> {
-    const fieldLength = parseInt(fieldInfo.length) || 0;
+async function collectEditWord(fieldInfo: FieldInfo, current?: EditConfiguration): Promise<EditConfiguration | null> {
+    const fieldLength = fieldInfo.length || 0;
     // Prefilled with the current word when changing one, or with a blank template already sized to
     // the field's own digit count when starting fresh — already satisfies the "N digit positions"
     // rule below, so the user only has to insert literal characters instead of counting blanks.
@@ -646,7 +605,7 @@ async function collectEditWord(fieldInfo: any, current?: EditConfiguration): Pro
             
             // Basic validation: count blanks and zero-suppression characters
             const digitPositions = (pattern.match(/[ 0]/g) || []).length;
-            const fieldLength = parseInt(fieldInfo.length) || 0;
+            const fieldLength = fieldInfo.length || 0;
             
             if (digitPositions > 0 && digitPositions !== fieldLength) {
                 return `Must have ${fieldLength} digit positions (blanks + zero chars), found ${digitPositions}`;
@@ -911,7 +870,7 @@ export function upgradeSignedTypeOnFieldLine(
     document: vscode.TextDocument,
     workspaceEdit: vscode.WorkspaceEdit,
     uri: vscode.Uri,
-    element: DdsField
+    element: { lineIndex: number }
 ): void {
     const lineText = document.lineAt(element.lineIndex).text;
     if (lineText.length <= FIELD_TYPE_COLUMN || lineText.charAt(FIELD_TYPE_COLUMN).toUpperCase() !== 'S') {

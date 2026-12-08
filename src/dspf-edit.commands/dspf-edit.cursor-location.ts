@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, FieldInfo, findRecord, DdsRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
@@ -256,7 +256,7 @@ function showCursorLocationMenu(
  */
 async function setCursorLocation(
     editor: vscode.TextEditor,
-    record: any,
+    record: DdsRecord,
     keywords: CursorLocationKeywords,
     format: CursorLocationFormat
 ): Promise<void> {
@@ -405,7 +405,7 @@ async function collectFieldNames(recordName: string, parameters: ParameterSpec[]
 /** Removes one format's keyword, then offers to delete the hidden fields only it used. */
 async function removeCursorLocation(
     editor: vscode.TextEditor,
-    record: any,
+    record: DdsRecord,
     keywords: CursorLocationKeywords,
     format: CursorLocationFormat
 ): Promise<void> {

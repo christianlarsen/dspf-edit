@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { DdsIndicator, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, DdsField, DdsConstant, DdsElement } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, paginateKeywordText } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
@@ -189,7 +189,7 @@ export function readFormat(element: DdsField | DdsConstant, parts: FormatParts, 
 };
 
 /** The field's editing keywords, and its size. */
-function readEditing(element: DdsField | DdsConstant, documentUri: string): CopiedEditing {
+function readEditing(element: DdsField, documentUri: string): CopiedEditing {
     const shape = numericShape(element, documentUri);
     return { keywords: readEditingKeywords(element), length: shape.length, decimals: shape.decimals };
 };
@@ -208,7 +208,7 @@ function readEditingKeywords(element: DdsField | DdsConstant): string[] {
  * referenced field when the field it refers to is numeric — known only once it's been resolved.
  * S counts too: pasting turns it into Y, as STRSDA does when an edit code is added.
  */
-function numericShape(field: any, documentUri: string): NumericShape {
+function numericShape(field: DdsField, documentUri: string): NumericShape {
     const type = (field.type ?? '').trim().toUpperCase();
     if (type !== '' && type !== 'Y' && type !== 'S') {
         return { numeric: false, reason: `type ${type}` };
@@ -283,7 +283,7 @@ function withoutIndicators(keywords: CopiedKeyword[]): CopiedKeyword[] {
  * @param format - What to paste: the format last copied, unless given
  * @returns True when at least one target was changed
  */
-export async function pasteFormat(editor: vscode.TextEditor, targets: any[], format = copiedFormat): Promise<boolean> {
+export async function pasteFormat(editor: vscode.TextEditor, targets: (DdsField | DdsConstant)[], format = copiedFormat): Promise<boolean> {
     if (!format) {
         vscode.window.showInformationMessage('Copy the format of a field or constant first.');
         return false;
@@ -322,7 +322,7 @@ export async function pasteFormat(editor: vscode.TextEditor, targets: any[], for
  * @param skipped - Collects what had to be left out, for the closing message
  * @returns False when an edit couldn't be applied
  */
-async function pasteFormatOnto(editor: vscode.TextEditor, target: any, format: CopiedFormat, skipped: string[]): Promise<boolean> {
+async function pasteFormatOnto(editor: vscode.TextEditor, target: DdsField | DdsConstant, format: CopiedFormat, skipped: string[]): Promise<boolean> {
     const editing = format.editing ? fitEditing(format.editing, target, editor.document.uri.toString(), skipped) : undefined;
     const keywordsToRemove = [
         ...['COLOR', 'DSPATR'].filter(keyword => keyword === 'COLOR' ? format.colors : format.attributes),
@@ -345,10 +345,11 @@ async function pasteFormatOnto(editor: vscode.TextEditor, target: any, format: C
     };
 
     const elements = parseDocument(editor.document.getText());
-    target = elements.find(el => el.kind === target.kind && el.lineIndex === target.lineIndex);
-    if (!target) {
+    const reparsed = elements.find(el => el.kind === target.kind && el.lineIndex === target.lineIndex) as DdsField | DdsConstant | undefined;
+    if (!reparsed) {
         return false;
     };
+    target = reparsed;
 
     const keywords = [
         ...(format.colors ?? []),
@@ -384,7 +385,7 @@ async function pasteFormatOnto(editor: vscode.TextEditor, target: any, format: C
  * are dropped from constants and output fields, and a program-to-system field (&PFLD) is kept
  * only when the target's record has that P field.
  */
-function fitAttributeKeyword(keyword: CopiedKeyword, target: any, elements: any[], skipped: string[]): CopiedKeyword[] {
+function fitAttributeKeyword(keyword: CopiedKeyword, target: DdsField | DdsConstant, elements: DdsElement[], skipped: string[]): CopiedKeyword[] {
     const pField = keyword.codes[0]?.startsWith('&') ? keyword.codes[0].substring(1) : undefined;
     if (pField) {
         const hasPField = target.kind === 'field' && elements.some(el =>
@@ -410,7 +411,7 @@ function fitAttributeKeyword(keyword: CopiedKeyword, target: any, elements: any[
  * field of the same length and decimals as the source (it has to match the edited field
  * character for character), and not with the CHECK values DDS forbids beside it.
  */
-function fitEditing(editing: CopiedEditing, target: any, documentUri: string, skipped: string[]): string[] | undefined {
+function fitEditing(editing: CopiedEditing, target: DdsField | DdsConstant, documentUri: string, skipped: string[]): string[] | undefined {
     if (target.kind !== 'field') {
         return undefined;
     };

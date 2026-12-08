@@ -205,7 +205,7 @@ async function getConstantPosition(editor: vscode.TextEditor, contextNode?: DdsN
  * @param recordElement - The record element
  * @returns Position information or null if cancelled
  */
-async function getPositionForRecord(editor: vscode.TextEditor, recordElement: any): Promise<ConstantPosition | null> {
+async function getPositionForRecord(editor: vscode.TextEditor, recordElement: { name: string }): Promise<ConstantPosition | null> {
     // First ask if user wants relative or absolute positioning
     const positioningType = await vscode.window.showQuickPick(
         [
@@ -242,7 +242,7 @@ async function getPositionForRecord(editor: vscode.TextEditor, recordElement: an
  * @param recordElement - The record element
  * @returns Position information or null if cancelled
  */
-async function getRelativePosition(editor: vscode.TextEditor, recordElement: any): Promise<ConstantPosition | null> {
+async function getRelativePosition(editor: vscode.TextEditor, recordElement: { name: string }): Promise<ConstantPosition | null> {
     // Get existing constants in this record
     const existingConstants = await getExistingConstantsInRecord(recordElement.name, editor);
     
@@ -323,7 +323,7 @@ async function getRelativePosition(editor: vscode.TextEditor, recordElement: any
  * @param recordElement - The record element
  * @returns Position information or null if cancelled
  */
-async function getAbsolutePositionForRecord(recordElement: any): Promise<ConstantPosition | null> {
+async function getAbsolutePositionForRecord(recordElement: { name: string }): Promise<ConstantPosition | null> {
     const bounds = getPositionBounds(recordElement.name);
 
     const row = await vscode.window.showInputBox({
