@@ -6,10 +6,11 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, applyWorkspaceEdit, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { DdsIndicator, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -46,13 +47,7 @@ export function addColor(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleAddColorCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing colors', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant' && node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Colors can only be added to constants and fields.');
@@ -63,11 +58,7 @@ async function handleAddColorCommand(node: DdsNode): Promise<void> {
         // (see dspf-edit.conditioned-keywords.ts). An element can well have several colors, each
         // one applying under its own indicators.
         await manageKeywordValues(editor, node.ddsElement, COLOR_SPEC);
-
-    } catch (error) {
-        console.error('Error managing colors:', error);
-        vscode.window.showErrorMessage('An error occurred while managing colors.');
-    };
+    });
 };
 
 // COLORS WINDOW

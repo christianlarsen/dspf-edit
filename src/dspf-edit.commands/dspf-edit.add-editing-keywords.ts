@@ -7,9 +7,10 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { isAttributeLine, findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.helper';
+import { isAttributeLine, findElementInsertionPoint, applyWorkspaceEdit, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.helper';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { DDS_COL } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -57,13 +58,7 @@ export function editingKeywords(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field
  */
 async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing field editing', async ({ editor, document }) => {
         // Validate element type - only fields can have editing
         if (node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Field editing can only be applied to fields.');
@@ -176,11 +171,7 @@ async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Applied field editing ${editingSummary} to ${node.ddsElement.name}.`
         );
-
-    } catch (error) {
-        console.error('Error managing field editing:', error);
-        vscode.window.showErrorMessage('An error occurred while managing field editing.');
-    };
+    });
 };
 
 // EDITING SUMMARY MENU

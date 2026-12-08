@@ -6,8 +6,9 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION FUNCTIONS
 
@@ -30,13 +31,7 @@ export function removeAttribute(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the attribute to delete
  */
 async function handleRemoveAttributeCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('deleting the attribute', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate that the element is a deletable attribute type
@@ -78,11 +73,7 @@ async function handleRemoveAttributeCommand(node: DdsNode): Promise<void> {
         await vscode.commands.executeCommand('cursorLeft');
 
         vscode.window.showInformationMessage(`Attribute deleted successfully.`);
-
-    } catch (error) {
-        console.error(`Error deleting attribute:`, error);
-        vscode.window.showErrorMessage(`An error occurred while deleting the attribute.`);
-    };
+    });
 };
 
 /**

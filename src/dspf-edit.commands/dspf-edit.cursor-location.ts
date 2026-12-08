@@ -25,6 +25,7 @@ import {
     renameFieldLine,
     deleteUnusedFields
 } from './dspf-edit.hidden-fields';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * The record-level keywords that return where the cursor is to the program, each in hidden fields
@@ -137,12 +138,7 @@ export function addCursorLocation(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleCursorLocationCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing the cursor location', async ({ editor }) => {
         const record = node.ddsElement;
         if (record.kind !== 'record' || record.attributes?.some(attr => attr.value.trim().toUpperCase() === 'SFL')) {
             vscode.window.showWarningMessage('RTNCSRLOC can only be set on a record that is not a subfile record (SFL).');
@@ -162,10 +158,7 @@ async function handleCursorLocationCommand(node: DdsNode): Promise<void> {
         } else {
             await setCursorLocation(editor, record, keywords, choice.format);
         };
-    } catch (error) {
-        console.error('Error managing the cursor location:', error);
-        vscode.window.showErrorMessage('An error occurred while managing the cursor location.');
-    };
+    });
 };
 
 // READING THE KEYWORDS

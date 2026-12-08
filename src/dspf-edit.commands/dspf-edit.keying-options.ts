@@ -7,8 +7,9 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, findElementInsertionPoint, insertKeywordLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, insertKeywordLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeKeywordValue, reparseElement } from './dspf-edit.conditioned-keywords';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * Keying options: the keyboard-control and data-entry codes of the CHECK keyword an input-capable
@@ -54,12 +55,7 @@ export function keyingOptions(context: vscode.ExtensionContext): void {
 // COMMAND HANDLER
 
 async function handleKeyingOptionsCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing keying options', async ({ editor }) => {
         const element = node.ddsElement as any;
         if (element.kind !== 'field') {
             vscode.window.showWarningMessage('Keying options can only be set on fields.');
@@ -71,11 +67,7 @@ async function handleKeyingOptionsCommand(node: DdsNode): Promise<void> {
         };
 
         await manageKeywordValues(editor, element, buildKeyingOptionsSpec(element));
-
-    } catch (error) {
-        console.error('Error managing keying options:', error);
-        vscode.window.showErrorMessage('An error occurred while managing keying options.');
-    };
+    });
 };
 
 /** Input-only (I) or input/output (B); a blank usage is output-only in a display file. */

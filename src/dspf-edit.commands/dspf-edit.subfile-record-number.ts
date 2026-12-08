@@ -27,6 +27,7 @@ import {
     deleteUnusedFields
 } from './dspf-edit.hidden-fields';
 import { DDS_COL, padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * SFLRCDNBR (Subfile Record Number), a field-level keyword of the subfile control record: the
@@ -80,12 +81,7 @@ export function addSubfileRecordNumber(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleSubfileRecordNumberCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing SFLRCDNBR', async ({ editor }) => {
         const record = node.ddsElement;
         if (record.kind !== 'record' || !record.attributes?.some(attr => /^SFLCTL\(/i.test(attr.value.trim()))) {
             vscode.window.showWarningMessage('SFLRCDNBR can only be set on a field of a subfile control (SFLCTL) record.');
@@ -134,10 +130,7 @@ async function handleSubfileRecordNumberCommand(node: DdsNode): Promise<void> {
             await nudgeCursor();
             vscode.window.showInformationMessage(`SFLRCDNBR removed from field ${current.field.name}${deleted.length > 0 ? ' (field deleted)' : ''}.`);
         };
-    } catch (error) {
-        console.error('Error managing SFLRCDNBR:', error);
-        vscode.window.showErrorMessage('An error occurred while managing SFLRCDNBR.');
-    };
+    });
 };
 
 // ADDING AND CHANGING

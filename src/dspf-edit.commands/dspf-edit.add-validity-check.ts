@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fieldsPerRecords, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, applyWorkspaceEdit, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -61,13 +62,7 @@ export function addValidityCheck(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field
  */
 async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing validity checks', async ({ editor }) => {
         // Validate element type - only fields can have validity checks
         if (node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Validity checks can only be added to fields.');
@@ -132,11 +127,7 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Set validity check ${formatValidityCheck(newCheck)} on ${node.ddsElement.name}.`
         );
-
-    } catch (error) {
-        console.error('Error managing validity checks:', error);
-        vscode.window.showErrorMessage('An error occurred while managing validity checks.');
-    };
+    });
 };
 
 // VALIDITY CHECK EXTRACTION FUNCTIONS

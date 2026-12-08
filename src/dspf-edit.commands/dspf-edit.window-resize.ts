@@ -10,6 +10,7 @@ import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSi
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, RUNTIME_WINDOW_ORIGIN, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, createMissingWindowPositionFields, deleteUnusedWindowPositionFields, windowStartFieldNames, windowStartText } from './dspf-edit.window-position-fields';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -101,13 +102,7 @@ export function windowResize(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the window record
  */
 async function handleWindowResizeCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('resizing the window', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate element type - only records can have windows
@@ -181,11 +176,7 @@ async function handleWindowResizeCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Successfully ${operationLabel} window '${element.name}' — ${dimensionsSummary}${created.length > 0 ? `; created ${created.join(', ')}` : ''}.`
         );
-
-    } catch (error) {
-        console.error('Error resizing window:', error);
-        vscode.window.showErrorMessage('An error occurred while resizing the window.');
-    };
+    });
 };
 
 /**

@@ -8,8 +8,9 @@ import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
 import { getRecordSize, DdsSize, getDefaultSize, getAvailableDisplayFormats, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat, parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
-import { checkForEditorAndDocument, applyWorkspaceEdit, pickDisplayFormat, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit, pickDisplayFormat, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // TYPE DEFINITIONS
 
@@ -67,12 +68,7 @@ export function addButtons(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record
  */
 async function handleAddButtonsCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
+    await runWithDdsEditor('adding buttons', async ({ editor }) => {
         
         // Validate that the node is a record
         if (node.ddsElement.kind !== 'record') {
@@ -124,11 +120,7 @@ async function handleAddButtonsCommand(node: DdsNode): Promise<void> {
 
         // Generate and apply DDS lines
         await applyButtonsToRecord(editor, buttons, recordInfo, layout, conditionFormat);
-
-    } catch (error) {
-        console.error('Error adding buttons:', error);
-        vscode.window.showErrorMessage('An error occurred while adding buttons.');
-    };
+    });
 };
 
 // BUTTON COLLECTION FUNCTIONS

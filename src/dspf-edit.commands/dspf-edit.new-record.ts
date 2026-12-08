@@ -8,11 +8,12 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { recordExists, DspsizConfig,
     checkIfDspsizNeeded, collectDspsizConfiguration, generateDspsizLines,
-    checkForEditorAndDocument, applyWorkspaceEdit, writeDisplayFormatCondition} from '../dspf-edit.utils/dspf-edit.helper';
+    applyWorkspaceEdit, writeDisplayFormatCondition} from '../dspf-edit.utils/dspf-edit.helper';
 import { fileSizeAttributes, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -112,12 +113,7 @@ export function newRecord(context: vscode.ExtensionContext): void {
  * @param node - The DDS node from which to create the new record
  */
 async function handleNewRecordCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
+    await runWithDdsEditor('creating the new record', async ({ editor, document }) => {
         
         // Check if DSPSIZ needs to be defined
         const needsDspsiz = await checkIfDspsizNeeded(editor);
@@ -145,11 +141,7 @@ async function handleNewRecordCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Successfully created ${recordTypeLabel} record '${recordConfig.name}'${dspsizMessage}.`
         );
-
-    } catch (error) {
-        console.error('Error creating new record:', error);
-        vscode.window.showErrorMessage('An error occurred while creating the new record.');
-    };
+    });
 };
 
 // USER INPUT COLLECTION FUNCTIONS

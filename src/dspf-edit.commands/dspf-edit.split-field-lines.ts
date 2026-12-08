@@ -7,8 +7,9 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { removeWholeKeyword, nudgeCursor } from './dspf-edit.conditioned-keywords';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * Splits an input field across several lines with CNTFLD(width) — a continued-entry field: the
@@ -37,12 +38,7 @@ export function splitFieldLines(context: vscode.ExtensionContext): void {
 // COMMAND HANDLER
 
 async function handleSplitFieldLinesCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('splitting the field into lines', async ({ editor }) => {
         const element = node.ddsElement as any;
         const problem = whyCannotSplit(element);
         if (problem) {
@@ -85,11 +81,7 @@ async function handleSplitFieldLinesCommand(node: DdsNode): Promise<void> {
 
         await nudgeCursor();
         vscode.window.showInformationMessage(`${element.name} split into lines: ${describeSplit(fieldInfo?.length, width)}.`);
-
-    } catch (error) {
-        console.error('Error splitting the field into lines:', error);
-        vscode.window.showErrorMessage('An error occurred while splitting the field into lines.');
-    };
+    });
 };
 
 // CHECKS

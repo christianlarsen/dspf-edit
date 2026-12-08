@@ -18,6 +18,7 @@ import {
 } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, nudgeCursor } from './dspf-edit.conditioned-keywords';
 import { addConditionedKeywordLine } from './dspf-edit.add-indicators';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -86,13 +87,7 @@ export function addKeyCommand(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record, or the file
  */
 async function handleAddKeyCommandCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing key commands', async ({ editor }) => {
         // Validate element type - key commands can only be added to records
         if (node.ddsElement.kind !== 'record' && node.ddsElement.kind !== 'file') {
             vscode.window.showWarningMessage('Key commands can only be added to records or at file level.');
@@ -112,11 +107,7 @@ async function handleAddKeyCommandCommand(node: DdsNode): Promise<void> {
         };
 
         await manageKeyCommands(editor, scope);
-
-    } catch (error) {
-        console.error('Error managing key commands:', error);
-        vscode.window.showErrorMessage('An error occurred while managing key commands.');
-    };
+    });
 };
 
 // THE WINDOW

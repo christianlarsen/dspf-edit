@@ -6,9 +6,10 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, applyWorkspaceEdit, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { DdsIndicator, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
 import { DDS_COL, KEYWORD_LINE_PREFIX, getSpecArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -85,13 +86,7 @@ export function addIndicators(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleAddIndicatorsCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing indicators', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant' && node.ddsElement.kind !== 'field' &&
             node.ddsElement.kind !== 'constantAttribute' && node.ddsElement.kind !== 'fieldAttribute') {
@@ -109,11 +104,7 @@ async function handleAddIndicatorsCommand(node: DdsNode): Promise<void> {
         };
 
         await manageLineCondition(editor, node.ddsElement, elementDisplayName(node.ddsElement));
-
-    } catch (error) {
-        console.error('Error managing indicators:', error);
-        vscode.window.showErrorMessage('An error occurred while managing indicators.');
-    };
+    });
 };
 
 /**

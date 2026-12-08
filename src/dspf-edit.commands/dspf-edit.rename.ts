@@ -6,8 +6,9 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { fieldsPerRecords, records, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // TYPE DEFINITIONS
 
@@ -72,13 +73,7 @@ export function renameRecord(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field to rename
  */
 async function handleRenameFieldCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('renaming the field', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate that the element is a field
@@ -124,11 +119,7 @@ async function handleRenameFieldCommand(node: DdsNode): Promise<void> {
         await vscode.commands.executeCommand('cursorLeft');
 
         vscode.window.showInformationMessage(`Field "${oldName}" renamed to "${newName}" successfully.`);
-
-    } catch (error) {
-        console.error(`Error renaming field:`, error);
-        vscode.window.showErrorMessage(`An error occurred while renaming the field.`);
-    };
+    });
 };
 
 /**
@@ -136,13 +127,7 @@ async function handleRenameFieldCommand(node: DdsNode): Promise<void> {
  * @param node - The DDS node containing the record to rename
  */
 async function handleRenameRecordCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('renaming the record', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate that the element is a record
@@ -192,11 +177,7 @@ async function handleRenameRecordCommand(node: DdsNode): Promise<void> {
         };
 
         vscode.window.showInformationMessage(`Record "${oldName}" renamed to "${newName}" successfully.`);
-
-    } catch (error) {
-        console.error(`Error renaming record:`, error);
-        vscode.window.showErrorMessage(`An error occurred while renaming the record.`);
-    };
+    });
 };
 
 // VALIDATION FUNCTIONS

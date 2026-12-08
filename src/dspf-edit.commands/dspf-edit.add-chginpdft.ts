@@ -13,6 +13,7 @@ import {
     findElementInsertionPointFileFirstLine,
     applyWorkspaceEdit
 } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION
 
@@ -39,12 +40,7 @@ export function addChginpdft(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleAddChginpdftCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing CHGINPDFT', async ({ editor }) => {
         if (node.ddsElement.kind !== 'record' && node.ddsElement.kind !== 'file') {
             vscode.window.showWarningMessage('CHGINPDFT can only be set on a record or at file level.');
             return;
@@ -127,10 +123,7 @@ async function handleAddChginpdftCommand(node: DdsNode): Promise<void> {
             return;
         };
         vscode.window.showInformationMessage(`CHGINPDFT set on ${scopeLabel}.`);
-    } catch (error) {
-        console.error('Error managing CHGINPDFT:', error);
-        vscode.window.showErrorMessage('An error occurred while managing CHGINPDFT.');
-    };
+    });
 };
 
 // DDS MODIFICATION FUNCTIONS

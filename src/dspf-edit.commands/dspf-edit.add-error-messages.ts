@@ -7,9 +7,10 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, findElementInsertionPoint, replaceKeywordTextInLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, replaceKeywordTextInLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, reparseElement, nudgeCursor } from './dspf-edit.conditioned-keywords';
 import { addConditionedKeywordLine } from './dspf-edit.add-indicators';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -90,12 +91,7 @@ export function addErrorMessage(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record
  */
 async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing subfile messages', async ({ editor }) => {
         const record: any = node.ddsElement;
         if (record.kind !== 'record' || !(record.attributes ?? []).some((attr: DdsAttribute) => /^SFLCTL\(/i.test(attr.value))) {
             vscode.window.showWarningMessage('Subfile messages can only be added to a subfile control record.');
@@ -103,11 +99,7 @@ async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
         };
 
         await manageErrorMessages(editor, record, SUBFILE_MESSAGES);
-
-    } catch (error) {
-        console.error('Error managing subfile messages:', error);
-        vscode.window.showErrorMessage('An error occurred while managing subfile messages.');
-    };
+    });
 };
 
 // COMMAND HANDLER
@@ -118,13 +110,7 @@ async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
  * @param node - The DDS node containing the field
  */
 async function handleAddErrorMessageCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing error messages', async ({ editor }) => {
         // Validate element type - error messages can only be added to input-capable fields
         if (node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Error messages can only be added to fields.');
@@ -142,11 +128,7 @@ async function handleAddErrorMessageCommand(node: DdsNode): Promise<void> {
         };
 
         await manageErrorMessages(editor, field, FIELD_ERROR_MESSAGES);
-
-    } catch (error) {
-        console.error('Error managing error messages:', error);
-        vscode.window.showErrorMessage('An error occurred while managing error messages.');
-    };
+    });
 };
 
 // VALIDATION FUNCTIONS

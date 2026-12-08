@@ -7,10 +7,11 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, getRecordSize, getSubfileMinDetailRow, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { extractMultiLineConstant, splitConstantValueAndKeywords } from '../dspf-edit.parser/dspf-edit.parser';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine, getSpecArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // TYPE DEFINITIONS
 
@@ -116,13 +117,7 @@ export function addConstant(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the constant to edit
  */
 async function handleEditConstantCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('editing the constant', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate that the element is a constant
@@ -145,11 +140,7 @@ async function handleEditConstantCommand(node: DdsNode): Promise<void> {
 
         // Apply the constant update
         await updateExistingConstant(editor, element, newText);
-
-    } catch (error) {
-        console.error('Error editing constant:', error);
-        vscode.window.showErrorMessage('An error occurred while editing the constant.');
-    };
+    });
 };
 
 /**
@@ -157,13 +148,7 @@ async function handleEditConstantCommand(node: DdsNode): Promise<void> {
  * @param node - Optional DDS node for context (record or position reference)
  */
 async function handleAddConstantCommand(node?: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('adding the constant', async ({ editor }) => {
         // Get constant properties from user
         const constantInfo = await getNewConstantInfo(editor, node);
         if (!constantInfo) return;
@@ -177,11 +162,7 @@ async function handleAddConstantCommand(node?: DdsNode): Promise<void> {
 
         // Apply the new constant
         await insertNewConstant(editor, constantInfo);
-
-    } catch (error) {
-        console.error('Error adding constant:', error);
-        vscode.window.showErrorMessage('An error occurred while adding the constant.');
-    };
+    });
 };
 
 // USER INPUT FUNCTIONS

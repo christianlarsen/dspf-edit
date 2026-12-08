@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsConstant, SYSTEM_FIELD_PLACEHOLDER, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { updateExistingConstant } from './dspf-edit.edit-constant';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -66,13 +66,7 @@ export function fillConstant(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleFillConstantCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('filling constant', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant') {
             vscode.window.showWarningMessage('Only constants can be filled.');
@@ -97,11 +91,7 @@ async function handleFillConstantCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `${node.ddsElement.name} filled.`
         );
-
-    } catch (error) {
-        console.error('Error filling constant:', error);
-        vscode.window.showErrorMessage('An error occurred while filling constant.');
-    };
+    });
 };
 
 // USER INTERACTION FUNCTIONS

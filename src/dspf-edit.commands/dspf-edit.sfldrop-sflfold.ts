@@ -13,6 +13,7 @@ import {
     formatDdsIndicators,
     applyWorkspaceEdit
 } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -55,12 +56,7 @@ export function addSflDropSflFold(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleAddSflDropSflFoldCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing SFLDROP/SFLFOLD', async ({ editor }) => {
         if (node.ddsElement.kind !== 'record') {
             vscode.window.showWarningMessage('SFLDROP/SFLFOLD can only be set on a subfile control (SFLCTL) record.');
             return;
@@ -110,10 +106,7 @@ async function handleAddSflDropSflFoldCommand(node: DdsNode): Promise<void> {
         await vscode.commands.executeCommand('cursorLeft');
 
         vscode.window.showInformationMessage(`${state.toggleType}(${commandType}${keyNumber}) set on record ${recordName}.`);
-    } catch (error) {
-        console.error('Error managing SFLDROP/SFLFOLD:', error);
-        vscode.window.showErrorMessage('An error occurred while managing SFLDROP/SFLFOLD.');
-    };
+    });
 };
 
 // SUMMARY MENU

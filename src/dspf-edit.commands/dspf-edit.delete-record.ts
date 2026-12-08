@@ -6,7 +6,8 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION
 
@@ -31,13 +32,7 @@ export function deleteRecord(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record to delete
  */
 async function handleDeleteRecordCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('deleting the record', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate element type
@@ -71,11 +66,7 @@ async function handleDeleteRecordCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Record '${element.name}' has been successfully deleted.`
         );
-
-    } catch (error) {
-        console.error('Error deleting record:', error);
-        vscode.window.showErrorMessage('An error occurred while deleting the record.');
-    };
+    });
 };
 
 // BOUNDARY DETECTION FUNCTIONS
