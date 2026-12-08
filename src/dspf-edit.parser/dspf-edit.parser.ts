@@ -614,7 +614,7 @@ function parseFieldElement(
     // this parser swapped them for SFL records, believing DDS reversed their meaning there; real DDS
     // source disproves that — every field on one subfile line shares the same Line spec value and
     // differs only in Position, exactly as the row/column labels say. That swap was reverted here;
-    // see the row/column reads in dspf-edit.commands/*.ts and dspf-edit.utils/dspf-edit.helper.ts,
+    // see the row/column reads in dspf-edit.commands/*.ts and dspf-edit.utils/dspf-edit.dds-line.ts,
     // which all assume this same direct mapping.)
     const { row: resolvedRow, col: resolvedCol, relative } = resolvePosition(components.row, components.col, components.colRelative);
     const finalRow = resolvedRow;

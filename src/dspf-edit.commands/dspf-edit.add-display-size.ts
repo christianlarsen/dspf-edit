@@ -7,10 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
-import {
-    applyWorkspaceEdit,
-    DisplaySize, STANDARD_DISPLAY_SIZES, collectDspsizConfiguration, updateDspsizLines
-} from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
+import { DisplaySize, STANDARD_DISPLAY_SIZES, collectDspsizConfiguration, updateDspsizLines } from '../dspf-edit.utils/dspf-edit.display-size';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION

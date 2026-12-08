@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { RecordPreviewPanel } from '../dspf-edit.webview/dspf-edit.record-preview-panel';
 
 export function goToLineHandler(context: vscode.ExtensionContext): void {

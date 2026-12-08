@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, getRecordSize, getSubfileMinDetailRow, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { extractMultiLineConstant, splitConstantValueAndKeywords } from '../dspf-edit.parser/dspf-edit.parser';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine, getSpecArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';

@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
-import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';

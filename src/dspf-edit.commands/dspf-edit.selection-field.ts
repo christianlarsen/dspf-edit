@@ -8,13 +8,9 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import {
-    checkForEditorAndDocument,
-    insertKeywordLines,
-    replaceKeywordTextInLines,
-    formatIndicatorCondition,
-    paginateKeywordText
-} from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { insertKeywordLines, replaceKeywordTextInLines, paginateKeywordText } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, removeWholeKeyword, reparseElement, nudgeCursor, changeKeywordValueIndicators } from './dspf-edit.conditioned-keywords';
 import { findField, hiddenFieldLine, insertHiddenFieldLines, renameFieldLine, deleteUnusedFields, HiddenFieldDefinition } from './dspf-edit.hidden-fields';
 import {

@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fieldsPerRecords, ConstantInfo, DdsConstant, AttributeWithIndicators, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 

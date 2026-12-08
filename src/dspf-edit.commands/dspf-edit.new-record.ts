@@ -6,10 +6,9 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { recordExists, DspsizConfig,
-    checkIfDspsizNeeded, collectDspsizConfiguration, generateDspsizLines,
-    applyWorkspaceEdit, writeDisplayFormatCondition} from '../dspf-edit.utils/dspf-edit.helper';
-import { fileSizeAttributes, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
+import { DspsizConfig, checkIfDspsizNeeded, collectDspsizConfiguration, generateDspsizLines, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.display-size';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
+import { fileSizeAttributes, getAvailableDisplayFormats, recordExists } from '../dspf-edit.model/dspf-edit.model';
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
@@ -553,7 +552,7 @@ function calculateWindowDimensionsForAllFormats(size: WindowSize, position: Wind
 
     // The primary display size's line must stay unconditioned — DDS forbids explicitly
     // conditioning a line on the primary size's own name (see writeDisplayFormatCondition in
-    // dspf-edit.helper.ts); it's the default/fallback line the secondary format's condition
+    // dspf-edit.display-size.ts); it's the default/fallback line the secondary format's condition
     // overrides, not a line that gets its own *DSx stamp.
     const primaryFormatName = declaredFormats[0].name;
 

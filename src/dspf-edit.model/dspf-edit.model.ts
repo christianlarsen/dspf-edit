@@ -387,6 +387,15 @@ export function findRecord(recordName: string): FieldsPerRecord | undefined {
 };
 
 /**
+ * Checks if a record with the given name exists in the records array.
+ * @param recordName - The name of the record to check
+ * @returns True if the record exists (case-insensitive comparison)
+ */
+export function recordExists(recordName: string): boolean {
+  return records.includes(recordName.toUpperCase());
+};
+
+/**
  * Get the size information for a specific record by name.
  * @param recordName - Name of the record to find.
  */

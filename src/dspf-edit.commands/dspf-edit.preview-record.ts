@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode, DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
 import { getRecordSize, getDefaultSize, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { RecordPreviewPanel } from '../dspf-edit.webview/dspf-edit.record-preview-panel';
 
 /**

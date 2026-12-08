@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
-import { findElementInsertionPoint, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { generateNewFieldLine } from './dspf-edit.edit-field';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
