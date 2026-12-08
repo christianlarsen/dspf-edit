@@ -22,6 +22,12 @@ interface MenuCommandRow {
     onScreen: boolean;
 };
 
+/** The messages the menu commands panel's page posts to the extension. */
+type MenuCommandsMessage =
+    | { type: 'ready' }
+    | { type: 'openCommandsMember' }
+    | { type: 'setCommand'; option: number; command: string };
+
 /**
  * "Menu Commands": the command each option of a menu runs, kept in its commands member (MENUQQ,
  * type MNUCMD) — SDA's F10 "Define Menu Commands" display. Lists the options that have a command
@@ -199,7 +205,7 @@ export class MenuCommandsPanel {
         });
     };
 
-    private async onDidReceiveMessage(message: any): Promise<void> {
+    private async onDidReceiveMessage(message: MenuCommandsMessage): Promise<void> {
         if (message?.type === 'ready') {
             await this.postRows();
             return;

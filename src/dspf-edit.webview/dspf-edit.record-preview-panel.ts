@@ -35,7 +35,7 @@ import { copyFieldToPosition } from '../dspf-edit.commands/dspf-edit.copy-field'
 import { copyConstantToPosition } from '../dspf-edit.commands/dspf-edit.copy-constant';
 import { copyFormat, pasteFormat, getCopiedFormat } from '../dspf-edit.commands/dspf-edit.copy-format';
 import { HorizontalAlignment, WindowAlignment, WINDOW_ALIGNMENTS, computeAlignedColumns, computeWindowAlignedPosition } from '../dspf-edit.utils/dspf-edit.alignment';
-import { menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow } from '../dspf-edit.utils/dspf-edit.menu';
+import { menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow, MenuCommandLine } from '../dspf-edit.utils/dspf-edit.menu';
 import { DDS_COL, formatRowField, formatPositionNumber, getRowArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { getMenuCommandsFor, getMenuCreateOptions, setMenuCreateOptions, menuPlacementRefusal } from '../dspf-edit.commands/dspf-edit.menu-members';
 import { getIndicatorSets, saveIndicatorSet, deleteIndicatorSet } from '../dspf-edit.utils/dspf-edit.indicator-sets';
@@ -43,6 +43,7 @@ import { getEditingMask } from './dspf-edit.preview-edit-masks';
 import { getFieldPlaceholderText, getDefaultValueText, fitDefaultValueText, getSystemConstantText, hasCodedLength, getContinuedFieldWidth, isChoiceField, getChoiceLayout, ChoiceOption, getChoiceOptions, getDisplayColor, hasDisplayAttribute, attributeGroupKey } from './dspf-edit.preview-field-display';
 import { FunctionKeyCommand, getEffectiveFunctionKeyCommands, isSflRecordInfo, isSflCtlRecordInfo, findSflFoldToggleKeyNumber, sflInitiallyFolded, findOwnSflPagAttribute, findSubfilePageSize, findSubfileLineSpacing, findSubfilePairRecordName, getEffectiveSize } from './dspf-edit.preview-record-info';
 import { WINDOW_BORDER_TOP, WINDOW_BORDER_BOTTOM, WINDOW_BORDER_LEFT, WINDOW_BORDER_RIGHT, findWindowAttribute, findWindowTitles, resolveTitleAppearance, WindowBorder, DEFAULT_WDWBORDER_CHARS, DEFAULT_WDWBORDER_COLOR, combineWdwBorderLevel, findWindowOwnerRecordName, windowOwnerOf } from './dspf-edit.preview-window';
+import { PreviewMessage, PreviewMove, SOURCE_INDEPENDENT_MESSAGES, isNumber } from './dspf-edit.preview-messages';
 
 /**
  * Item sent to the webview for rendering (a single field or constant on the screen grid).
@@ -1789,225 +1790,254 @@ export class RecordPreviewPanel {
     };
 
     /**
-     * Handles messages posted from the webview: click-to-navigate, drag-to-move, window resize,
-     * and overlay selection.
+     * Handles a message posted from the webview (see PreviewMessage): each one goes to the method
+     * that does it.
      */
-    private async onDidReceiveMessage(message: any): Promise<void> {
+    private async onDidReceiveMessage(message: PreviewMessage): Promise<void> {
         // The panel of another document: only what doesn't depend on the source
-        if (!this.isForCurrentDocument() && !['toggleFocusMode', 'openConfiguration', 'openManual'].includes(message?.type)) {
+        if (!this.isForCurrentDocument() && !SOURCE_INDEPENDENT_MESSAGES.includes(message?.type)) {
             this.render();
             return;
         };
 
-        if (message?.type === 'openMenuCommands' && ExtensionState.lastDdsDocument && this.isMenu() && !RecordPreviewPanel.isFocusModeActive()) {
-            await vscode.commands.executeCommand('dspf-edit.menu-commands', ExtensionState.lastDdsDocument.uri);
-            return;
-        };
+        switch (message?.type) {
+            // MENUS
+            case 'openMenuCommands':
+                if (ExtensionState.lastDdsDocument && this.isMenu() && !RecordPreviewPanel.isFocusModeActive()) {
+                    await vscode.commands.executeCommand('dspf-edit.menu-commands', ExtensionState.lastDdsDocument.uri);
+                };
+                return;
+            case 'compileMenu':
+                if (ExtensionState.lastDdsDocument && this.isMenu()) {
+                    await vscode.commands.executeCommand('dspf-edit.compile-menu', ExtensionState.lastDdsDocument.uri);
+                };
+                return;
+            case 'setMenuOptions':
+                if (ExtensionState.lastDdsDocument && this.isMenu()) {
+                    await this.setMenuOptions(ExtensionState.lastDdsDocument.uri, message.commandLine, message.functionKeys);
+                };
+                return;
 
-        if (message?.type === 'compileMenu' && ExtensionState.lastDdsDocument && this.isMenu()) {
-            await vscode.commands.executeCommand('dspf-edit.compile-menu', ExtensionState.lastDdsDocument.uri);
-            return;
-        };
+            // SOURCE NAVIGATION AND UNDO
+            case 'navigate':
+                if (isNumber(message.lineIndex)) {
+                    await this.navigateToLine(message.lineIndex);
+                };
+                return;
+            case 'undo':
+            case 'redo':
+                await this.undoInSource(message.type);
+                return;
 
-        if (message?.type === 'setMenuOptions' && ExtensionState.lastDdsDocument && this.isMenu()) {
-            const commandLine = ['*LONG', '*SHORT', '*NONE'].includes(message.commandLine) ? message.commandLine : '*LONG';
-            await setMenuCreateOptions(ExtensionState.lastDdsDocument.uri, { commandLine, functionKeys: message.functionKeys === true });
-            this.render();
-            return;
-        };
+            // MOVING AND RESIZING ELEMENTS
+            case 'move':
+                if (Array.isArray(message.moves)) {
+                    await this.moveElementsIfAllowed(message.moves);
+                };
+                return;
+            case 'resizeField':
+                if (isNumber(message.lineIndex) && isNumber(message.newLength)) {
+                    await this.resizeField(message.lineIndex, message.newLength);
+                };
+                return;
+            case 'resizeConstant':
+                if (isNumber(message.lineIndex) && isNumber(message.newLength)) {
+                    await this.resizeConstant(message.lineIndex, message.newLength);
+                };
+                return;
+            case 'resizeConstantLeft':
+                if (isNumber(message.lineIndex) && isNumber(message.newLength)) {
+                    await this.resizeConstantLeft(message.lineIndex, message.newLength);
+                };
+                return;
+            case 'centerElement':
+                if (isNumber(message.lineIndex)) {
+                    await this.centerElement(message.lineIndex);
+                };
+                return;
 
-        if (message?.type === 'navigate' && typeof message.lineIndex === 'number') {
-            await this.navigateToLine(message.lineIndex);
-            return;
-        };
+            // WINDOWS
+            case 'resize':
+                if (isNumber(message.newRows) && isNumber(message.newCols)) {
+                    await this.resizeWindow(message.newRows, message.newCols);
+                };
+                return;
+            case 'moveWindow':
+                if (isNumber(message.newRow) && isNumber(message.newCol)) {
+                    await this.moveWindowPosition(message.newRow, message.newCol);
+                };
+                return;
+            case 'editWindowTitle':
+                await this.editWindowTitle();
+                return;
+            case 'windowMenu':
+                await this.showWindowMenu();
+                return;
+            case 'alignWindow': {
+                const target = WINDOW_ALIGNMENTS.find(a => a.axis === message.axis && a.alignment === message.alignment);
+                if (target) {
+                    await this.alignWindow(target);
+                };
+                return;
+            };
 
-        if (message?.type === 'undo' || message?.type === 'redo') {
-            await this.undoInSource(message.type);
-            return;
-        };
+            // SELECTED ELEMENTS
+            case 'elementMenu':
+                if (Array.isArray(message.lineIndices)) {
+                    await this.showElementMenu(message.lineIndices);
+                };
+                return;
+            case 'deleteSelection':
+                if (Array.isArray(message.lineIndices)) {
+                    await this.deleteSelection(message.lineIndices);
+                };
+                return;
 
-        if (message?.type === 'move' && Array.isArray(message.moves)) {
-            // On a menu, nothing goes on the rows the created menu keeps for itself
-            const refusal = this.menuPlacementRefusalFor(message.moves.map((move: { lineIndex: number; newRow: number; newCol: number; rowOffset: number; colOffset: number }) =>
-                ({ lineIndex: move.lineIndex, row: move.newRow - move.rowOffset, col: move.newCol - move.colOffset })));
-            if (refusal) {
-                vscode.window.showWarningMessage(refusal);
+            // PLACING NEW ELEMENTS WITH A CLICK
+            case 'addConstantAt':
+                if (isNumber(message.row) && isNumber(message.col) && !this.refusePlacementAt(message.row, message.col)) {
+                    await this.addConstantAt(message.row, message.col);
+                };
+                return;
+            case 'addFieldAt':
+                if (isNumber(message.row) && isNumber(message.col)) {
+                    await this.addFieldAt(message.row, message.col);
+                };
+                return;
+            case 'copyElementAt':
+                if (isNumber(message.row) && isNumber(message.col) && !this.refusePlacementAt(message.row, message.col)) {
+                    await this.copyElementAt(message.row, message.col);
+                };
+                return;
+
+            // WHAT IS SHOWN
+            case 'switchToRecord':
+                if (typeof message.recordName === 'string') {
+                    // Reuses the tree's retargeting path (dspf-edit.preview-record.ts's
+                    // "dspf-edit.preview-record-by-name"): the record's own tab if it has one, else this panel,
+                    // which keeps following the newly-targeted record's own refresh source afterwards.
+                    await vscode.commands.executeCommand('dspf-edit.preview-record-by-name', message.recordName);
+                };
+                return;
+            case 'setOverlay':
+                if (typeof message.recordName === 'string') {
+                    this.setOverlay(message.recordName, Boolean(message.checked));
+                };
+                return;
+            case 'setDisplayFormat':
+                if (typeof message.name === 'string') {
+                    this.activeDisplayFormat = message.name || undefined;
+                    this.render();
+                };
+                return;
+            case 'setIndicatorsEnabled':
+                this.indicatorsEnabled = Boolean(message.enabled);
                 this.render();
                 return;
-            };
-            await this.moveElements(message.moves);
-            return;
-        };
-
-        if (message?.type === 'resizeField' && typeof message.lineIndex === 'number' && typeof message.newLength === 'number') {
-            await this.resizeField(message.lineIndex, message.newLength);
-            return;
-        };
-
-        if (message?.type === 'resizeConstant' && typeof message.lineIndex === 'number' && typeof message.newLength === 'number') {
-            await this.resizeConstant(message.lineIndex, message.newLength);
-            return;
-        };
-
-        if (message?.type === 'resizeConstantLeft' && typeof message.lineIndex === 'number' && typeof message.newLength === 'number') {
-            await this.resizeConstantLeft(message.lineIndex, message.newLength);
-            return;
-        };
-
-        if (message?.type === 'resize' && typeof message.newRows === 'number' && typeof message.newCols === 'number') {
-            await this.resizeWindow(message.newRows, message.newCols);
-            return;
-        };
-
-        if (message?.type === 'moveWindow' && typeof message.newRow === 'number' && typeof message.newCol === 'number') {
-            await this.moveWindowPosition(message.newRow, message.newCol);
-            return;
-        };
-
-        if (message?.type === 'editWindowTitle') {
-            await this.editWindowTitle();
-            return;
-        };
-
-        if (message?.type === 'windowMenu') {
-            await this.showWindowMenu();
-            return;
-        };
-
-        if (message?.type === 'alignWindow') {
-            const target = WINDOW_ALIGNMENTS.find(a => a.axis === message.axis && a.alignment === message.alignment);
-            if (target) {
-                await this.alignWindow(target);
-            };
-            return;
-        };
-
-        if (message?.type === 'centerElement' && typeof message.lineIndex === 'number') {
-            await this.centerElement(message.lineIndex);
-            return;
-        };
-
-        if (message?.type === 'elementMenu' && Array.isArray(message.lineIndices)) {
-            await this.showElementMenu(message.lineIndices);
-            return;
-        };
-
-        if (message?.type === 'deleteSelection' && Array.isArray(message.lineIndices)) {
-            await this.deleteSelection(message.lineIndices);
-            return;
-        };
-
-        if (message?.type === 'switchToRecord' && typeof message.recordName === 'string') {
-            // Reuses the tree's retargeting path (dspf-edit.preview-record.ts's
-            // "dspf-edit.preview-record-by-name"): the record's own tab if it has one, else this panel,
-            // which keeps following the newly-targeted record's own refresh source afterwards.
-            await vscode.commands.executeCommand('dspf-edit.preview-record-by-name', message.recordName);
-            return;
-        };
-
-        if (message?.type === 'addConstantAt' && typeof message.row === 'number' && typeof message.col === 'number') {
-            const refusal = this.menuPlacementRefusalFor([{ row: message.row, col: message.col }]);
-            if (refusal) {
-                vscode.window.showWarningMessage(refusal);
+            case 'toggleIndicator':
+                if (isNumber(message.number)) {
+                    this.toggleIndicator(message.number);
+                };
                 return;
-            };
-            await this.addConstantAt(message.row, message.col);
-            return;
-        };
-
-        if (message?.type === 'addFieldAt' && typeof message.row === 'number' && typeof message.col === 'number') {
-            await this.addFieldAt(message.row, message.col);
-            return;
-        };
-
-        if (message?.type === 'copyElementAt' && typeof message.row === 'number' && typeof message.col === 'number') {
-            const refusal = this.menuPlacementRefusalFor([{ row: message.row, col: message.col }]);
-            if (refusal) {
-                vscode.window.showWarningMessage(refusal);
+            case 'indicatorMenu':
+                void this.showIndicatorMenu();
                 return;
-            };
-            await this.copyElementAt(message.row, message.col);
-            return;
-        };
 
-        // One record at a time rather than the whole list: the list never offers the record being
-        // previewed, so replacing the set would drop it — and it should still be checked when the
-        // user switches back to another record.
-        if (message?.type === 'setOverlay' && typeof message.recordName === 'string') {
-            if (message.checked) {
-                this.overlayRecordNames.add(message.recordName);
-            } else {
-                this.overlayRecordNames.delete(message.recordName);
-            };
+            // SUBFILES
+            case 'toggleSubfileDrop':
+                this.toggleSubfileDrop();
+                return;
+            case 'sflpagIncrement':
+                await this.adjustSubfilePageSize(1);
+                return;
+            case 'sflpagDecrement':
+                await this.adjustSubfilePageSize(-1);
+                return;
+
+            // TOOLBAR
+            case 'toggleFocusMode':
+                await this.toggleFocusMode();
+                return;
+            case 'openManual':
+                await this.showManualMenu();
+                return;
+            case 'openConfiguration':
+                // Guards the same rule the button's own disabled state already enforces: opening the
+                // Configuration panel "beside" this one would silently drop focus mode (see
+                // 'focusModeChanged' in the injected script) instead of respecting it.
+                if (!RecordPreviewPanel.isFocusModeActive()) {
+                    await vscode.commands.executeCommand('dspf-edit.configure-preview-colors');
+                };
+                return;
+        };
+    };
+
+    // MESSAGE HANDLERS
+
+    /** The menu toolbar's command line and function keys options, saved for Create Menu. */
+    private async setMenuOptions(uri: vscode.Uri, commandLine: string, functionKeys: boolean): Promise<void> {
+        const commandLines: MenuCommandLine[] = ['*LONG', '*SHORT', '*NONE'];
+        const checkedCommandLine = commandLines.find(value => value === commandLine) ?? '*LONG';
+        await setMenuCreateOptions(uri, { commandLine: checkedCommandLine, functionKeys: functionKeys === true });
+        this.render();
+    };
+
+    /** Moves dragged elements, unless one would land where a menu keeps rows for itself. */
+    private async moveElementsIfAllowed(moves: PreviewMove[]): Promise<void> {
+        // On a menu, nothing goes on the rows the created menu keeps for itself
+        const refusal = this.menuPlacementRefusalFor(moves.map(move =>
+            ({ lineIndex: move.lineIndex, row: move.newRow - move.rowOffset, col: move.newCol - move.colOffset })));
+        if (refusal) {
+            vscode.window.showWarningMessage(refusal);
             this.render();
             return;
         };
+        await this.moveElements(moves);
+    };
 
-        if (message?.type === 'setDisplayFormat' && typeof message.name === 'string') {
-            this.activeDisplayFormat = message.name || undefined;
+    /** On a menu, refuses (with a message) a new element on the rows the menu keeps for itself. */
+    private refusePlacementAt(row: number, col: number): boolean {
+        const refusal = this.menuPlacementRefusalFor([{ row, col }]);
+        if (refusal) {
+            vscode.window.showWarningMessage(refusal);
+            return true;
+        };
+        return false;
+    };
+
+    /**
+     * Shows or hides another record over the previewed one. One record at a time rather than the
+     * whole list: the list never offers the record being previewed, so replacing the set would drop
+     * it — and it should still be checked when the user switches back to another record.
+     */
+    private setOverlay(recordName: string, checked: boolean): void {
+        if (checked) {
+            this.overlayRecordNames.add(recordName);
+        } else {
+            this.overlayRecordNames.delete(recordName);
+        };
+        this.render();
+    };
+
+    /** Turns one indicator on or off in the indicator simulation. */
+    private toggleIndicator(number: number): void {
+        if (this.activeIndicators.has(number)) {
+            this.activeIndicators.delete(number);
+        } else {
+            this.activeIndicators.add(number);
+        };
+        this.renderRecord();
+    };
+
+    /**
+     * Folds or unfolds the subfile (SFLDROP/SFLFOLD). Defense in depth: the webview already
+     * disables the badge's click handler while previewing the detail record directly (see
+     * canToggleSubfileFold), but a stray/stale message shouldn't be able to fold it open there regardless.
+     */
+    private toggleSubfileDrop(): void {
+        if (this.canToggleSubfileFold()) {
+            this.subfileExpandedOverride = !this.resolveSubfileExpanded();
             this.render();
-            return;
-        };
-
-        if (message?.type === 'setIndicatorsEnabled') {
-            this.indicatorsEnabled = Boolean(message.enabled);
-            this.render();
-            return;
-        };
-
-        if (message?.type === 'toggleIndicator' && typeof message.number === 'number') {
-            if (this.activeIndicators.has(message.number)) {
-                this.activeIndicators.delete(message.number);
-            } else {
-                this.activeIndicators.add(message.number);
-            };
-            this.renderRecord();
-            return;
-        };
-
-        if (message?.type === 'indicatorMenu') {
-            void this.showIndicatorMenu();
-            return;
-        };
-
-        if (message?.type === 'toggleSubfileDrop') {
-            // Defense in depth: the webview already disables the badge's click handler while
-            // previewing the detail record directly (see canToggleSubfileFold), but a stray/stale
-            // message shouldn't be able to fold it open there regardless.
-            if (this.canToggleSubfileFold()) {
-                this.subfileExpandedOverride = !this.resolveSubfileExpanded();
-                this.render();
-            };
-            return;
-        };
-
-        if (message?.type === 'sflpagIncrement') {
-            await this.adjustSubfilePageSize(1);
-            return;
-        };
-
-        if (message?.type === 'sflpagDecrement') {
-            await this.adjustSubfilePageSize(-1);
-        };
-
-        if (message?.type === 'toggleFocusMode') {
-            await this.toggleFocusMode();
-            return;
-        };
-
-        if (message?.type === 'openManual') {
-            await this.showManualMenu();
-            return;
-        };
-
-        if (message?.type === 'openConfiguration') {
-            // Guards the same rule the button's own disabled state already enforces: opening the
-            // Configuration panel "beside" this one would silently drop focus mode (see
-            // 'focusModeChanged' in the injected script) instead of respecting it.
-            if (!RecordPreviewPanel.isFocusModeActive()) {
-                await vscode.commands.executeCommand('dspf-edit.configure-preview-colors');
-            };
-            return;
         };
     };
 
