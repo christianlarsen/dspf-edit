@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { isAttributeLine, findElementInsertionPoint, applyWorkspaceEdit, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.helper';
+import { isAttributeLine, findElementInsertionPoint, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { DDS_COL } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';

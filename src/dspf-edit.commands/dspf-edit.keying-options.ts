@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
-import { findElementInsertionPoint, insertKeywordLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeKeywordValue, reparseElement } from './dspf-edit.conditioned-keywords';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 

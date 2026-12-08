@@ -7,10 +7,10 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute, FieldInfo, FieldsPerRecord, getAvailableDisplayFormats, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import {
-    checkForEditorAndDocument, applyWorkspaceEdit, writeDisplayFormatCondition,
-    insertKeywordLines, replaceKeywordTextInLines, removeKeywordTextFromLines
-} from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
+import { writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.display-size';
+import { insertKeywordLines, replaceKeywordTextInLines, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { parseDocument, pickForActiveFormat, parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { validateFieldNameFormat } from './dspf-edit.edit-field';
 import { describeFieldDefinition, findField, hiddenFieldLine, insertHiddenFieldLines, isNamedByRecordKeywords, deleteUnusedFields } from './dspf-edit.hidden-fields';

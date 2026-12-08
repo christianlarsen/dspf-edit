@@ -7,12 +7,9 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute, attributesFileLevel, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import {
-    checkForEditorAndDocument,
-    findElementInsertionPointRecordFirstLine,
-    findElementInsertionPointFileFirstLine,
-    applyWorkspaceEdit
-} from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { findElementInsertionPointRecordFirstLine, findElementInsertionPointFileFirstLine } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION

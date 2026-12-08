@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
-import { paginateKeywordText, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { paginateKeywordText, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { removeWholeKeyword } from '../dspf-edit.commands/dspf-edit.conditioned-keywords';
 
 const LONG_ERRMSG = "ERRMSG('Customer not found in the customer master file' 50)";

@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 

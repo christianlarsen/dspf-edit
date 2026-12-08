@@ -5,7 +5,8 @@
 */
 
 import * as vscode from 'vscode';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
 import { getNameArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 

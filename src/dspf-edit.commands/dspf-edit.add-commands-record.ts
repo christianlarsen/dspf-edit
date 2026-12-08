@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { validateRecordName } from './dspf-edit.new-record';
 import { findRecordInsertionPoint } from './dspf-edit.add-buttons';

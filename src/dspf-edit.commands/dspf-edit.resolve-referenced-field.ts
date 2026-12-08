@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode, DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsField } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, updateTreeProvider } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument, updateTreeProvider } from '../dspf-edit.utils/dspf-edit.document';
 import { resolveReferencedField, getPendingReferencedFields } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 
 /**

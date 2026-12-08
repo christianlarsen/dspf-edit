@@ -7,12 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import {
-    checkForEditorAndDocument,
-    findElementInsertionPoint,
-    insertKeywordLines,
-    replaceKeywordTextInLines
-} from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { validateFieldNameFormat } from './dspf-edit.edit-field';
 import {

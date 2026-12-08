@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSizeForFormat, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, RUNTIME_WINDOW_ORIGIN, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, createMissingWindowPositionFields, deleteUnusedWindowPositionFields, windowStartFieldNames, windowStartText } from './dspf-edit.window-position-fields';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';

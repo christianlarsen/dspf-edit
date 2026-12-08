@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { DdsElement, DdsGroup, DdsIndicator, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
-import { describeDdsField, describeDdsConstant, describeDdsRecord, describeDdsFile, describeReferenceSource, formatDdsIndicators, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { describeDdsField, describeDdsConstant, describeDdsRecord, describeDdsFile, describeReferenceSource, formatDdsIndicators, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { ExtensionState } from '../dspf-edit.states/state';
 import { getMenuMemberKind } from '../dspf-edit.utils/dspf-edit.menu';
 import { getResolvedRef, getPendingReferencedFields } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';

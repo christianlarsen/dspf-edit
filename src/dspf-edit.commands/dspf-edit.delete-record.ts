@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION

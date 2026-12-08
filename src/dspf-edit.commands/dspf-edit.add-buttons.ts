@@ -8,7 +8,8 @@ import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
 import { getRecordSize, DdsSize, getDefaultSize, getAvailableDisplayFormats, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat, parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
-import { applyWorkspaceEdit, pickDisplayFormat, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
+import { pickDisplayFormat, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.display-size';
 import { positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
@@ -113,7 +114,7 @@ async function handleAddButtonsCommand(node: DdsNode): Promise<void> {
         const layout = calculateButtonLayout(buttons, recordInfo);
 
         // `format` picked the layout's size, but DDS forbids explicitly conditioning a line on the
-        // primary display size's own name (see writeDisplayFormatCondition in dspf-edit.helper.ts) —
+        // primary display size's own name (see writeDisplayFormatCondition in dspf-edit.display-size.ts) —
         // picking the primary just means "laid out for its size", the lines still end up unconditioned
         // (visible for every format) rather than stamped with a condition the compiler would reject.
         const conditionFormat = format === declaredFormats[0]?.name ? undefined : format;

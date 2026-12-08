@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { checkForEditorAndDocument } from './dspf-edit.helper';
+import { checkForEditorAndDocument } from './dspf-edit.document';
 
 /** The DDS editor and document a command works on. */
 export interface DdsEditorContext {

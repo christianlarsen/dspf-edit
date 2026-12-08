@@ -5,7 +5,7 @@
 */
 
 import { DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, isDdsFile } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument, isDdsFile } from '../dspf-edit.utils/dspf-edit.document';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 
 export function generateStructure(treeProvider: DdsTreeProvider) {

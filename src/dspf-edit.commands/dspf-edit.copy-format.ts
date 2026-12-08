@@ -6,7 +6,10 @@
 
 import * as vscode from 'vscode';
 import { DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
-import { findElementInsertionPoint, applyWorkspaceEdit, formatIndicatorCondition, paginateKeywordText, checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, paginateKeywordText } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
+import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';

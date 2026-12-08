@@ -8,7 +8,8 @@ import * as vscode from 'vscode';
 import { DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
 import { generateStructure } from '../dspf-edit.commands/dspf-edit.generate-structure';
 import { ExtensionState } from '../dspf-edit.states/state';
-import { debounceUpdate, generateIfDds, clearReadOnlyCache } from '../dspf-edit.utils/dspf-edit.helper';
+import { debounceUpdate, generateIfDds } from '../dspf-edit.utils/dspf-edit.document';
+import { clearReadOnlyCache } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { clearResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { updateMenuTreeMessage } from '../dspf-edit.commands/dspf-edit.menu-members';
 

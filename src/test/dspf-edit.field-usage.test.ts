@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { findUsageIncompatibleKeywords, removeIncompatibleKeywords, applyFieldEdit } from '../dspf-edit.commands/dspf-edit.edit-field';
 import { readSubfileMessages } from '../dspf-edit.commands/dspf-edit.add-error-messages';
-import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 
 const KW = '     A'.padEnd(44, ' ');
 

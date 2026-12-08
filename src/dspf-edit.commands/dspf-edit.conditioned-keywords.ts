@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { findElementInsertionPoint, removeKeywordTextFromLines, replaceKeywordTextInLines, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, removeKeywordTextFromLines, replaceKeywordTextInLines, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { manageLineCondition, copyLineCondition, removeLineCondition, addConditionedKeywordLine } from './dspf-edit.add-indicators';
 import { parseDocument, joinContinuedKeywordParts } from '../dspf-edit.parser/dspf-edit.parser';
 import { getKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';

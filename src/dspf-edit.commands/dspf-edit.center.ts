@@ -8,7 +8,8 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { getRecordSize, getAvailableDisplayFormats, SYSTEM_FIELD_PLACEHOLDER } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat } from '../dspf-edit.parser/dspf-edit.parser';
-import { applyWorkspaceEdit, pickDisplayFormat } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
+import { pickDisplayFormat } from '../dspf-edit.utils/dspf-edit.display-size';
 import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 

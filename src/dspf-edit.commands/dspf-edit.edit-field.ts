@@ -9,7 +9,8 @@ import { collectNewChoices, buildSelectionFieldLines, insertControlFields } from
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, fieldsPerRecords, getRecordSize, getSubfileMinDetailRow, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { RefKeywordTarget, parseRefKeyword } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
-import { checkForEditorAndDocument, parseSize, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { DDS_COL, replaceAt, formatPositionNumber, KEYWORD_LINE_PREFIX, getNameArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { removeWholeKeyword, reparseElement } from './dspf-edit.conditioned-keywords';
 
@@ -2312,4 +2313,18 @@ function buildUpdatedLine(originalLine: string, newName: string, newSize: FieldS
     };
 
     return line;
+};
+
+/**
+ * Parses a size string into length and decimal components.
+ * @param newSize - Size string in format "length" or "length,decimals"
+ * @returns Object containing parsed length and decimals values
+ */
+function parseSize(newSize: string): { length: number, decimals: number } {
+    const [intPart, decPart] = newSize.split(',');
+
+    const length = parseInt(intPart, 10);
+    const decimals = decPart ? parseInt(decPart, 10) : 0;
+
+    return { length, decimals };
 };
