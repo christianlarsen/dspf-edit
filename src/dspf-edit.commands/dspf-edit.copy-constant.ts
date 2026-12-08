@@ -1,14 +1,15 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.copy-constant.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, ConstantInfo, DdsConstant, AttributeWithIndicators } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, ConstantInfo, DdsConstant, AttributeWithIndicators, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
+import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * Interface for constant copy configuration
@@ -49,18 +50,6 @@ interface ValidationResult {
     isValid: boolean;
     errorMessage?: string;
 };
-
-/**
- * Constants for constant copying operations
- */
-const COPY_CONSTANTS = {
-    NAME_COLUMN_START: 44,
-    NAME_COLUMN_END: 80,
-    ROW_COLUMN_START: 39,
-    ROW_COLUMN_END: 41,
-    COLUMN_COLUMN_START: 42,
-    COLUMN_COLUMN_END: 44
-} as const;
 
 // COMMAND REGISTRATION
 
@@ -572,9 +561,7 @@ function generateConstantContentLines(config: CopyConstantConfig, newConstantVal
     const lines: string[] = [];
     
     // Create base line with position (row at raw 38-41, column at raw 41-44, each 3 chars wide)
-    const rowStr = config.targetPosition.row.toString().padStart(3, ' ');
-    const colStr = config.targetPosition.column.toString().padStart(3, ' ');
-    const baseLine = `     A` + ' '.repeat(32) + `${rowStr}${colStr}`;
+    const baseLine = positionLine(config.targetPosition.row, config.targetPosition.column);
 
     // Check if the new constant fits in a single line (36 characters or less)
     if (newConstantValue.length <= 36) {
@@ -602,7 +589,7 @@ function generateConstantContentLines(config: CopyConstantConfig, newConstantVal
             const continuationChar = isLastChunk ? ' ' : '-';
             
             // Create continuation line: "     A" + spaces to position 44 + chunk + continuation marker
-            const contLine = '     A' + ' '.repeat(38) + nextChunk.padEnd(35, ' ') + continuationChar;
+            const contLine = KEYWORD_LINE_PREFIX + nextChunk.padEnd(35, ' ') + continuationChar;
             lines.push(contLine.trimEnd());
             
             if (isLastChunk) {
@@ -665,7 +652,7 @@ function extractAttributeValue(editor: vscode.TextEditor, attribute: AttributeWi
                 };
             } else {
                 // Continuation lines: extract content from position 44 onwards
-                const continuationContent = line.substring(44).replace(/\s*-?\s*$/, ''); // Remove continuation marker and trailing spaces
+                const continuationContent = line.substring(DDS_COL.KEYWORD_START).replace(/\s*-?\s*$/, ''); // Remove continuation marker and trailing spaces
                 attributeValue += continuationContent;
             };
         };
@@ -693,10 +680,7 @@ function generateAttributeContentLines(
     const lines: string[] = [];
     
     // Create base line with position for the attribute (row at raw 38-41, column at raw 41-44, each 3 chars wide)
-    const rowStr = targetPosition.row.toString().padStart(3, ' ');
-    const colStr = targetPosition.column.toString().padStart(3, ' ');
-
-    const baseLine = `     A`+ ' '.repeat(32) + `${rowStr}${colStr}`;
+    const baseLine = positionLine(targetPosition.row, targetPosition.column);
 
     // Check if the attribute value fits in a single line (36 characters or less)
     if (attributeValue.length <= 36) {
@@ -723,7 +707,7 @@ function generateAttributeContentLines(
             const continuationChar = isLastChunk ? ' ' : '-';
             
             // Create continuation line: "     A" + spaces to position 44 + chunk + continuation marker
-            const contLine = '     A' + ' '.repeat(38) + nextChunk.padEnd(35, ' ') + continuationChar;
+            const contLine = KEYWORD_LINE_PREFIX + nextChunk.padEnd(35, ' ') + continuationChar;
             lines.push(contLine.trimEnd());
             
             if (isLastChunk) {
@@ -878,7 +862,7 @@ async function isPositionAvailable(editor: vscode.TextEditor, recordName: string
  * @returns Array of existing elements in the record
  */
 async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     if (!record) return [];
 
     const elements: ExistingElementInfo[] = [];
@@ -925,7 +909,7 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
  * @returns The line index where the constant should be inserted
  */
 function findConstantInsertionPoint(recordName: string): number {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     if (!record) return 0;
     
     // Constants are typically placed after fields, so insert at record end

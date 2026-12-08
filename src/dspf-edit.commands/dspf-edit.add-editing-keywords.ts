@@ -1,14 +1,15 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-editing-keywords.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { isAttributeLine, findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.helper';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
+import { DDS_COL } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // INTERFACES AND TYPES
 
@@ -271,7 +272,7 @@ function showEditingMenu(items: EditingMenuItem[], fieldName: string): Promise<{
  * @returns Array of current editing configurations
  */
 function getCurrentEditingForField(element: any): EditConfiguration[] {
-    const recordInfo = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordInfo = findRecord(element.recordname);
     if (!recordInfo) return [];
 
     const fieldInfo = recordInfo.fields.find(field => field.name === element.name);
@@ -314,7 +315,7 @@ function getCurrentEditingForField(element: any): EditConfiguration[] {
  * @returns Field information or null if not found
  */
 function getFieldInfo(element: any): any {
-    const recordInfo = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordInfo = findRecord(element.recordname);
     if (!recordInfo) return null;
 
     return recordInfo.fields.find(field => field.name === element.name);
@@ -815,7 +816,7 @@ function hasExistingAttributes(fieldLineText: string): boolean {
     if (fieldLineText.length <= 44) return false;
     
     // Check for common attribute patterns beyond position 44
-    const attributesPart = fieldLineText.substring(44).trim();
+    const attributesPart = fieldLineText.substring(DDS_COL.KEYWORD_START).trim();
     return attributesPart.length > 0 && !attributesPart.startsWith("'");
 };
 

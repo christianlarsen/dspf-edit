@@ -1,11 +1,11 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.record-preview-panel.ts
 */
 
 import * as vscode from 'vscode';
-import { FieldsPerRecord, FieldInfo, RefOverrides, DdsSize, DdsAttribute, AttributeWithIndicators, DdsIndicator, fieldsPerRecords, attributesFileLevel, records, getDefaultSize, getAvailableDisplayFormats, getSizeForFormat, SYSTEM_FIELD_PLACEHOLDER, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
+import { FieldsPerRecord, FieldInfo, RefOverrides, DdsSize, DdsAttribute, AttributeWithIndicators, DdsIndicator, fieldsPerRecords, attributesFileLevel, records, getDefaultSize, getAvailableDisplayFormats, getSizeForFormat, SYSTEM_FIELD_PLACEHOLDER, groupIndicatorsByCondition, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, updateTreeProvider, applyWorkspaceEdit, applyDisplayFormatSplitEdit, isMenuImageDocument } from '../dspf-edit.utils/dspf-edit.helper';
 import { getBackgroundColor, getDdsColorMap, getReferencedFieldColor } from '../dspf-edit.utils/dspf-edit.preview-colors';
 import { getDecimalSeparators } from '../dspf-edit.utils/dspf-edit.decimal-format';
@@ -37,7 +37,8 @@ import { copyFieldToPosition } from '../dspf-edit.commands/dspf-edit.copy-field'
 import { copyConstantToPosition } from '../dspf-edit.commands/dspf-edit.copy-constant';
 import { copyFormat, pasteFormat, getCopiedFormat } from '../dspf-edit.commands/dspf-edit.copy-format';
 import { HorizontalAlignment, WindowAlignment, WINDOW_ALIGNMENTS, computeAlignedColumns, computeWindowAlignedPosition } from '../dspf-edit.utils/dspf-edit.alignment';
-import { formatRowField, menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow } from '../dspf-edit.utils/dspf-edit.menu';
+import { menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow } from '../dspf-edit.utils/dspf-edit.menu';
+import { DDS_COL, formatRowField, formatPositionNumber, getRowArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { getMenuCommandsFor, getMenuCreateOptions, setMenuCreateOptions, menuPlacementRefusal } from '../dspf-edit.commands/dspf-edit.menu-members';
 import { getIndicatorSets, saveIndicatorSet, deleteIndicatorSet } from '../dspf-edit.utils/dspf-edit.indicator-sets';
 
@@ -823,7 +824,7 @@ function attributeGroupKey(value: string): string {
  * @param activeFormat - Currently selected display format name (e.g. "*DS3"), or undefined
  */
 function findWindowAttribute(recordName: string, activeFormat?: string): (WindowDefinition & { lineIndex: number; hasOwnMessageLine: boolean }) | undefined {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     const candidates = record?.attributes?.filter(a => a.value.toUpperCase().startsWith('WINDOW(')) ?? [];
     const attr = pickForActiveFormat(candidates, activeFormat);
     if (!attr) {
@@ -914,7 +915,7 @@ function findWindowTitles(recordName: string, activeFormat?: string): WindowTitl
     const ownerName = getEffectiveSize(recordName, activeFormat)?.sharedFromRecord;
 
     for (const name of ownerName ? [recordName, ownerName] : [recordName]) {
-        const rec = fieldsPerRecords.find(r => r.record === name);
+        const rec = findRecord(name);
         const candidates = (rec?.attributes?.filter(a => a.value.toUpperCase().startsWith('WDWTITLE(')) ?? [])
             .map(attr => ({ displayFormat: attr.displayFormat, params: parseWdwTitleParams(attr.value) }));
 
@@ -1160,11 +1161,11 @@ function extractSflFoldToggleCommand(attributes: DdsAttribute[] | undefined, exi
  * @param activeFormat - Currently selected display format name (e.g. "*DS3"), or undefined
  */
 function getEffectiveFunctionKeyCommands(recordName: string, activeFormat?: string): FunctionKeyCommand[] {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     const recordCommands = extractFunctionKeyCommands(record?.attributes);
 
     const pairName = findSubfilePairRecordName(recordName);
-    const pairRecord = pairName ? fieldsPerRecords.find(r => r.record === pairName) : undefined;
+    const pairRecord = pairName ? findRecord(pairName) : undefined;
     const recordKeyNumbers = new Set(recordCommands.map(cmd => cmd.keyNumber));
     const pairCommands = extractFunctionKeyCommands(pairRecord?.attributes)
         .filter(cmd => !recordKeyNumbers.has(cmd.keyNumber));
@@ -1214,7 +1215,7 @@ function findSflControlRecord(sflRecordName: string): FieldsPerRecord | undefine
  * @param recordName - Name of the record being previewed (SFL or SFLCTL)
  */
 function sflControlAttributesFor(recordName: string): DdsAttribute[] | undefined {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     if (!record) {
         return undefined;
     };
@@ -1331,7 +1332,7 @@ function findSubfileLineSpacing(sflRecordName: string, activeFormat?: string): n
  * @param recordName - Name of an SFL or SFLCTL record
  */
 function findSubfilePairRecordName(recordName: string): string | undefined {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     if (!record) {
         return undefined;
     };
@@ -1383,7 +1384,7 @@ function getEffectiveSize(recordName: string, activeFormat?: string): DdsSize | 
     if (activeFormat) {
         return resolveRecordSizeForFormat(recordName, activeFormat);
     };
-    return fieldsPerRecords.find(r => r.record === recordName)?.size;
+    return findRecord(recordName)?.size;
 };
 
 /**
@@ -2092,7 +2093,7 @@ export class RecordPreviewPanel {
      * @param recordName - Name of the record to render as background
      */
     private buildBackgroundItemsFor(recordName: string): PreviewItem[] | undefined {
-        const record = fieldsPerRecords.find(r => r.record === recordName);
+        const record = findRecord(recordName);
         if (!record) {
             return undefined;
         };
@@ -2841,7 +2842,7 @@ export class RecordPreviewPanel {
      * where toggling between truncated and folded is purely visual and doesn't touch draggability.
      */
     private canToggleSubfileFold(): boolean {
-        const record = fieldsPerRecords.find(r => r.record === this.recordName);
+        const record = findRecord(this.recordName);
         return !record || !isSflRecordInfo(record);
     };
 
@@ -3249,7 +3250,7 @@ export class RecordPreviewPanel {
      * then the Screen Preview guide, the Quick Start and the whole manual.
      */
     private async showManualMenu(): Promise<void> {
-        const record = fieldsPerRecords.find(r => r.record === this.recordName);
+        const record = findRecord(this.recordName);
         const isWindow = getEffectiveSize(this.recordName, this.activeDisplayFormat)?.source === 'window';
         const isSubfile = record ? (isSflRecordInfo(record) || isSflCtlRecordInfo(record)) : false;
 
@@ -3585,11 +3586,11 @@ export class RecordPreviewPanel {
             };
 
             if (edit.row !== undefined) {
-                const currentRowField = editor.document.lineAt(edit.lineIndex).text.substring(38, 41);
-                workspaceEdit.replace(uri, new vscode.Range(edit.lineIndex, 38, edit.lineIndex, 41), formatRowField(edit.row, currentRowField));
+                const currentRowField = getRowArea(editor.document.lineAt(edit.lineIndex).text);
+                workspaceEdit.replace(uri, new vscode.Range(edit.lineIndex, DDS_COL.ROW_START, edit.lineIndex, DDS_COL.ROW_END), formatRowField(edit.row, currentRowField));
             };
             const col = typeof edit.col === 'number' ? String(edit.col) : `+${edit.col.plus}`;
-            workspaceEdit.replace(uri, new vscode.Range(edit.lineIndex, 41, edit.lineIndex, 44), col.padStart(3, ' '));
+            workspaceEdit.replace(uri, new vscode.Range(edit.lineIndex, DDS_COL.COL_START, edit.lineIndex, DDS_COL.COL_END), col.padStart(3, ' '));
         };
 
         if (!(await applyWorkspaceEdit(workspaceEdit, moves.length > 1 ? 'move the elements' : 'move the element'))) {
@@ -3692,7 +3693,7 @@ export class RecordPreviewPanel {
         };
 
         const columnEdit = new vscode.WorkspaceEdit();
-        columnEdit.replace(editor.document.uri, new vscode.Range(lineIndex, 41, lineIndex, 44), String(newColumn).padStart(3, ' '));
+        columnEdit.replace(editor.document.uri, new vscode.Range(lineIndex, DDS_COL.COL_START, lineIndex, DDS_COL.COL_END), formatPositionNumber(newColumn));
         if (!(await applyWorkspaceEdit(columnEdit, 'resize the constant'))) {
             return;
         };
@@ -3827,7 +3828,7 @@ export class RecordPreviewPanel {
      * @param recordName - Name of the window/pull-down record (its own, or the one it shares a window with)
      */
     private resolveWindowBorder(recordName: string): WindowBorder {
-        const record = fieldsPerRecords.find(r => r.record === recordName);
+        const record = findRecord(recordName);
         const recordLevel = combineWdwBorderLevel(this.activeWdwBorderValues(record?.attributes));
         const fileLevel = combineWdwBorderLevel(this.activeWdwBorderValues(attributesFileLevel));
 
@@ -4400,7 +4401,7 @@ export class RecordPreviewPanel {
             return;
         };
 
-        const record = fieldsPerRecords.find(r => r.record === recordName);
+        const record = findRecord(recordName);
         const candidates = record?.attributes?.filter(a => a.value.toUpperCase().startsWith('WINDOW(')) ?? [];
         if (candidates.length === 0) {
             return;
@@ -4438,7 +4439,7 @@ export class RecordPreviewPanel {
             return;
         };
 
-        const recordInfo = fieldsPerRecords.find(r => r.record === this.recordName);
+        const recordInfo = findRecord(this.recordName);
         if (!recordInfo || !isSflCtlRecordInfo(recordInfo)) {
             return;
         };

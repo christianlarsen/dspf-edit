@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-attribute.ts
 */
 
@@ -8,7 +8,8 @@ import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
 import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, formatIndicatorCondition } from './../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
-import { fieldsPerRecords, DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // INTERFACES AND TYPES
 
@@ -158,7 +159,7 @@ function getNumberOfAttributesForElement(element: any): number | undefined {
     };
 
     // Find the record that contains this element
-    const recordEntry = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordEntry = findRecord(element.recordname);
     if (!recordEntry) {
         return undefined;
     };
@@ -237,7 +238,7 @@ function buildAttributeEdits(
             const fieldLineText = fieldLine.text;
             
             // Ensure the line has at least 44 characters for proper DDS formatting
-            const paddedLine = fieldLineText.padEnd(44, ' ');
+            const paddedLine = padToKeywordArea(fieldLineText);
             const firstAttributeText = createInlineAttributeText(firstAttribute);
             
             // Replace the entire line with the padded line + first attribute

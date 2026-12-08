@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.preview-record.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode, DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, getRecordSize, getDefaultSize } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, getDefaultSize, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
 import { RecordPreviewPanel } from '../dspf-edit.webview/dspf-edit.record-preview-panel';
 
@@ -164,7 +164,7 @@ function showRecordInOwnTab(recordName: string, treeProvider: DdsTreeProvider): 
 /** Shows the record in the panel, now and on every tree/model refresh. */
 function keepRefreshed(panel: RecordPreviewPanel, recordName: string, treeProvider: DdsTreeProvider): void {
     const refresh = () => {
-        const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+        const recordInfo = findRecord(recordName);
         const size = getRecordSize(recordName) ?? getDefaultSize();
         panel.update(recordInfo, size);
     };

@@ -1,14 +1,15 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.hidden-fields.ts
 */
 
 import * as vscode from 'vscode';
-import { FieldInfo, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { findElementInsertionPoint, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { generateNewFieldLine } from './dspf-edit.edit-field';
+import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * What the record keywords that name fields of their record share — RTNCSRLOC, SFLCSRRRN and
@@ -37,7 +38,7 @@ export interface HiddenFieldDefinition {
  */
 export function findField(editor: vscode.TextEditor, recordName: string, name: string): FieldInfo | undefined {
     parseDocument(editor.document.getText());
-    return fieldsPerRecords.find(r => r.record === recordName)?.fields.find(f => f.name.toUpperCase() === name);
+    return findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === name);
 };
 
 /** How a definition reads, e.g. "10A H" or "4S 0 H". */
@@ -57,7 +58,7 @@ export function describeFieldDefinition(field: FieldInfo): string {
 /** True when the record's own keywords name the field as a parameter (&NAME). */
 export function isNamedByRecordKeywords(editor: vscode.TextEditor, recordName: string, name: string): boolean {
     parseDocument(editor.document.getText());
-    const attributes = fieldsPerRecords.find(r => r.record === recordName)?.attributes ?? [];
+    const attributes = findRecord(recordName)?.attributes ?? [];
     return attributes.some(attr => new RegExp(`&${name.replace(/[$#@]/g, '\\$&')}(?![A-Z0-9@#$_])`, 'i').test(attr.value));
 };
 
@@ -73,7 +74,7 @@ export function hiddenFieldLine(name: string, definition: HiddenFieldDefinition,
         isReferenced: false,
         typeConfig: { type: definition.type, size: { length: definition.length, decimals: definition.decimals } }
     });
-    return keywordText ? line.padEnd(44, ' ') + keywordText : line;
+    return keywordText ? padToKeywordArea(line) + keywordText : line;
 };
 
 /**
@@ -88,7 +89,7 @@ export async function insertHiddenFieldLines(editor: vscode.TextEditor, recordNa
         return true;
     };
     parseDocument(editor.document.getText());
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     if (!recordInfo) {
         return false;
     };

@@ -1,6 +1,6 @@
 /*
 	Christian Larsen, 2025
-	"RPG structure"
+	"Display file DDS edit"
 	dspf-edit.change-position.ts
 */
 
@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
-import { formatRowField } from '../dspf-edit.utils/dspf-edit.menu';
+import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 
 // INTERFACES AND TYPES
@@ -333,16 +333,7 @@ async function updateElementPosition(
  * @returns Updated line with new position
  */
 function createUpdatedLineWithPosition(originalLine: string, newPosition: ElementPosition): string {
-    // DDS position format: positions 39-41 for row, 42-44 for column (1-based)
-    // In 0-based indexing: 38-40 for row, 41-43 for column
-    const formattedRow = formatRowField(newPosition.row, originalLine.substring(38, 41));
-    const formattedColumn = String(newPosition.column).padStart(3, ' ');
-    
-    // Build updated line: prefix + row + column + suffix
-    const prefix = originalLine.substring(0, 38);
-    const suffix = originalLine.substring(44);
-    
-    return prefix + formattedRow + formattedColumn + suffix;
+    return setPosition(originalLine, newPosition.row, newPosition.column);
 };
 
 // UTILITY FUNCTIONS

@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.copy-record.ts
 */
 

@@ -1,12 +1,12 @@
 /*
 	Christian Larsen, 2025
-	"RPG structure"
+	"Display file DDS edit"
 	dspf-edit.window-resize.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSizeForFormat } from '../dspf-edit.model/dspf-edit.model';
+import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSizeForFormat, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, RUNTIME_WINDOW_ORIGIN, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, createMissingWindowPositionFields, deleteUnusedWindowPositionFields, windowStartFieldNames, windowStartText } from './dspf-edit.window-position-fields';
@@ -223,7 +223,7 @@ export async function changeWindowPositionForRecord(recordName: string): Promise
 
         const currentWindows = findWindowDimensionsOfRecord(recordName);
         if (currentWindows.length === 0) {
-            const owner = fieldsPerRecords.find(r => r.record === recordName)?.attributes
+            const owner = findRecord(recordName)?.attributes
                 ?.map(attr => attr.value.match(/^WINDOW\(\s*([A-Za-z@#$][A-Za-z0-9@#$_]*)\s*\)$/i)?.[1])
                 .find(Boolean);
             vscode.window.showWarningMessage(owner
@@ -570,7 +570,7 @@ function findCurrentWindowDimensions(editor: vscode.TextEditor, element: any): C
  * @param recordName - The record's name
  */
 function findWindowDimensionsOfRecord(recordName: string): CurrentWindowDimensions[] {
-    const currentRecord = fieldsPerRecords.find(record => record.record === recordName);
+    const currentRecord = findRecord(recordName);
 
     if (!currentRecord?.attributes) {
         return [];
@@ -622,7 +622,7 @@ function analyzeRecordContent(editor: vscode.TextEditor, element: any, maxRows: 
     const positions: FieldPosition[] = [];
 
     // Get field and constant positions from the model
-    const recordInfo = fieldsPerRecords.find(r => r.record === element.name);
+    const recordInfo = findRecord(element.name);
     if (!recordInfo) {
         // If no record info found, return minimum dimensions
         return {

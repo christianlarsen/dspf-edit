@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-indicators.ts
 */
 
@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { checkForEditorAndDocument, applyWorkspaceEdit, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { DdsIndicator, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
+import { DDS_COL, KEYWORD_LINE_PREFIX, getSpecArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // INTERFACES AND TYPES
 
@@ -294,7 +295,7 @@ export async function setLineCondition(editor: vscode.TextEditor, lineIndex: num
 export function buildConditionedKeywordLines(keywordText: string, indicators: DdsIndicator[]): string[] {
     const specs = flattenGroupsIntoLineSpecs(toAssignmentGroups(indicators));
     const terminalSpec = specs.pop();
-    const keywordLine = setIndicatorsOnLine('     A'.padEnd(44, ' ') + keywordText, terminalSpec?.indicators ?? [], terminalSpec?.marker ?? ' ');
+    const keywordLine = setIndicatorsOnLine(KEYWORD_LINE_PREFIX + keywordText, terminalSpec?.indicators ?? [], terminalSpec?.marker ?? ' ');
     return [...specs.map(spec => createIndicatorContinuationLine(spec.indicators, spec.marker)), keywordLine];
 };
 
@@ -413,8 +414,8 @@ function getInlineAttributeInfo(editor: vscode.TextEditor, element: any): Inline
     // Inline means the attribute shares the field's own definition line — a line that also carries
     // a name or a position. An attribute on a line of its own has nothing before column 45 but
     // its indicators, and is conditioned right there like any other keyword.
-    if (fieldLineText.length > 44 && fieldLineText.substring(18, 44).trim() !== '') {
-        const attributePart = fieldLineText.substring(44).trim();
+    if (fieldLineText.length > DDS_COL.KEYWORD_START && fieldLineText.substring(DDS_COL.NAME_START, DDS_COL.KEYWORD_START).trim() !== '') {
+        const attributePart = fieldLineText.substring(DDS_COL.KEYWORD_START).trim();
         if (/\b(DSPATR|COLOR)\(/i.test(attributePart)) {
             return {
                 attributeText: attributePart,
@@ -489,7 +490,7 @@ async function moveInlineAttributeToSeparateLine(
     // 1. Remove the attribute from the field line (truncate at position 44)
     const fieldLine = editor.document.lineAt(fieldLineIndex);
     const fieldLineText = fieldLine.text;
-    const truncatedFieldLine = fieldLineText.substring(0, 44).trimRight();
+    const truncatedFieldLine = getSpecArea(fieldLineText).trimRight();
 
     workspaceEdit.replace(uri, fieldLine.range, truncatedFieldLine);
 

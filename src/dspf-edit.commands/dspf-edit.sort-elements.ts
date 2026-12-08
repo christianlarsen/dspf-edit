@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.sort-elements.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, FieldInfo, ConstantInfo, DdsRecord } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, FieldInfo, ConstantInfo, DdsRecord, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 
 // INTERFACES AND TYPES
@@ -115,7 +115,7 @@ function getElementsWithAttributesForRecord(editor: vscode.TextEditor, record: D
     const elements: ElementWithAttributes[] = [];
     
     // Find the record in fieldsPerRecords to get its elements
-    const recordEntry = fieldsPerRecords.find(r => r.record === record.name);
+    const recordEntry = findRecord(record.name);
     if (!recordEntry) {
         return elements;
     };

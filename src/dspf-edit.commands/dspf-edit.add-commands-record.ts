@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-commands-record.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { validateRecordName } from './dspf-edit.new-record';
@@ -54,7 +54,7 @@ async function handleAddCommandsRecordCommand(node: DdsNode): Promise<void> {
     };
     const sflCtlRecordName = node.ddsElement.name;
 
-    const recordInfo = fieldsPerRecords.find(r => r.record === sflCtlRecordName);
+    const recordInfo = findRecord(sflCtlRecordName);
     const isSflCtl = recordInfo?.attributes?.some(attr => attr.value.toUpperCase().startsWith('SFLCTL(')) ?? false;
     if (!isSflCtl) {
         vscode.window.showWarningMessage('A commands record can only be added from a subfile control (SFLCTL) record.');

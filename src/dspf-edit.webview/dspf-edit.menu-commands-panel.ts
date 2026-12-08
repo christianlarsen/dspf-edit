@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     webview/dspf-edit.menu-commands-panel.ts
 */
 

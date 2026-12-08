@@ -1,18 +1,19 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.helper.ts
 */
 
 
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import { DdsElement, DdsIndicator, DdsAttribute, records, FieldsPerRecord, ConstantInfo, FieldInfo, fieldsPerRecords, attributesFileLevel, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
+import { DdsElement, DdsIndicator, DdsAttribute, records, FieldsPerRecord, ConstantInfo, FieldInfo, attributesFileLevel, groupIndicatorsByCondition, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { DdsTreeProvider } from '../dspf-edit.providers/dspf-edit.providers';
 import { parseDocument, pickForActiveFormat, getContinuationChar, joinContinuedKeywordParts } from '../dspf-edit.parser/dspf-edit.parser';
 import { ExtensionState } from '../dspf-edit.states/state';
 import { getResolvedRef, parseRefKeyword, RefKeywordTarget } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { MENU_DDS_EXTENSION, getMenuMemberKind, findCmdPromptConstantLine } from './dspf-edit.menu';
+import { DDS_COL, KEYWORD_LINE_PREFIX, padToKeywordArea, getNameArea, getSpecArea, getKeywordArea } from './dspf-edit.dds-line';
 
 
 // FIELD DESCRIPTION FUNCTIONS
@@ -319,7 +320,7 @@ export function isAttributeLine(line: string): boolean {
     // Rest of cases
     // Checks for COLOR, DSPATR, EDTCDE... ???
     const trimmed = line.trim();
-    const attributes = line.substring(44).trim();
+    const attributes = line.substring(DDS_COL.KEYWORD_START).trim();
 
     return trimmed.startsWith('A ') && attributes.length > 0;
 };
@@ -332,7 +333,7 @@ export function isAttributeLine(line: string): boolean {
  */
 export function createAttributeLines(attributeCode: string, attributes: string[]): string[] {
     return attributes.map(attribute => {
-        return `     A` + ' '.repeat(38) + `${attributeCode}(${attribute})`;
+        return KEYWORD_LINE_PREFIX + `${attributeCode}(${attribute})`;
     });
 };
 
@@ -362,7 +363,7 @@ export function findElementInsertionPoint(editor: vscode.TextEditor, element: an
             break;
         }
         // If the line has a new field, breaks
-        if (line.substring(18, 28).trim() !== '') {
+        if (getNameArea(line) !== '') {
             break;
         };
         // If the line has a constant, breaks
@@ -450,7 +451,7 @@ export function getElementRecordName(element: any): string {
  * @returns Array of element names that have attributes
  */
 export function findElementsWithAttribute(recordName: string, attributeCode: string): string[] {
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     if (!recordInfo) return [];
 
     const elementsWithAttributes: string[] = [];
@@ -700,7 +701,7 @@ function findDspsizInsertionPoint(editor: vscode.TextEditor): number {
         };
 
         // If this is a file-level attribute line (starts with A and has content after position 44)
-        if (trimmedLine.startsWith('A ') && lineText.length > 44) {
+        if (trimmedLine.startsWith('A ') && lineText.length > DDS_COL.KEYWORD_START) {
             foundFileAttributes = true;
             insertionPoint = i + 1;
         } else if (!foundFileAttributes && trimmedLine.startsWith('A ')) {
@@ -1025,7 +1026,7 @@ export async function applyWorkspaceEdit(workspaceEdit: vscode.WorkspaceEdit, co
 export function findKeywordContinuationEndLine(document: vscode.TextDocument, startLine: number): number {
     let endLine = startLine;
     while (endLine < document.lineCount - 1) {
-        const part = document.lineAt(endLine).text.substring(44, 80);
+        const part = getKeywordArea(document.lineAt(endLine).text);
         if (!getContinuationChar(part)) {
             break;
         };
@@ -1151,7 +1152,7 @@ async function rewriteKeywordArea(
     const lineCount = lastLineIndex - lineIndex + 1;
     const rawParts: string[] = [];
     for (let i = lineIndex; i <= lastLineIndex; i++) {
-        rawParts.push(document.lineAt(i).text.substring(44, 80));
+        rawParts.push(getKeywordArea(document.lineAt(i).text));
     };
 
     const joined = joinContinuedKeywordParts(rawParts);
@@ -1165,7 +1166,7 @@ async function rewriteKeywordArea(
     if (remaining.trim().length === 0) {
         if (preserveFirstLine) {
             const line = document.lineAt(lineIndex);
-            workspaceEdit.replace(uri, line.range, line.text.substring(0, 44).replace(/\s+$/, ''));
+            workspaceEdit.replace(uri, line.range, getSpecArea(line.text).replace(/\s+$/, ''));
             if (lastLineIndex > lineIndex) {
                 deleteLineRange(workspaceEdit, document, uri, lineIndex + 1, lastLineIndex);
             };
@@ -1180,7 +1181,7 @@ async function rewriteKeywordArea(
     // Each line keeps its own columns 1-44: the first one carries the indicators, its
     // continuation lines carry none.
     for (let i = 0; i < Math.min(chunks.length, lineCount); i++) {
-        const prefix = document.lineAt(lineIndex + i).text.substring(0, 44).padEnd(44, ' ');
+        const prefix = padToKeywordArea(getSpecArea(document.lineAt(lineIndex + i).text));
         const newText = (prefix + chunks[i]).replace(/\s+$/, '');
         workspaceEdit.replace(uri, document.lineAt(lineIndex + i).range, newText);
     };
@@ -1190,7 +1191,7 @@ async function rewriteKeywordArea(
     } else if (chunks.length > lineCount) {
         // Grown (a replacement longer than what it replaced): the extra continuation lines go in
         // right below the last one, never over whatever line follows it.
-        const extra = chunks.slice(lineCount).map(chunk => ('     A'.padEnd(44, ' ') + chunk).replace(/\s+$/, ''));
+        const extra = chunks.slice(lineCount).map(chunk => (KEYWORD_LINE_PREFIX + chunk).replace(/\s+$/, ''));
         workspaceEdit.insert(uri, document.lineAt(lastLineIndex).range.end, extra.map(line => '\n' + line).join(''));
     };
 
@@ -1225,7 +1226,7 @@ export function paginateKeywordText(text: string): string[] {
  * @param keywordText - The keyword, e.g. "RTNCSRLOC(&CSRRCD &CSRFLD)"
  */
 export async function insertKeywordLines(editor: vscode.TextEditor, insertionPoint: number, keywordText: string): Promise<boolean> {
-    const lines = paginateKeywordText(keywordText).map(chunk => '     A'.padEnd(44, ' ') + chunk).join('\n');
+    const lines = paginateKeywordText(keywordText).map(chunk => KEYWORD_LINE_PREFIX + chunk).join('\n');
     const workspaceEdit = new vscode.WorkspaceEdit();
     const atEnd = insertionPoint >= editor.document.lineCount;
     workspaceEdit.insert(editor.document.uri, new vscode.Position(insertionPoint, 0), atEnd ? `\n${lines}` : `${lines}\n`);

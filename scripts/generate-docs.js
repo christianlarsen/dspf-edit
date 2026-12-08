@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     scripts/generate-docs.js
 
     Generates a personal, offline-only HTML reference of the project's structure (every function,

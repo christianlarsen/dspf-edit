@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-color.ts
 */
 
@@ -8,7 +8,8 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
-import { fieldsPerRecords, DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // INTERFACES AND TYPES
 
@@ -198,7 +199,7 @@ function buildColorEdits(
         const fieldLineText = fieldLine.text;
         
         // Ensure the line has at least 44 characters
-        const paddedLine = fieldLineText.padEnd(44, ' ');
+        const paddedLine = padToKeywordArea(fieldLineText);
         const firstColorText = createInlineColorText(colorsToAdd[0]);
         
         // Replace the entire line with the padded line + first color
@@ -300,7 +301,7 @@ function getNumberOfAttributesForElement(element: any): number | undefined {
     };
 
     // Find the record that contains this element
-    const recordEntry = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordEntry = findRecord(element.recordname);
     if (!recordEntry) {
         return undefined;
     };

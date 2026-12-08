@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.cursor-location.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute, FieldInfo, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import {
     checkForEditorAndDocument,
     findElementInsertionPoint,
@@ -374,7 +374,7 @@ async function collectFieldNames(recordName: string, parameters: ParameterSpec[]
                 if (names.includes(name) || otherNames.includes(name)) {
                     return `${name} is already used by another parameter: each one needs a field of its own.`;
                 };
-                const existing = fieldsPerRecords.find(r => r.record === recordName)?.fields.find(f => f.name.toUpperCase() === name);
+                const existing = findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === name);
                 const problem = existing ? definitionProblem(existing, parameter.definition) : undefined;
                 return problem ? `${name} is already defined in ${recordName} as ${problem}, but this parameter needs ${definition}.` : null;
             }

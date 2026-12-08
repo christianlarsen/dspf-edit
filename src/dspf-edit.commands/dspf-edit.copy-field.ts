@@ -1,13 +1,14 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.copy-field.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, FieldInfo, DdsField } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, FieldInfo, DdsField, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { DDS_COL, replaceAt, formatPositionNumber } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * Interface for field copy configuration
@@ -58,13 +59,7 @@ interface ValidationResult {
  * Defines column positions and limits for DDS field formatting
  */
 const COPY_CONSTANTS = {
-    MAX_NAME_LENGTH: 10,
-    NAME_COLUMN_START: 18,
-    NAME_COLUMN_END: 28,
-    ROW_COLUMN_START: 38,
-    ROW_COLUMN_END: 41,
-    COLUMN_COLUMN_START: 41,
-    COLUMN_COLUMN_END: 44
+    MAX_NAME_LENGTH: 10
 } as const;
 
 // COMMAND REGISTRATION
@@ -733,38 +728,22 @@ function updateMainFieldLine(originalLine: string, config: CopyFieldConfig, isHi
 
     // Update field name (columns 19-28, 0-based: 18-27)
     const paddedName = config.newName.padEnd(10, ' ');
-    line = replaceAt(line, COPY_CONSTANTS.NAME_COLUMN_START, paddedName);
+    line = replaceAt(line, DDS_COL.NAME_START, paddedName);
 
     // Update position only for visible fields
     if (!isHidden && config.targetPosition) {
         // Update position (row at raw 38-41, column at raw 41-44, each 3 chars wide)
-        const rowStr = config.targetPosition.row.toString().padStart(3, ' ');
-        const colStr = config.targetPosition.column.toString().padStart(3, ' ');
-        line = replaceAt(line, COPY_CONSTANTS.ROW_COLUMN_START, rowStr);
-        line = replaceAt(line, COPY_CONSTANTS.COLUMN_COLUMN_START, colStr);
+        line = replaceAt(line, DDS_COL.ROW_START, formatPositionNumber(config.targetPosition.row));
+        line = replaceAt(line, DDS_COL.COL_START, formatPositionNumber(config.targetPosition.column));
     } else if (isHidden) {
         // For hidden fields, clear the position columns
-        line = replaceAt(line, COPY_CONSTANTS.ROW_COLUMN_START, '   ');
-        line = replaceAt(line, COPY_CONSTANTS.COLUMN_COLUMN_START, '   ');
+        line = replaceAt(line, DDS_COL.ROW_START, '   ');
+        line = replaceAt(line, DDS_COL.COL_START, '   ');
     };
 
     return line.trimEnd();
 };
 
-/**
- * Helper function to replace characters at specific position
- * 
- * Replaces a substring in a string starting at the specified index
- * with the replacement text.
- * 
- * @param str - The original string
- * @param index - Starting index for replacement (0-based)
- * @param replacement - The replacement text
- * @returns Modified string with replacement applied
- */
-function replaceAt(str: string, index: number, replacement: string): string {
-    return str.substring(0, index) + replacement + str.substring(index + replacement.length);
-};
 
 /**
  * Inserts the copied field into the target record
@@ -924,7 +903,7 @@ async function isPositionAvailable(editor: vscode.TextEditor, recordName: string
  * @returns Array of existing elements with position information
  */
 async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     if (!record) return [];
 
     const elements: ExistingElementInfo[] = [];
@@ -976,7 +955,7 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
  * @returns Line index for insertion
  */
 function findFieldInsertionPoint(recordName: string): number {
-    const record = fieldsPerRecords.find(r => r.record === recordName);
+    const record = findRecord(recordName);
     if (!record) return 0;
     
     // Insert at the end of the record

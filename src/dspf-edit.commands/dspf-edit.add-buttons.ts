@@ -1,14 +1,15 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-buttons.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
-import { getRecordSize, fieldsPerRecords, DdsSize, getDefaultSize, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, DdsSize, getDefaultSize, getAvailableDisplayFormats, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat, parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { checkForEditorAndDocument, applyWorkspaceEdit, pickDisplayFormat, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // TYPE DEFINITIONS
 
@@ -245,7 +246,7 @@ function validateButtonLabel(value: string): string {
  * @returns Complete record information or null if not found
  */
 function getRecordInformation(recordName: string, format?: string): RecordInformation | null {
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
 
     if (!recordInfo) {
         return null;
@@ -432,16 +433,7 @@ async function applyButtonsToRecord(
  * @returns The formatted DDS line
  */
 function createButtonDdsLine(text: string, row: number, col: number): string {
-    const rowStr = String(row).padStart(3, ' ');
-    const colStr = String(col).padStart(3, ' ');
-
-    // Build DDS line with proper formatting
-    // Row occupies raw columns 38-41, column occupies raw columns 41-44
-    let ddsLine = ''.padEnd(44, ' ');
-    ddsLine = ddsLine.substring(0, 5) + 'A' + ddsLine.substring(6);
-    ddsLine = ddsLine.substring(0, 38) + rowStr + colStr + `'${text}'`;
-
-    return ddsLine;
+    return positionLine(row, col) + `'${text}'`;
 };
 
 // UTILITY FUNCTIONS
@@ -466,7 +458,7 @@ function sortButtonsByFKeyOrder(buttons: ButtonDefinition[]): ButtonDefinition[]
  * @returns The line index where new elements should be inserted
  */
 export function findRecordInsertionPoint(recordName: string): number | null {
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     return recordInfo ? recordInfo.endIndex + 1 : null;
 };
 

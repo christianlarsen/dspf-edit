@@ -1,8 +1,10 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.condition-columns.ts
 */
+
+import { DDS_COL } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * Checks the condition area of each source line, columns 7-16, against the layout the DDS
@@ -264,7 +266,7 @@ export function findDeclaredSizes(lines: string[]): DeclaredSizes {
     for (const line of lines) {
         if (line.length > 6 && line.charAt(6) === '*') continue;
         if (line.padEnd(17, ' ').charAt(16) === 'R') break;
-        fileLevel.push(line.substring(44).replace(/[+-]\s*$/, ''));
+        fileLevel.push(line.substring(DDS_COL.KEYWORD_START).replace(/[+-]\s*$/, ''));
     };
 
     const match = fileLevel.join(' ').match(/DSPSIZ\(([^)]*)\)/i);

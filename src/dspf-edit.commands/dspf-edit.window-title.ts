@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.window-title.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute, FieldInfo, FieldsPerRecord, fieldsPerRecords, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, FieldInfo, FieldsPerRecord, getAvailableDisplayFormats, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import {
     checkForEditorAndDocument, applyWorkspaceEdit, writeDisplayFormatCondition,
     insertKeywordLines, replaceKeywordTextInLines, removeKeywordTextFromLines
@@ -145,7 +145,7 @@ export async function editWindowTitleForRecord(recordName: string, activeFormat?
             return;
         };
 
-        const record = fieldsPerRecords.find(r => r.record === recordName);
+        const record = findRecord(recordName);
         const windowCandidates = (record?.attributes ?? []).filter(a => a.value.toUpperCase().startsWith('WINDOW('));
         if (!record || windowCandidates.length === 0) {
             vscode.window.showWarningMessage(`Record '${recordName}' does not have a WINDOW keyword.`);
@@ -183,7 +183,7 @@ export async function editWindowTitleForRecord(recordName: string, activeFormat?
         let focus: TitlePosition | undefined;
         while (true) {
             parseDocument(editor.document.getText());
-            const current = fieldsPerRecords.find(r => r.record === recordName);
+            const current = findRecord(recordName);
             if (!current) {
                 return;
             };
@@ -423,7 +423,7 @@ async function collectTitleField(what: string, recordName: string, current: Titl
             if (!name) {return 'This field is required.';}
             const formatError = validateFieldNameFormat(name);
             if (formatError) {return formatError;}
-            const existing = fieldsPerRecords.find(r => r.record === recordName)?.fields.find(f => f.name.toUpperCase() === name);
+            const existing = findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === name);
             const problem = existing ? titleFieldProblem(existing) : undefined;
             return problem ? `${name} is already defined in ${recordName} as ${problem}; a title field must be character with usage P (e.g. ${windowWidth}A P).` : null;
         }

@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.utils/dspf-edit.menu.ts
 */
 
@@ -13,6 +13,7 @@
 // (member:/LIB/QMNUSRC/MENU.MNUDDS).
 
 import * as path from 'path';
+import { formatRowField, formatPositionNumber, KEYWORD_LINE_PREFIX, POSITION_LINE_PREFIX, KEYWORD_AREA_WIDTH } from './dspf-edit.dds-line';
 
 export const MENU_DDS_EXTENSION = '.mnudds';
 export const MENU_COMMANDS_EXTENSION = '.mnucmd';
@@ -109,14 +110,8 @@ export function findCmdPromptConstantLine(lines: readonly string[]): number | un
     return undefined;
 };
 
-/**
- * The 3-character row field (positions 39-41) for a new row, written the same way as the current one:
- * zero-padded if it already was (SDA's "021"), blank-padded otherwise (" 21").
- */
-export function formatRowField(newRow: number, currentRowField: string): string {
-    const zeroPadded = /^0\d\d$/.test(currentRowField);
-    return String(newRow).padStart(3, zeroPadded ? '0' : ' ');
-};
+// formatRowField lives in dspf-edit.dds-line.ts; re-exported here for existing imports.
+export { formatRowField };
 
 // MENU COMMANDS (MNUCMD member)
 
@@ -418,8 +413,6 @@ export const MENU_NAME_MAX_LENGTH = 8;
 
 /** Longest command line prompt SDA allows. */
 export const MENU_PROMPT_MAX_LENGTH = 38;
-const DDS_TEXT_START = 44;          // Zero-based column 45: where a constant's quote goes
-const DDS_LAST_COLUMN = 80;
 
 export function defaultNewMenuTexts(menuName: string): NewMenuTexts {
     return {
@@ -441,8 +434,8 @@ export function menuTitleColumn(title: string): number {
  */
 export function formatMenuConstantLines(rowField: string, column: number, text: string): string[] {
     const quoted = `'${text.replace(/'/g, "''")}'`;
-    const prefix = '     A' + ' '.repeat(32) + rowField.padStart(3, ' ') + String(column).padStart(3, ' ');
-    const room = DDS_LAST_COLUMN - DDS_TEXT_START - 1;      // Characters before the '-' at column 80
+    const prefix = POSITION_LINE_PREFIX + rowField.padStart(3, ' ') + formatPositionNumber(column);
+    const room = KEYWORD_AREA_WIDTH - 1;      // Characters before the '-' at column 80
     if (quoted.length <= room + 1) {
         return [prefix + quoted];
     };
@@ -452,7 +445,7 @@ export function formatMenuConstantLines(rowField: string, column: number, text: 
     while (remaining.length > room + 1) {
         lines.push(linePrefix + remaining.substring(0, room) + '-');
         remaining = remaining.substring(room);
-        linePrefix = '     A' + ' '.repeat(DDS_TEXT_START - 6);
+        linePrefix = KEYWORD_LINE_PREFIX;
     };
     lines.push(linePrefix + remaining);
     return lines;
@@ -473,7 +466,7 @@ export function menuImageControlRecord(menuName: string): string {
  */
 export function buildNewMenuSource(menuName: string, texts: NewMenuTexts): string[] {
     const name = menuName.toUpperCase();
-    const keyword = (text: string) => '     A' + ' '.repeat(38) + text;
+    const keyword = (text: string) => KEYWORD_LINE_PREFIX + text;
     const lines = [
         menuImageControlRecord(name),
         keyword('DSPSIZ(24 80 *DS3                  -'),

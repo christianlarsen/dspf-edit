@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.copy-format.ts
 */
 
@@ -12,6 +12,7 @@ import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { buildConditionedKeywordLines, isPureIndicatorContinuationLine, setLineCondition } from './dspf-edit.add-indicators';
 import { upgradeSignedTypeOnFieldLine } from './dspf-edit.add-editing-keywords';
+import { KEYWORD_LINE_PREFIX } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * Copy Format / Paste Format, as a format painter: the colors, display attributes, conditioning
@@ -334,7 +335,7 @@ async function pasteFormatOnto(editor: vscode.TextEditor, target: any, format: C
     ];
     if (keywords.length > 0 || (editing?.length ?? 0) > 0) {
         const lines = [
-            ...(editing ?? []).flatMap(keywordText => paginateKeywordText(keywordText).map(chunk => '     A'.padEnd(44, ' ') + chunk)),
+            ...(editing ?? []).flatMap(keywordText => paginateKeywordText(keywordText).map(chunk => KEYWORD_LINE_PREFIX + chunk)),
             ...keywords.flatMap(kw => buildConditionedKeywordLines(`${kw.keyword}(${kw.codes.join(' ')})`, kw.indicators))
         ];
         const workspaceEdit = new vscode.WorkspaceEdit();

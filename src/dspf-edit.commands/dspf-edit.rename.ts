@@ -1,13 +1,13 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.rename.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
-import { fieldsPerRecords, records } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, records, findRecord } from '../dspf-edit.model/dspf-edit.model';
 
 // TYPE DEFINITIONS
 
@@ -155,7 +155,7 @@ async function handleRenameRecordCommand(node: DdsNode): Promise<void> {
         const lineIndex = element.lineIndex;
 
         // Find the record in fieldsPerRecords to get start and end indices
-        const recordEntry = fieldsPerRecords.find(r => r.record === oldName);
+        const recordEntry = findRecord(oldName);
         if (!recordEntry) {
             vscode.window.showWarningMessage(`Could not find record information for "${oldName}".`);
             return;
@@ -243,7 +243,7 @@ function validateFieldName(name: string, recordName: string, oldName: string): s
     };
 
     // Check if name already exists in the same record
-    const recordEntry = fieldsPerRecords.find(r => r.record === recordName);
+    const recordEntry = findRecord(recordName);
     if (recordEntry) {
         const nameExists = recordEntry.fields.some(f => f.name.toUpperCase() === name.toUpperCase());
         if (nameExists) {
