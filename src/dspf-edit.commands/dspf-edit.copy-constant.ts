@@ -10,6 +10,8 @@ import { fieldsPerRecords, ConstantInfo, DdsConstant, AttributeWithIndicators, f
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
+import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 
 /**
  * Interface for constant copy configuration
@@ -773,7 +775,7 @@ async function insertCopiedConstant(editor: vscode.TextEditor, targetRecord: str
     const uri = editor.document.uri;
 
     // Find insertion point in target record
-    const insertLineIndex = findConstantInsertionPoint(targetRecord);
+    const insertLineIndex = findRecordEndInsertionPoint(targetRecord);
     
     // Build full block text with line breaks
     let blockText = constantLines.join('\n');
@@ -926,44 +928,3 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
     return elements;
 };
 
-/**
- * Finds the insertion point for a new constant in a record
- * 
- * @param recordName The record name to find insertion point in
- * @returns The line index where the constant should be inserted
- */
-function findConstantInsertionPoint(recordName: string): number {
-    const record = findRecord(recordName);
-    if (!record) {
-        return 0;
-    };
-    
-    // Constants are typically placed after fields, so insert at record end
-    return record.endIndex + 1;
-};
-
-/**
- * Validates numeric input within range
- * 
- * @param value The value to validate
- * @param min The minimum allowed value
- * @param max The maximum allowed value
- * @param fieldName The field name for error messages
- * @returns Error message if invalid, null if valid
- */
-function validateNumericRange(value: string, min: number, max: number, fieldName: string): string | null {
-    if (!value || value.trim() === '') {
-        return `${fieldName} cannot be empty.`;
-    };
-
-    const num = Number(value.trim());
-    if (isNaN(num)) {
-        return `${fieldName} must be a valid number.`;
-    };
-
-    if (num < min || num > max) {
-        return `${fieldName} must be between ${min} and ${max}.`;
-    };
-
-    return null;
-};

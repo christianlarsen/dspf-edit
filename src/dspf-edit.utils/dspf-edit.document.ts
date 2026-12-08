@@ -104,3 +104,9 @@ export function checkForEditorAndDocument() : { editor : vscode.TextEditor | und
 
     return { editor, document };
 };
+
+/** Nudges the cursor so the tree and preview pick up the edit, as every command here does. */
+export async function nudgeCursor(): Promise<void> {
+    await vscode.commands.executeCommand('cursorRight');
+    await vscode.commands.executeCommand('cursorLeft');
+};

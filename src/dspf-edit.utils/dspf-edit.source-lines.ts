@@ -11,6 +11,7 @@ import * as vscode from 'vscode';
 import { getContinuationChar, joinContinuedKeywordParts } from '../dspf-edit.parser/dspf-edit.parser';
 import { DDS_COL, getNameArea, getKeywordArea, getSpecArea, padToKeywordArea, KEYWORD_LINE_PREFIX } from './dspf-edit.dds-line';
 import { applyWorkspaceEdit } from './dspf-edit.workspace-edit';
+import { findRecord } from '../dspf-edit.model/dspf-edit.model';
 
 /**
  * Determines if a line is a DDS attribute line.
@@ -407,4 +408,17 @@ export function parseIndicatorsFromLine(lineText: string): string[] {
     };
 
     return indicators;
+};
+
+/**
+ * The line where a new field or constant goes in a record: right after the record's last line.
+ * @param recordName - The record to add to
+ * @returns The line index to insert at, or 0 when the record isn't found
+ */
+export function findRecordEndInsertionPoint(recordName: string): number {
+    const record = findRecord(recordName);
+    if (!record) {
+        return 0;
+    };
+    return record.endIndex + 1;
 };

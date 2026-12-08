@@ -7,12 +7,13 @@
 import * as vscode from 'vscode';
 import { collectNewChoices, buildSelectionFieldLines, insertControlFields } from './dspf-edit.selection-field';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, fieldsPerRecords, getRecordSize, getSubfileMinDetailRow, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord, getPositionBounds, fieldExistsInRecord } from '../dspf-edit.model/dspf-edit.model';
 import { RefKeywordTarget, parseRefKeyword } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
-import { replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { replaceKeywordTextInLines, findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { DDS_COL, replaceAt, formatPositionNumber, KEYWORD_LINE_PREFIX, getNameArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { removeWholeKeyword, reparseElement } from './dspf-edit.conditioned-keywords';
+import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
 /**
  * Interface defining the structure of a field's size properties
@@ -164,44 +165,6 @@ const FIELD_CONSTANTS = {
     MAX_NAME_LENGTH: 10,
     NUMERIC_TYPES: ['Y', 'P', 'S', 'Z'] as const
 } as const;
-
-/**
- * Gets the maximum rows value from fileSizeAttributes
- */
-function getMaxRows(): number {
-    const maxRow1 = fileSizeAttributes.maxRow1 || 0;
-    const maxRow2 = fileSizeAttributes.maxRow2 || 0;
-    const maxRow = Math.max(maxRow1, maxRow2);
-    return maxRow > 0 ? maxRow : 27;
-}
-
-/**
- * Gets the maximum columns value from fileSizeAttributes
- */
-function getMaxCols(): number {
-    const maxCol1 = fileSizeAttributes.maxCol1 || 0;
-    const maxCol2 = fileSizeAttributes.maxCol2 || 0;
-    const maxCol = Math.max(maxCol1, maxCol2);
-    return maxCol > 0 ? maxCol : 132;
-}
-
-/**
- * Bounds a new field's position can validly land in, for a given record. When the record is a
- * window, that's its own (typically smaller) content rectangle, not the whole file's declared
- * screen size; a non-window (base display) record uses the whole file's declared size. For a
- * subfile detail (SFL) record, `minRow` also excludes whatever rows its SFLCTL header's own
- * fields/constants occupy — DDS doesn't allow a subfile-control record's static content to overlap
- * the subfile record's own fields.
- * @param recordName - The record to resolve bounds for
- */
-function getPositionBounds(recordName: string): { minRow: number; maxRows: number; maxCols: number } {
-    const size = getRecordSize(recordName);
-    const minRow = getSubfileMinDetailRow(recordName) ?? 1;
-    if (size?.source === 'window') {
-        return { minRow, maxRows: size.rows, maxCols: size.cols };
-    };
-    return { minRow, maxRows: getMaxRows(), maxCols: getMaxCols() };
-}
 
 /**
  * Registers both field editing and adding commands for the VS Code extension
@@ -918,7 +881,7 @@ function validateNewFieldName(value: string, recordElement: any): string | null 
     const trimmedValue = value.trim().toUpperCase();
 
     // Check if field already exists in the record
-    if (fieldExists(trimmedValue, recordElement.name)) {
+    if (fieldExistsInRecord(trimmedValue, recordElement.name)) {
         return `Field '${trimmedValue}' already exists in record '${recordElement.name}'.`;
     };
 
@@ -1766,7 +1729,7 @@ export async function insertNewField(editor: vscode.TextEditor, recordElement: a
     const uri = editor.document.uri;
 
     // Find the appropriate insertion point (end of file or before next record)
-    const insertLineIndex = findFieldInsertionPoint(editor, recordElement.name);
+    const insertLineIndex = findRecordEndInsertionPoint(recordElement.name);
         
     if (insertLineIndex >= editor.document.lineCount) {
         workspaceEdit.insert(uri, new vscode.Position(insertLineIndex, 0), '\n');        
@@ -1782,44 +1745,7 @@ export async function insertNewField(editor: vscode.TextEditor, recordElement: a
     };
 };
 
-/**
- * Finds the appropriate line to insert a new field
- */
-function findFieldInsertionPoint(editor: vscode.TextEditor, recordName: string): number {
-    // The field must be inserted in the last line of the record (in the DDS source file)
-    const recordInfo = findRecord(recordName);
-    if (!recordInfo) {
-        return 0;
-    }
-    const recordLineEnd = recordInfo.endIndex + 1;
-
-    return recordLineEnd;
-};
-
 // FIELD EXISTENCE CHECK FUNCTION
-
-/**
- * Checks if a field already exists in the specified record using the parsed model data
- * 
- * @param fieldName - The field name to check (case-insensitive)
- * @param recordName - The record name to search in
- * @returns true if field exists, false otherwise
- */
-function fieldExists(fieldName: string, recordName: string): boolean {
-    // Find the record in the parsed data
-    const record = fieldsPerRecords.find(r => 
-        r.record.toUpperCase() === recordName.toUpperCase()
-    );
-    
-    if (!record) {
-        return false; // Record not found
-    };
-    
-    // Check if field exists in this record's fields array
-    return record.fields.some(field => 
-        field.name.toUpperCase() === fieldName.toUpperCase()
-    );
-};
 
 // SHARED VALIDATION AND UTILITY FUNCTIONS
 
@@ -1863,26 +1789,6 @@ function validateNodeForAdd(node: DdsNode): ValidationResult {
     };
 
     return { isValid: true };
-};
-
-/**
- * Validates numeric input within a specified range
- */
-function validateNumericRange(value: string, min: number, max: number, fieldName: string): string | null {
-    if (!value || value.trim() === '') {
-        return `${fieldName} cannot be empty.`;
-    };
-
-    const num = Number(value.trim());
-    if (isNaN(num)) {
-        return `${fieldName} must be a valid number.`;
-    };
-
-    if (num < min || num > max) {
-        return `${fieldName} must be between ${min} and ${max}.`;
-    };
-
-    return null;
 };
 
 /**

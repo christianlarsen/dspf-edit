@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { isRecordDefinitionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // COMMAND REGISTRATION
 
@@ -102,7 +103,7 @@ function findRecordBoundaries(editor: vscode.TextEditor, element: any): RecordBo
         const line = document.lineAt(i).text;
         
         // Check if we found the start of a new record
-        if (isNewRecordLine(line)) {
+        if (isRecordDefinitionLine(line)) {
             endLine = i - 1;
             isLastRecord = false;
             break;
@@ -116,16 +117,6 @@ function findRecordBoundaries(editor: vscode.TextEditor, element: any): RecordBo
         endLine,
         isLastRecord
     };
-};
-
-/**
- * Determines if a line represents the start of a new DDS record.
- * @param line - The line text to check
- * @returns True if the line starts a new record
- */
-function isNewRecordLine(line: string): boolean {
-    // DDS record format: positions 1-5 are spaces, position 6 is 'A', position 17 is 'R'
-    return line.startsWith("     A") && line.length > 16 && line.charAt(16) === "R";
 };
 
 // CONFIRMATION AND INFO FUNCTIONS

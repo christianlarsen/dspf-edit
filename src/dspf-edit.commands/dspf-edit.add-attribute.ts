@@ -10,7 +10,7 @@ import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-l
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
-import { DdsIndicator, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, getNumberOfAttributesForElement } from '../dspf-edit.model/dspf-edit.model';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
@@ -143,32 +143,6 @@ function getCurrentAttributesForElement(element: any): AttributeWithIndicators[]
         };
         return result;
     }, []);
-};
-
-function getNumberOfAttributesForElement(element: any): number | undefined {
-    // If element doesn't have required properties, return undefined
-    if (!element.name || !element.recordname) {
-        return undefined;
-    };
-
-    // Find the record that contains this element
-    const recordEntry = findRecord(element.recordname);
-    if (!recordEntry) {
-        return undefined;
-    };
-
-    // Determine if we're looking for a field or constant
-    const isConstant = element.kind === 'constant';
-    const targetArray = isConstant ? recordEntry.constants : recordEntry.fields;
-
-    // Find the specific field/constant by name
-    const targetElement = targetArray.find(item => item.name === element.name);
-    if (!targetElement) {
-        return undefined;
-    };
-
-    // Return the attributes directly from the structure
-    return (targetElement.attributes.length) || 0;
 };
 
 /**

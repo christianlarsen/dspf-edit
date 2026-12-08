@@ -11,6 +11,7 @@ import { insertKeywordLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { DdsIndicator, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
 import { DDS_COL, KEYWORD_LINE_PREFIX, getSpecArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 
 // INTERFACES AND TYPES
 
@@ -156,7 +157,7 @@ export async function manageLineCondition(
             if (!(await applyGroups([]))) {
                 return;
             };
-            await refreshEditorView();
+            await nudgeCursor();
             vscode.window.showInformationMessage(`Removed all indicators from ${elementName}.`);
             return;
         };
@@ -166,7 +167,7 @@ export async function manageLineCondition(
             if (!(await applyGroups(remaining))) {
                 return;
             };
-            await refreshEditorView();
+            await nudgeCursor();
             vscode.window.showInformationMessage(`Removed OR condition from ${elementName}.`);
             return;
         };
@@ -175,7 +176,7 @@ export async function manageLineCondition(
             if (!(await modifyGroup(groups, choice.groupIndex, applyGroups))) {
                 return;
             };
-            await refreshEditorView();
+            await nudgeCursor();
             return;
         };
 
@@ -192,7 +193,7 @@ export async function manageLineCondition(
         if (!(await applyGroups([...groups, newGroup]))) {
             return;
         };
-        await refreshEditorView();
+        await nudgeCursor();
         vscode.window.showInformationMessage(`Added OR condition (${formatIndicatorsSummary(newGroup)}) to ${elementName}.`);
         return;
     };
@@ -207,7 +208,7 @@ export async function manageLineCondition(
     if (!(await applyGroups([newGroup]))) {
         return;
     };
-    await refreshEditorView();
+    await nudgeCursor();
     vscode.window.showInformationMessage(`Set indicators (${formatIndicatorsSummary(newGroup)}) for ${elementName}.`);
 };
 
@@ -302,12 +303,6 @@ function toAssignmentGroups(indicators: DdsIndicator[]): IndicatorAssignment[][]
 };
 
 // SMALL SHARED HELPERS
-
-/** Refreshes the tree/preview after an edit — the cheapest way to force a re-parse of the document. */
-async function refreshEditorView(): Promise<void> {
-    await vscode.commands.executeCommand('cursorRight');
-    await vscode.commands.executeCommand('cursorLeft');
-};
 
 /** A short name for an element to use in user-facing messages. */
 function elementDisplayName(element: any): string {

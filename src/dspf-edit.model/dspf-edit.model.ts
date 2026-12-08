@@ -484,3 +484,110 @@ export function getSizeForFormat(formatName: string): DdsSize | undefined {
   };
 };
 
+// POSITION BOUNDS AND ELEMENT LOOKUPS
+
+/**
+ * Gets the maximum rows value from fileSizeAttributes
+ */
+function getMaxRows(): number {
+  const maxRow1 = fileSizeAttributes.maxRow1 || 0;
+  const maxRow2 = fileSizeAttributes.maxRow2 || 0;
+  const maxRow = Math.max(maxRow1, maxRow2);
+  return maxRow > 0 ? maxRow : 27;
+};
+
+/**
+ * Gets the maximum columns value from fileSizeAttributes
+ */
+function getMaxCols(): number {
+  const maxCol1 = fileSizeAttributes.maxCol1 || 0;
+  const maxCol2 = fileSizeAttributes.maxCol2 || 0;
+  const maxCol = Math.max(maxCol1, maxCol2);
+  return maxCol > 0 ? maxCol : 132;
+};
+
+/**
+ * Bounds a new field's or constant's position can validly land in, for a given record. When the
+ * record is a window, that's its own (typically smaller) content rectangle, not the whole file's
+ * declared screen size; a non-window (base display) record uses the whole file's declared size. For a
+ * subfile detail (SFL) record, `minRow` also excludes whatever rows its SFLCTL header's own
+ * fields/constants occupy — DDS doesn't allow a subfile-control record's static content to overlap
+ * the subfile record's own fields.
+ * @param recordName - The record to resolve bounds for
+ */
+export function getPositionBounds(recordName: string): { minRow: number; maxRows: number; maxCols: number } {
+  const size = getRecordSize(recordName);
+  const minRow = getSubfileMinDetailRow(recordName) ?? 1;
+  if (size?.source === 'window') {
+    return { minRow, maxRows: size.rows, maxCols: size.cols };
+  };
+  return { minRow, maxRows: getMaxRows(), maxCols: getMaxCols() };
+};
+
+/**
+ * Checks if a field already exists in the specified record using the parsed model data
+ * 
+ * @param fieldName - The field name to check (case-insensitive)
+ * @param recordName - The record name to search in
+ * @returns true if field exists, false otherwise
+ */
+export function fieldExistsInRecord(fieldName: string, recordName: string): boolean {
+  // Find the record in the parsed data
+  const record = fieldsPerRecords.find(r => 
+    r.record.toUpperCase() === recordName.toUpperCase()
+  );
+  
+  if (!record) {
+    return false; // Record not found
+  };
+  
+  // Check if field exists in this record's fields array
+  return record.fields.some(field => 
+    field.name.toUpperCase() === fieldName.toUpperCase()
+  );
+};
+
+/**
+ * Gets field information including type and length.
+ * @param element - The DDS field element
+ * @returns Field information or null if not found
+ */
+export function getFieldInfo(element: any): any {
+  const recordInfo = findRecord(element.recordname);
+  if (!recordInfo) {
+    return null;
+  };
+
+  return recordInfo.fields.find(field => field.name === element.name);
+};
+
+/**
+ * How many keywords (attributes) a field or constant has, from the parsed model.
+ * @param element - The DDS field or constant element
+ * @returns The number of attributes, or undefined when the element isn't found
+ */
+export function getNumberOfAttributesForElement(element: any): number | undefined {
+  // If element doesn't have required properties, return undefined
+  if (!element.name || !element.recordname) {
+    return undefined;
+  };
+
+  // Find the record that contains this element
+  const recordEntry = findRecord(element.recordname);
+  if (!recordEntry) {
+    return undefined;
+  };
+
+  // Determine if we're looking for a field or constant
+  const isConstant = element.kind === 'constant';
+  const targetArray = isConstant ? recordEntry.constants : recordEntry.fields;
+
+  // Find the specific field/constant by name
+  const targetElement = targetArray.find(item => item.name === element.name);
+  if (!targetElement) {
+    return undefined;
+  };
+
+  // Return the attributes directly from the structure
+  return (targetElement.attributes.length) || 0;
+};

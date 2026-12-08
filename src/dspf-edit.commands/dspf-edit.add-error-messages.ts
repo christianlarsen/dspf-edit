@@ -9,9 +9,10 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
-import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, reparseElement, nudgeCursor } from './dspf-edit.conditioned-keywords';
+import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, reparseElement } from './dspf-edit.conditioned-keywords';
 import { addConditionedKeywordLine } from './dspf-edit.add-indicators';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 
 // INTERFACES AND TYPES
 

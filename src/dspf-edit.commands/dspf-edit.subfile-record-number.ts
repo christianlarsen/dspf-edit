@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { AttributeWithIndicators, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
@@ -318,8 +318,3 @@ function fieldProblem(field: FieldInfo): string | null {
     return null;
 };
 
-/** Nudges the cursor so the tree and preview pick up the edit, as every command here does. */
-async function nudgeCursor(): Promise<void> {
-    await vscode.commands.executeCommand('cursorRight');
-    await vscode.commands.executeCommand('cursorLeft');
-};

@@ -6,9 +6,11 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, FieldInfo, DdsField, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, FieldInfo, DdsField, findRecord, fieldExistsInRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { DDS_COL, replaceAt, formatPositionNumber } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
+import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 
 /**
  * Interface for field copy configuration
@@ -778,7 +780,7 @@ async function insertCopiedField(editor: vscode.TextEditor, targetRecord: string
     const uri = editor.document.uri;
 
     // Find insertion point in target record
-    const insertLineIndex = findFieldInsertionPoint(targetRecord);
+    const insertLineIndex = findRecordEndInsertionPoint(targetRecord);
     
     // Build full block text with line breaks
     let blockText = fieldLines.join('\n');
@@ -851,30 +853,6 @@ function findRecordContainingField(fieldName: string, lineIndex: number): string
         };
     };
     return null;
-};
-
-/**
- * Checks if a field exists in a specific record
- * 
- * Searches the specified record to see if a field with
- * the given name already exists.
- * 
- * @param fieldName - Name of the field to check
- * @param recordName - Name of the record to search in
- * @returns True if field exists, false otherwise
- */
-function fieldExistsInRecord(fieldName: string, recordName: string): boolean {
-    const record = fieldsPerRecords.find(r => 
-        r.record.toUpperCase() === recordName.toUpperCase()
-    );
-    
-    if (!record) {
-        return false;
-    };
-    
-    return record.fields.some(field => 
-        field.name.toUpperCase() === fieldName.toUpperCase()
-    );
 };
 
 /**
@@ -969,50 +947,3 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
     return elements;
 };
 
-/**
- * Finds the insertion point for a new field in a record
- * 
- * Determines the line index where a new field should be inserted
- * within the target record (typically at the end of the record).
- * 
- * @param recordName - Name of the record where field will be inserted
- * @returns Line index for insertion
- */
-function findFieldInsertionPoint(recordName: string): number {
-    const record = findRecord(recordName);
-    if (!record) {
-        return 0;
-    };
-    
-    // Insert at the end of the record
-    return record.endIndex + 1;
-};
-
-/**
- * Validates numeric input within range
- * 
- * Ensures that user input is a valid number within the specified range.
- * Used for validating row and column positions.
- * 
- * @param value - The input value to validate
- * @param min - Minimum allowed value (inclusive)
- * @param max - Maximum allowed value (inclusive)  
- * @param fieldName - Name of the field being validated (for error messages)
- * @returns Validation error message or null if valid
- */
-function validateNumericRange(value: string, min: number, max: number, fieldName: string): string | null {
-    if (!value || value.trim() === '') {
-        return `${fieldName} cannot be empty.`;
-    };
-
-    const num = Number(value.trim());
-    if (isNaN(num)) {
-        return `${fieldName} must be a valid number.`;
-    };
-
-    if (num < min || num > max) {
-        return `${fieldName} must be between ${min} and ${max}.`;
-    };
-
-    return null;
-};

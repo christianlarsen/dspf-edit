@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
-import { getNameArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { getNameArea, isRecordDefinitionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // TYPES
 
@@ -23,15 +23,6 @@ interface RecordBoundaries {
 };
 
 // BOUNDARY DETECTION
-
-/**
- * Determines if a line represents the start of a new DDS record.
- * @param line - The line text to check
- */
-function isRecordDefinitionLine(line: string): boolean {
-    // DDS record format: positions 1-5 are spaces, position 6 is 'A', position 17 is 'R'
-    return line.startsWith("     A") && line.length > 16 && line.charAt(16) === "R";
-};
 
 /**
  * Finds the start and end (inclusive) boundaries of the record beginning at `startLine`, by

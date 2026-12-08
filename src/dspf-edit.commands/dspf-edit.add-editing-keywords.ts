@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { findRecord, getFieldInfo } from '../dspf-edit.model/dspf-edit.model';
 import { isAttributeLine, findElementInsertionPoint, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
@@ -315,20 +315,6 @@ function getCurrentEditingForField(element: any): EditConfiguration[] {
     });
 
     return editing;
-};
-
-/**
- * Gets field information including type and length.
- * @param element - The DDS field element
- * @returns Field information or null if not found
- */
-function getFieldInfo(element: any): any {
-    const recordInfo = findRecord(element.recordname);
-    if (!recordInfo) {
-        return null;
-    };
-
-    return recordInfo.fields.find(field => field.name === element.name);
 };
 
 /**
