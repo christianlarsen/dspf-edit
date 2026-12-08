@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { parseDocument, setFieldWidthResolver } from '../dspf-edit.parser/dspf-edit.parser';
 import { DdsElement, DdsField } from '../dspf-edit.model/dspf-edit.model';
-import { displayedFieldWidth } from '../dspf-edit.webview/dspf-edit.record-preview-panel';
+import { displayedFieldWidth } from '../dspf-edit.webview/dspf-edit.preview-field-display';
 import { ExtensionState } from '../dspf-edit.states/state';
 import { isDefinedInSource } from '../dspf-edit.utils/dspf-edit.referenced-definition';
 

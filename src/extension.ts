@@ -16,7 +16,8 @@ import { setReferencedLengthResolver, setFieldWidthResolver } from './dspf-edit.
 import { getResolvedRef } from './dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { registerValidation } from './dspf-edit.validation/dspf-edit.validation';
 import { registerMenuMemberCommands, onDidChangeMenuCommands, onDidChangeMenuCreateOptions } from './dspf-edit.commands/dspf-edit.menu-members';
-import { RecordPreviewPanel, displayedFieldWidth } from './dspf-edit.webview/dspf-edit.record-preview-panel';
+import { RecordPreviewPanel } from './dspf-edit.webview/dspf-edit.record-preview-panel';
+import { displayedFieldWidth } from './dspf-edit.webview/dspf-edit.preview-field-display';
 import { MenuCommandsPanel } from './dspf-edit.webview/dspf-edit.menu-commands-panel';
 import { registerCompileMenu } from './dspf-edit.commands/dspf-edit.compile-menu';
 import { getMenuMemberKind } from './dspf-edit.utils/dspf-edit.menu';
