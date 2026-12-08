@@ -6,11 +6,10 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, FieldInfo, DdsField, findRecord, fieldExistsInRecord } from '../dspf-edit.model/dspf-edit.model';
+import { FieldInfo, DdsField, fieldExistsInRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { DDS_COL, replaceAt, formatPositionNumber } from '../dspf-edit.utils/dspf-edit.dds-line';
-import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
-import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { CopyPosition, validateNodeForCopy, findRecordContainingLine, promptForTargetRecord, collectTargetPosition, isPositionAvailable, insertCopiedLines } from './dspf-edit.copy-element';
 
 /**
  * Interface for field copy configuration
@@ -21,39 +20,7 @@ interface CopyFieldConfig {
     sourceRecord: string;
     targetRecord: string;
     newName: string;
-    targetPosition: FieldPosition | null;
-};
-
-/**
- * Interface for field position on screen
- * Represents row and column coordinates for field placement
- */
-interface FieldPosition {
-    row: number;
-    column: number;
-};
-
-/**
- * Interface for existing element information (fields and constants)
- * Used to track existing elements when positioning new fields
- */
-interface ExistingElementInfo {
-    name: string;
-    text: string;
-    row: number;
-    column: number;
-    width: number;
-    lineIndex: number;
-    type: 'field' | 'constant';
-};
-
-/**
- * Interface for validation results
- * Standard result structure for validation operations
- */
-interface ValidationResult {
-    isValid: boolean;
-    errorMessage?: string;
+    targetPosition: CopyPosition | null;
 };
 
 /**
@@ -104,7 +71,7 @@ async function handleCopyFieldCommand(node: DdsNode): Promise<void> {
         };
 
         // Validate the selected node
-        const validationResult = validateNodeForCopy(node);
+        const validationResult = validateNodeForCopy(node, 'field');
         if (!validationResult.isValid) {
             vscode.window.showWarningMessage(validationResult.errorMessage!);
             return;
@@ -120,7 +87,7 @@ async function handleCopyFieldCommand(node: DdsNode): Promise<void> {
         const sourceElement = toFieldInfo(node.ddsElement as DdsField);
                 
         // Find the record containing the source field
-        const sourceRecord = findRecordContainingField(sourceElement.name, sourceElement.lineIndex);
+        const sourceRecord = findRecordContainingLine(sourceElement.lineIndex);
         if (!sourceRecord) {
             vscode.window.showErrorMessage(`Could not determine source record for field '${sourceElement.name}'.`);
             return;
@@ -139,7 +106,7 @@ async function handleCopyFieldCommand(node: DdsNode): Promise<void> {
         const copiedFieldLines = await generateCopiedFieldLines(editor, copyConfig, isHidden);
 
         // Insert the copied field into the target record
-        await insertCopiedField(editor, copyConfig.targetRecord, copiedFieldLines);
+        await insertCopiedLines(editor, 'field', copyConfig.targetRecord, copiedFieldLines);
         await vscode.commands.executeCommand('cursorRight');
         await vscode.commands.executeCommand('cursorLeft');
 
@@ -182,7 +149,7 @@ export async function copyFieldToPosition(
     };
     const sourceField = toFieldInfo(sourceNode.ddsElement as DdsField);
 
-    if (!(await isPositionAvailable(editor, targetRecord, targetRow, targetCol, sourceField.length))) {
+    if (!isPositionAvailable(targetRecord, targetRow, targetCol, sourceField.length)) {
         vscode.window.showWarningMessage('That position is already occupied in this record.');
         return;
     };
@@ -197,7 +164,7 @@ export async function copyFieldToPosition(
     };
 
     const copiedFieldLines = await generateCopiedFieldLines(editor, copyConfig, false);
-    await insertCopiedField(editor, targetRecord, copiedFieldLines);
+    await insertCopiedLines(editor, 'field', targetRecord, copiedFieldLines);
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -281,7 +248,7 @@ function isFieldHidden(field: DdsField): boolean {
 async function collectCopyConfiguration(editor: vscode.TextEditor, sourceField: FieldInfo, sourceRecord: string, isHidden: boolean): Promise<CopyFieldConfig | null> {
     
     // Step 1: Ask for target record (default to same record)
-    const targetRecord = await promptForTargetRecord(sourceRecord);
+    const targetRecord = await promptForTargetRecord(sourceRecord, `Choose record to copy field to.`);
     if (!targetRecord) {
         return null;
     };
@@ -293,10 +260,11 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceField: 
     };
 
     // Step 3: Get target position (only if field is not hidden)
-    let targetPosition : FieldPosition | null = null;
+    let targetPosition : CopyPosition | null = null;
 
     if (!isHidden) {
-        targetPosition = await collectTargetPosition(editor, sourceField, targetRecord, newName);
+        targetPosition = await collectTargetPosition('field', sourceField, targetRecord, newName,
+            `Choose position for copied field '${newName}' in record '${targetRecord}'`);
         if (!targetPosition) {
             return null;
         };
@@ -309,52 +277,6 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceField: 
         newName,
         targetPosition
     };
-};
-
-/**
- * Prompts user to select target record
- * 
- * Presents a quick pick list of available records, with the source record
- * shown first as the default option.
- * 
- * @param sourceRecord - Name of the source record (shown as default)
- * @returns Selected target record name or null if cancelled
- */
-async function promptForTargetRecord(sourceRecord: string): Promise<string | null> {
-    // Get all available records from the global state
-    const availableRecords = fieldsPerRecords.map(r => r.record);
-    
-    if (availableRecords.length === 0) {
-        vscode.window.showErrorMessage('No records found in the current file.');
-        return null;
-    };
-
-    // Put source record first, keep the rest in their original order
-    const recordOptions = [
-        {
-            label: sourceRecord,
-            description: '(Source record)',
-            detail: 'Copy to same record',
-            value: sourceRecord
-        },
-        ...availableRecords
-            .filter(record => record !== sourceRecord)
-            .map(record => ({
-                label: record,
-                description: '',
-                detail: `Copy to different record: ${record}`,
-                value: record
-        }))
-    ];
-
-    const selection = await vscode.window.showQuickPick(recordOptions, {
-        title: 'Select target record',
-        placeHolder: `Choose record to copy field to.`,
-        canPickMany: false,
-        ignoreFocusOut: true
-    });
-
-    return selection ? selection.value : null;
 };
 
 /**
@@ -475,215 +397,6 @@ function validateCopiedFieldName(value: string, targetRecord: string): string | 
 };
 
 /**
- * Collects target position for the copied field
- * 
- * Offers three positioning methods:
- * 1. Same position as source
- * 2. Absolute position (user enters row/column)
- * 3. Relative to existing element
- * 
- * @param editor - The VS Code text editor instance
- * @param sourceField - Information about the source field
- * @param targetRecord - Name of the target record
- * @param newName - New name for the copied field
- * @returns Target position or null if cancelled
- */
-async function collectTargetPosition(editor: vscode.TextEditor, sourceField: FieldInfo, targetRecord: string, newName: string): Promise<FieldPosition | null> {
-    // Ask for positioning method
-    const positioningType = await vscode.window.showQuickPick(
-        [
-            { 
-                label: "Same position as source", 
-                description: `Row: ${sourceField.row}, Column: ${sourceField.col}`,
-                value: "same" 
-            },
-            { 
-                label: "Absolute position", 
-                description: "Enter specific row and column",
-                value: "absolute" 
-            },
-            { 
-                label: "Relative to existing element", 
-                description: "Position relative to an existing field or constant",
-                value: "relative" 
-            }
-        ],
-        {
-            title: `Choose position for copied field '${newName}' in record '${targetRecord}'`,
-            placeHolder: "Select positioning method"
-        }
-    );
-
-    if (!positioningType) {
-        return null;
-    };
-
-    switch (positioningType.value) {
-        case "same":
-            // Verify the position is available
-            if (await isPositionAvailable(editor, targetRecord, sourceField.row, sourceField.col, sourceField.length)) {
-                return { row: sourceField.row, column: sourceField.col };
-            } else {
-                vscode.window.showWarningMessage('Source position is occupied in target record. Please choose a different position.');
-                return await collectTargetPosition(editor, sourceField, targetRecord, newName);
-            };
-
-        case "absolute":
-            return await getAbsolutePosition(newName);
-
-        case "relative":
-            return await getRelativePosition(editor, targetRecord, sourceField.length);
-
-        default:
-            return null;
-    };
-};
-
-/**
- * Gets absolute position from user input
- * 
- * Prompts the user for specific row and column coordinates
- * and validates them against screen boundaries.
- * 
- * @param fieldName - Name of the field being positioned
- * @returns Absolute position or null if cancelled
- */
-async function getAbsolutePosition(fieldName: string): Promise<FieldPosition | null> {
-    // Get row position
-    const row = await vscode.window.showInputBox({
-        title: `Position for field '${fieldName}' - Row`,
-        prompt: "Enter row position (1-24)",
-        placeHolder: "10",
-        validateInput: (value) => validateNumericRange(value, 1, 24, "Row")
-    });
-    if (!row) {
-        return null;
-    };
-
-    // Get column position
-    const column = await vscode.window.showInputBox({
-        title: `Position for field '${fieldName}' - Column`,
-        prompt: "Enter column position (1-80)",
-        placeHolder: "20",
-        validateInput: (value) => validateNumericRange(value, 1, 80, "Column")
-    });
-    if (!column) {
-        return null;
-    };
-
-    return {
-        row: Number(row),
-        column: Number(column)
-    };
-};
-
-/**
- * Gets relative position based on existing elements
- * 
- * Allows the user to position the new field relative to an existing
- * field or constant in the target record.
- * 
- * @param editor - The VS Code text editor instance
- * @param targetRecord - Name of the target record
- * @param fieldLength - Length of the field being positioned
- * @returns Relative position or null if cancelled
- */
-async function getRelativePosition(editor: vscode.TextEditor, targetRecord: string, fieldLength: number): Promise<FieldPosition | null> {
-    // Get existing elements in the target record
-    const existingElements = await getExistingElementsInRecord(editor, targetRecord);
-    
-    if (existingElements.length === 0) {
-        vscode.window.showInformationMessage("No existing fields or constants found in target record. Using absolute positioning.");
-        return await getAbsolutePosition("field");
-    };
-
-    // Show elements for selection
-    const selectedElement = await vscode.window.showQuickPick(
-        existingElements.map(element => ({
-            label: `${element.name} (${element.type})`,
-            description: `Row: ${element.row}, Col: ${element.column}, Width: ${element.width}`,
-            detail: `Line: ${element.lineIndex + 1}`,
-            element: element
-        })),
-        {
-            title: "Select reference element",
-            placeHolder: "Choose the field or constant to position relative to"
-        }
-    );
-
-    if (!selectedElement) {
-        return null;
-    };
-
-    // Ask for relative position
-    const relativePosition = await vscode.window.showQuickPick(
-        [
-            { 
-                label: "Above", 
-                description: "Position above the selected element",
-                value: "above" 
-            },
-            { 
-                label: "Below", 
-                description: "Position below the selected element",
-                value: "below" 
-            },
-            { 
-                label: "To the right", 
-                description: "Position to the right of the selected element",
-                value: "right" 
-            }
-        ],
-        {
-            title: "Relative position",
-            placeHolder: "Where should the field be positioned?"
-        }
-    );
-
-    if (!relativePosition) {
-        return null;
-    };
-
-    // Calculate new position based on reference element
-    const referenceElement = selectedElement.element;
-    let newRow: number;
-    let newColumn: number;
-
-    switch (relativePosition.value) {
-        case "above":
-            newRow = referenceElement.row - 1;
-            newColumn = referenceElement.column;
-            break;
-        case "below":
-            newRow = referenceElement.row + 1;
-            newColumn = referenceElement.column;
-            break;
-        case "right":
-            newRow = referenceElement.row;
-            newColumn = referenceElement.column + referenceElement.width + 1;
-            break;
-        default:
-            return null;
-    };
-
-    // Validate position bounds
-    if (newRow < 1 || newRow > 24) {
-        vscode.window.showErrorMessage(`Invalid row position: ${newRow}. Must be between 1 and 24.`);
-        return null;
-    };
-
-    if (newColumn < 1 || newColumn + fieldLength - 1 > 80) {
-        vscode.window.showErrorMessage(`Invalid column position: ${newColumn}. Field would extend beyond screen width.`);
-        return null;
-    };
-
-    return {
-        row: newRow,
-        column: newColumn
-    };
-};
-
-/**
  * Generates the DDS lines for the copied field (including all attributes and indicators)
  * 
  * Creates all the DDS source lines needed for the copied field, including:
@@ -763,187 +476,3 @@ function updateMainFieldLine(originalLine: string, config: CopyFieldConfig, isHi
 
     return line.trimEnd();
 };
-
-
-/**
- * Inserts the copied field into the target record
- * 
- * Uses VS Code's WorkspaceEdit API to insert all the generated
- * DDS lines for the copied field at the appropriate location.
- * 
- * @param editor - The VS Code text editor instance
- * @param targetRecord - Name of the target record
- * @param fieldLines - Array of DDS source lines to insert
- */
-async function insertCopiedField(editor: vscode.TextEditor, targetRecord: string, fieldLines: string[]): Promise<void> {
-    const workspaceEdit = new vscode.WorkspaceEdit();
-    const uri = editor.document.uri;
-
-    // Find insertion point in target record
-    const insertLineIndex = findRecordEndInsertionPoint(targetRecord);
-    
-    // Build full block text with line breaks
-    let blockText = fieldLines.join('\n');
-
-    // Ensure final newline if we're not at end of file
-    if (insertLineIndex < editor.document.lineCount) {
-        blockText += '\n';
-    };
-
-    // Create the insertion position
-    const insertPosition = new vscode.Position(insertLineIndex, 0);
-
-    // Insert newline if we're at the end of the document
-    if (insertPosition.line >= editor.document.lineCount) {
-        workspaceEdit.insert(uri, insertPosition, '\n');
-    };
-
-    // Insert the block at once
-    workspaceEdit.insert(uri, insertPosition, blockText);
-
-    const success = await vscode.workspace.applyEdit(workspaceEdit);
-    if (!success) {
-        throw new Error("Failed to insert copied field into the document.");
-    };
-};
-
-// UTILITY FUNCTIONS
-
-/**
- * Validates that the selected node is valid for copying
- * 
- * Checks if the provided node contains a valid DDS element
- * and specifically if it's a field (the only copyable element type).
- * 
- * @param node - The DDS node to validate
- * @returns Validation result with success status and optional error message
- */
-function validateNodeForCopy(node: DdsNode): ValidationResult {
-    if (!node?.ddsElement) {
-        return {
-            isValid: false,
-            errorMessage: "Invalid node selected. Please select a valid DDS element."
-        };
-    };
-
-    if (node.ddsElement.kind !== "field") {
-        return {
-            isValid: false,
-            errorMessage: "Only fields can be copied. Please select a field element."
-        };
-    };
-
-    return { isValid: true };
-};
-
-/**
- * Finds the record that contains a specific field
- * 
- * Searches through all records to find which one contains
- * the field at the specified line index.
- * 
- * @param fieldName - Name of the field to find
- * @param lineIndex - Line index where the field is defined
- * @returns Record name or null if not found
- */
-function findRecordContainingField(fieldName: string, lineIndex: number): string | null {
-    for (const record of fieldsPerRecords) {
-        if (lineIndex >= record.startIndex && lineIndex <= record.endIndex) {
-            return record.record;
-        };
-    };
-    return null;
-};
-
-/**
- * Checks if a position is available (not occupied by another element)
- * 
- * Verifies that the proposed position doesn't overlap with
- * any existing fields or constants in the target record.
- * 
- * @param editor - The VS Code text editor instance
- * @param recordName - Name of the record to check
- * @param row - Row position to check
- * @param col - Column position to check
- * @param length - Length of the field to place
- * @returns True if position is available, false if occupied
- */
-async function isPositionAvailable(editor: vscode.TextEditor, recordName: string, row: number, col: number, length: number): Promise<boolean> {
-    const existingElements = await getExistingElementsInRecord(editor, recordName);
-    
-    // Check if any existing element overlaps with the proposed position
-    for (const element of existingElements) {
-        if (element.row === row) {
-            // Same row - check for column overlap
-            const elementEndCol = element.column + element.width - 1;
-            const newFieldEndCol = col + length - 1;
-            
-            // Check for overlap
-            if ((col >= element.column && col <= elementEndCol) ||
-                (newFieldEndCol >= element.column && newFieldEndCol <= elementEndCol) ||
-                (col <= element.column && newFieldEndCol >= elementEndCol)) {
-                return false;
-            };
-        };
-    };
-    
-    return true;
-};
-
-/**
- * Gets existing elements in a record
- * 
- * Retrieves all fields and constants in the specified record,
- * sorted by position for easy reference during positioning.
- * 
- * @param editor - The VS Code text editor instance
- * @param recordName - Name of the record to analyze
- * @returns Array of existing elements with position information
- */
-async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
-    const record = findRecord(recordName);
-    if (!record) {
-        return [];
-    };
-
-    const elements: ExistingElementInfo[] = [];
-
-    // Add fields that have screen positions
-    for (const field of record.fields) {
-        if (field.row > 0 && field.col > 0) {
-            elements.push({
-                name: field.name,
-                text: field.name,
-                row: field.row,
-                column: field.col,
-                width: field.length,
-                lineIndex: field.lineIndex,
-                type: 'field'
-            });
-        };
-    };
-
-    // Add constants
-    for (const constant of record.constants) {
-        elements.push({
-            name: constant.name || 'Constant',
-            text: constant.name || 'Constant',
-            row: constant.row,
-            column: constant.col,
-            width: constant.length,
-            lineIndex: constant.lineIndex,
-            type: 'constant'
-        });
-    };
-
-    // Sort by row first, then column
-    elements.sort((a, b) => {
-        if (a.row !== b.row) {
-            return a.row - b.row;
-        };
-        return a.column - b.column;
-    });
-
-    return elements;
-};
-

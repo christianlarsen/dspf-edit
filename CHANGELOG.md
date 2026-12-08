@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - More DDS features and improvements planned.
 - Bug fixes and stability enhancements.
 
+### Fixed
+- **Copy Field** and **Copy Constant** checked the new position against a 24x80 screen. They now use the target record's real screen area: the display size (for example 27x132), a window's own area, and, for a subfile record, the rows below its subfile control header. **Same position as source** is refused when the position doesn't fit the target record. Hidden fields are no longer listed as elements to place a copied constant next to.
+
 ## [1.23.0] - 2026-12-04
 ### Added
 - Preview: fields and constants with a relative position ("+n" Position, or a blank Line) can stay relative when moved ([#121](https://github.com/christianlarsen/dspf-edit/issues/121)). A new **Moving Elements** setting in the **⚙ Configuration** panel, **Change relative positions to fixed ones when moving an element**, is on by default, as moving has always worked. When off, an element with a relative position can only be moved along its row, after the end of the element before it, and its "+n" is written again; moving it to another row, onto the element before it or more than 99 positions after it is refused with a message. Since the elements positioned after it move along with it, it asks first, naming them. With several elements selected, the same goes for each one, with a single message.

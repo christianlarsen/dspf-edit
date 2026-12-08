@@ -6,12 +6,11 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, ConstantInfo, DdsConstant, AttributeWithIndicators, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { ConstantInfo, DdsConstant, AttributeWithIndicators } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
-import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
-import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { CopyPosition, validateNodeForCopy, findRecordContainingLine, promptForTargetRecord, collectTargetPosition, isPositionAvailable, insertCopiedLines } from './dspf-edit.copy-element';
 
 /**
  * Interface for constant copy configuration
@@ -21,36 +20,7 @@ interface CopyConstantConfig {
     sourceRecord: string;
     targetRecord: string;
     newName?: string; 
-    targetPosition: ConstantPosition;
-};
-
-/**
- * Interface for constant position on screen
- */
-interface ConstantPosition {
-    row: number;
-    column: number;
-};
-
-/**
- * Interface for existing element information (fields and constants)
- */
-interface ExistingElementInfo {
-    name: string;
-    text: string;
-    row: number;
-    column: number;
-    width: number;
-    lineIndex: number;
-    type: 'field' | 'constant';
-};
-
-/**
- * Interface for validation results
- */
-interface ValidationResult {
-    isValid: boolean;
-    errorMessage?: string;
+    targetPosition: CopyPosition;
 };
 
 // COMMAND REGISTRATION
@@ -84,7 +54,7 @@ async function handleCopyConstantCommand(node: DdsNode): Promise<void> {
         };
 
         // Validate the selected node
-        const validationResult = validateNodeForCopy(node);
+        const validationResult = validateNodeForCopy(node, 'constant');
         if (!validationResult.isValid) {
             vscode.window.showWarningMessage(validationResult.errorMessage!);
             return;
@@ -98,7 +68,7 @@ async function handleCopyConstantCommand(node: DdsNode): Promise<void> {
         const sourceElement = toConstantInfo(node.ddsElement as DdsConstant);
                 
         // Find the source record
-        const sourceRecord = findRecordContainingConstant(sourceElement.name, sourceElement.lineIndex);
+        const sourceRecord = findRecordContainingLine(sourceElement.lineIndex);
         if (!sourceRecord) {
             vscode.window.showErrorMessage(`Could not determine source record for constant '${sourceElement.name}'.`);
             return;
@@ -114,7 +84,7 @@ async function handleCopyConstantCommand(node: DdsNode): Promise<void> {
         const copiedConstantLines = await generateCopiedConstantLines(editor, copyConfig);
 
         // Insert the copied constant into the target record
-        await insertCopiedConstant(editor, copyConfig.targetRecord, copiedConstantLines);
+        await insertCopiedLines(editor, 'constant', copyConfig.targetRecord, copiedConstantLines);
         await vscode.commands.executeCommand('cursorRight');
         await vscode.commands.executeCommand('cursorLeft');
 
@@ -156,7 +126,7 @@ export async function copyConstantToPosition(
     };
     const sourceConstant = toConstantInfo(sourceNode.ddsElement as DdsConstant);
 
-    if (!(await isPositionAvailable(editor, targetRecord, targetRow, targetCol, sourceConstant.length))) {
+    if (!isPositionAvailable(targetRecord, targetRow, targetCol, sourceConstant.length)) {
         vscode.window.showWarningMessage('That position is already occupied in this record.');
         return;
     };
@@ -170,7 +140,7 @@ export async function copyConstantToPosition(
     };
 
     const copiedConstantLines = await generateCopiedConstantLines(editor, copyConfig);
-    await insertCopiedConstant(editor, targetRecord, copiedConstantLines);
+    await insertCopiedLines(editor, 'constant', targetRecord, copiedConstantLines);
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -229,7 +199,7 @@ function calculateConstantLength(constant: DdsConstant): number {
 async function collectCopyConfiguration(editor: vscode.TextEditor, sourceConstant: ConstantInfo, sourceRecord: string): Promise<CopyConstantConfig | null> {
     
     // Step 1: Ask for target record (default to same record)
-    const targetRecord = await promptForTargetRecord(sourceRecord);
+    const targetRecord = await promptForTargetRecord(sourceRecord, `Choose record to copy constant to (default: ${sourceRecord})`);
     if (!targetRecord) {
         return null;
     };
@@ -241,7 +211,8 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceConstan
     };
 
     // Step 3: Get target position
-    const targetPosition = await collectTargetPosition(editor, sourceConstant, targetRecord, newName || 'constant');
+    const targetPosition = await collectTargetPosition('constant', sourceConstant, targetRecord, newName || 'constant',
+        `Choose position for copied constant in record '${targetRecord}'`);
     if (!targetPosition) {
         return null;
     };
@@ -260,49 +231,6 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceConstan
         newName: newName || undefined,
         targetPosition
     };
-};
-
-/**
- * Prompts user to select target record
- * 
- * @param sourceRecord The source record name
- * @returns The selected target record name or null if cancelled
- */
-async function promptForTargetRecord(sourceRecord: string): Promise<string | null> {
-    // Get all available records
-    const availableRecords = fieldsPerRecords.map(r => r.record);
-    
-    if (availableRecords.length === 0) {
-        vscode.window.showErrorMessage('No records found in the current file.');
-        return null;
-    };
-
-    // Put source record first, keep the rest in their original order
-    const recordOptions = [
-        {
-            label: sourceRecord,
-            description: '(Source record)',
-            detail: 'Copy to same record',
-            value: sourceRecord
-        },
-        ...availableRecords
-            .filter(record => record !== sourceRecord)
-            .map(record => ({
-                label: record,
-                description: '',
-                detail: `Copy to different record: ${record}`,
-                value: record
-        }))
-    ];
-
-    const selection = await vscode.window.showQuickPick(recordOptions, {
-        title: 'Select target record',
-        placeHolder: `Choose record to copy constant to (default: ${sourceRecord})`,
-        canPickMany: false,
-        ignoreFocusOut: true
-    });
-
-    return selection ? selection.value : null;
 };
 
 /**
@@ -342,204 +270,6 @@ function validateCopiedConstantName(value: string): string | null {
         return null;
     };
     return null;
-};
-
-/**
- * Collects target position for the copied constant
- * 
- * @param editor The active VS Code text editor
- * @param sourceConstant The source constant information
- * @param targetRecord The target record name
- * @param displayName The display name for prompts
- * @returns The target position or null if cancelled
- */
-async function collectTargetPosition(editor: vscode.TextEditor, sourceConstant: ConstantInfo, targetRecord: string, displayName: string): Promise<ConstantPosition | null> {
-    // Ask for positioning method
-    const positioningType = await vscode.window.showQuickPick(
-        [
-            { 
-                label: "Same position as source", 
-                description: `Row: ${sourceConstant.row}, Column: ${sourceConstant.col}`,
-                value: "same" 
-            },
-            { 
-                label: "Absolute position", 
-                description: "Enter specific row and column",
-                value: "absolute" 
-            },
-            { 
-                label: "Relative to existing element", 
-                description: "Position relative to an existing field or constant",
-                value: "relative" 
-            }
-        ],
-        {
-            title: `Choose position for copied constant in record '${targetRecord}'`,
-            placeHolder: "Select positioning method"
-        }
-    );
-
-    if (!positioningType) {
-        return null;
-    };
-
-    switch (positioningType.value) {
-        case "same":
-            // Verify the position is available
-            if (await isPositionAvailable(editor, targetRecord, sourceConstant.row, sourceConstant.col, sourceConstant.length)) {
-                return { row: sourceConstant.row, column: sourceConstant.col };
-            } else {
-                vscode.window.showWarningMessage('Source position is occupied in target record. Please choose a different position.');
-                return await collectTargetPosition(editor, sourceConstant, targetRecord, displayName);
-            }
-
-        case "absolute":
-            return await getAbsolutePosition(displayName);
-
-        case "relative":
-            return await getRelativePosition(editor, targetRecord, sourceConstant.length);
-
-        default:
-            return null;
-    };
-};
-
-/**
- * Gets absolute position from user input
- * 
- * @param constantName The constant name for display purposes
- * @returns The absolute position or null if cancelled
- */
-async function getAbsolutePosition(constantName: string): Promise<ConstantPosition | null> {
-    // Get row position
-    const row = await vscode.window.showInputBox({
-        title: `Position for constant '${constantName}' - Row`,
-        prompt: "Enter row position (1-24)",
-        placeHolder: "10",
-        validateInput: (value) => validateNumericRange(value, 1, 24, "Row")
-    });
-    if (!row) {
-        return null;
-    };
-
-    // Get column position
-    const column = await vscode.window.showInputBox({
-        title: `Position for constant '${constantName}' - Column`,
-        prompt: "Enter column position (1-80)",
-        placeHolder: "20",
-        validateInput: (value) => validateNumericRange(value, 1, 80, "Column")
-    });
-    if (!column) {
-        return null;
-    };
-
-    return {
-        row: Number(row),
-        column: Number(column)
-    };
-};
-
-/**
- * Gets relative position based on existing elements
- * 
- * @param editor The active VS Code text editor
- * @param targetRecord The target record name
- * @param constantLength The length of the constant to position
- * @returns The relative position or null if cancelled
- */
-async function getRelativePosition(editor: vscode.TextEditor, targetRecord: string, constantLength: number): Promise<ConstantPosition | null> {
-    // Get existing elements in the target record
-    const existingElements = await getExistingElementsInRecord(editor, targetRecord);
-    
-    if (existingElements.length === 0) {
-        vscode.window.showInformationMessage("No existing fields or constants found in target record. Using absolute positioning.");
-        return await getAbsolutePosition("constant");
-    };
-
-    // Show elements for selection
-    const selectedElement = await vscode.window.showQuickPick(
-        existingElements.map(element => ({
-            label: `${element.name} (${element.type})`,
-            description: `Row: ${element.row}, Col: ${element.column}, Width: ${element.width}`,
-            detail: `Line: ${element.lineIndex + 1}`,
-            element: element
-        })),
-        {
-            title: "Select reference element",
-            placeHolder: "Choose the field or constant to position relative to"
-        }
-    );
-
-    if (!selectedElement) {
-        return null;
-    };
-
-    // Ask for relative position
-    const relativePosition = await vscode.window.showQuickPick(
-        [
-            { 
-                label: "Above", 
-                description: "Position above the selected element",
-                value: "above" 
-            },
-            { 
-                label: "Below", 
-                description: "Position below the selected element",
-                value: "below" 
-            },
-            { 
-                label: "To the right", 
-                description: "Position to the right of the selected element",
-                value: "right" 
-            }
-        ],
-        {
-            title: "Relative position",
-            placeHolder: "Where should the constant be positioned?"
-        }
-    );
-
-    if (!relativePosition) {
-        return null;
-    };
-
-    // Calculate new position
-    const referenceElement = selectedElement.element;
-    let newRow: number;
-    let newColumn: number;
-
-    switch (relativePosition.value) {
-        case "above":
-            newRow = referenceElement.row - 1;
-            newColumn = referenceElement.column;
-            break;
-        case "below":
-            newRow = referenceElement.row + 1;
-            newColumn = referenceElement.column;
-            break;
-        case "right":
-            newRow = referenceElement.row;
-            newColumn = referenceElement.column + referenceElement.width + 1;
-            break;
-        default:
-            return null;
-    };
-
-    // Validate position bounds
-    if (newRow < 1 || newRow > 24) {
-        vscode.window.showErrorMessage(`Invalid row position: ${newRow}. Must be between 1 and 24.`);
-        return null;
-    };
-
-    if (newColumn < 1 || newColumn + constantLength - 1 > 80) {
-        vscode.window.showErrorMessage(`Invalid column position: ${newColumn}. Constant would extend beyond screen width.`);
-        return null;
-    };
-
-    return {
-        row: newRow,
-        column: newColumn
-    };
 };
 
 /**
@@ -762,169 +492,3 @@ function copyOriginalAttributeLines(editor: vscode.TextEditor, attribute: Attrib
 
     return lines;
 };
-
-/**
- * Inserts the copied constant into the target record
- * 
- * @param editor The active VS Code text editor
- * @param targetRecord The target record name
- * @param constantLines The generated constant lines to insert
- */
-async function insertCopiedConstant(editor: vscode.TextEditor, targetRecord: string, constantLines: string[]): Promise<void> {
-    const workspaceEdit = new vscode.WorkspaceEdit();
-    const uri = editor.document.uri;
-
-    // Find insertion point in target record
-    const insertLineIndex = findRecordEndInsertionPoint(targetRecord);
-    
-    // Build full block text with line breaks
-    let blockText = constantLines.join('\n');
-
-    // Ensure final newline if we're not at end of file
-    if (insertLineIndex < editor.document.lineCount) {
-        blockText += '\n';
-    };
-
-    // Create the insertion position
-    const insertPosition = new vscode.Position(insertLineIndex, 0);
-
-    // Insert cr if we're at the end of the document
-    if (insertPosition.line >= editor.document.lineCount) {
-        workspaceEdit.insert(uri, insertPosition, '\n');
-    };
-    
-    // Insert the block at once
-    workspaceEdit.insert(uri, insertPosition, blockText);
-
-    const success = await vscode.workspace.applyEdit(workspaceEdit);
-    if (!success) {
-        throw new Error("Failed to insert copied constant into the document.");
-    };
-};
-
-// UTILITY FUNCTIONS
-
-/**
- * Validates that the selected node is valid for copying
- * 
- * @param node The DDS node to validate
- * @returns Validation result with success status and optional error message
- */
-function validateNodeForCopy(node: DdsNode): ValidationResult {
-    if (!node?.ddsElement) {
-        return {
-            isValid: false,
-            errorMessage: "Invalid node selected. Please select a valid DDS element."
-        };
-    };
-
-    if (node.ddsElement.kind !== "constant") {
-        return {
-            isValid: false,
-            errorMessage: "Only constants can be copied. Please select a constant element."
-        };
-    };
-
-    return { isValid: true };
-};
-
-/**
- * Finds the record that contains a specific constant
- * 
- * @param constantName The name of the constant
- * @param lineIndex The line index where the constant is located
- * @returns The record name containing the constant or null if not found
- */
-function findRecordContainingConstant(constantName: string, lineIndex: number): string | null {
-    for (const record of fieldsPerRecords) {
-        if (lineIndex >= record.startIndex && lineIndex <= record.endIndex) {
-            return record.record;
-        };
-    };
-    return null;
-};
-
-/**
- * Checks if a position is available
- * 
- * @param editor The active VS Code text editor
- * @param recordName The record name to check
- * @param row The row position to check
- * @param col The column position to check
- * @param length The length of the element to place
- * @returns True if position is available, false otherwise
- */
-async function isPositionAvailable(editor: vscode.TextEditor, recordName: string, row: number, col: number, length: number): Promise<boolean> {
-    const existingElements = await getExistingElementsInRecord(editor, recordName);
-    
-    // Check if any existing element overlaps with the proposed position
-    for (const element of existingElements) {
-        if (element.row === row) {
-            // Same row - check for column overlap
-            const elementEndCol = element.column + element.width - 1;
-            const newConstantEndCol = col + length - 1;
-            
-            // Check for overlap
-            if ((col >= element.column && col <= elementEndCol) ||
-                (newConstantEndCol >= element.column && newConstantEndCol <= elementEndCol) ||
-                (col <= element.column && newConstantEndCol >= elementEndCol)) {
-                return false;
-            };
-        };
-    };
-    
-    return true;
-};
-
-/**
- * Gets existing elements in a record
- * 
- * @param editor The active VS Code text editor
- * @param recordName The record name to get elements from
- * @returns Array of existing elements in the record
- */
-async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
-    const record = findRecord(recordName);
-    if (!record) {
-        return [];
-    };
-
-    const elements: ExistingElementInfo[] = [];
-
-    // Add fields
-    for (const field of record.fields) {
-        elements.push({
-            name: field.name,
-            text: field.name,
-            row: field.row,
-            column: field.col,
-            width: field.length,
-            lineIndex: field.lineIndex,
-            type: 'field'
-        });
-    };
-
-    // Add constants
-    for (const constant of record.constants) {
-        elements.push({
-            name: constant.name || 'Constant',
-            text: constant.name || 'Constant',
-            row: constant.row,
-            column: constant.col,
-            width: constant.length,
-            lineIndex: constant.lineIndex,
-            type: 'constant'
-        });
-    };
-
-    // Sort by row/col
-    elements.sort((a, b) => {
-        if (a.row !== b.row) {
-            return a.row - b.row;
-        };
-        return a.column - b.column;
-    });
-
-    return elements;
-};
-
