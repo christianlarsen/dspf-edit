@@ -1,0 +1,261 @@
+/* Record preview webview styles. Loaded by RecordPreviewPanel.getHtml() (dspf-edit.record-preview-panel.ts),
+   which sets the theme colors as CSS variables: --preview-bg, --preview-fg, --preview-referenced,
+   --preview-sfl-toggle. */
+    body {
+        margin: 0;
+        padding: 8px;
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        font-family: var(--vscode-editor-font-family, monospace);
+    }
+    .toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 16px;
+        row-gap: 4px;
+        margin-bottom: 6px;
+        font-size: 12px;
+    }
+    /* The Indicators checkbox and the selection label share this row, and it always keeps the
+       height of one line, even when neither is showing: selecting or deselecting something must
+       never push the preview below it up or down. A long label is cut short with an ellipsis
+       (the full text is in its tooltip) instead of wrapping onto a second line. */
+    #toolbarRow4 {
+        flex-wrap: nowrap;
+        min-height: 18px;
+    }
+    #info {
+        opacity: 0.7;
+    }
+    #pendingRefsIcon {
+        display: none;
+        color: var(--preview-referenced);
+        cursor: default;
+        margin-right: -10px;
+    }
+    #formatBar, #toolbar {
+        display: none;
+        align-items: center;
+        gap: 4px;
+    }
+    #toolbar {
+        position: relative;
+    }
+    #overlayBtn {
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        border: 1px solid #333333;
+        font-family: inherit;
+        font-size: inherit;
+        max-width: 320px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    #overlayPopup {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 10;
+        margin-top: 2px;
+        padding: 4px;
+        min-width: 180px;
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        border: 1px solid #333333;
+    }
+    #overlayPopup.open {
+        display: block;
+    }
+    #overlaySearch {
+        display: none;
+        width: 100%;
+        box-sizing: border-box;
+        margin-bottom: 4px;
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        border: 1px solid #333333;
+        font-family: inherit;
+    }
+    #overlayList {
+        max-height: 260px;
+        overflow-y: auto;
+    }
+    #overlayList label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 2px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    #overlayList label:has(input:disabled) {
+        cursor: default;
+        opacity: 0.7;
+    }
+    #overlayList .empty {
+        opacity: 0.6;
+        padding: 1px 2px;
+    }
+    #menuBar {
+        display: none;
+        align-items: center;
+        gap: 4px;
+    }
+    #menuBar label {
+        display: inline-flex;
+        align-items: center;
+    }
+    #formatBar select, #menuBar select {
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        border: 1px solid #333333;
+        font-family: inherit;
+    }
+    #formatBar select:disabled {
+        color: #666666;
+        border-color: #222222;
+        cursor: default;
+    }
+    #actionBar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    #actionBar button, #sflpagBar button, #focusModeBtn, #configBtn, #manualBtn {
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        border: 1px solid #333333;
+        font-family: inherit;
+        font-size: 12px;
+        padding: 2px 6px;
+        cursor: pointer;
+    }
+    #actionBar button.active, #focusModeBtn.active {
+        background: var(--preview-fg);
+        color: var(--preview-bg);
+        border-color: var(--preview-fg);
+    }
+    #actionBar button:disabled, #sflpagBar button:disabled, #configBtn:disabled {
+        color: #666666;
+        border-color: #222222;
+        cursor: default;
+    }
+    #selectionLabel {
+        opacity: 0.7;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    /* Empty (no selection) — hide it entirely rather than leaving a zero-width flex item. */
+    #selectionLabel:empty {
+        display: none;
+    }
+    #indicatorBar {
+        display: none;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+    }
+    #sflpagBar {
+        display: none;
+        align-items: center;
+        gap: 4px;
+    }
+    #sflpagValue {
+        min-width: 2ch;
+        text-align: center;
+    }
+    #indicatorList {
+        display: none;
+        margin-bottom: 6px;
+    }
+    .indicator-btn {
+        display: inline-block;
+        min-width: 20px;
+        margin: 2px;
+        padding: 1px 4px;
+        text-align: center;
+        border: 1px solid #555555;
+        color: #888888;
+        background: var(--preview-bg);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 11px;
+    }
+    .indicator-btn.on {
+        color: var(--preview-bg);
+        background: var(--preview-fg);
+        border-color: var(--preview-fg);
+    }
+    /* The indicators' menu (saved sets, all on/off...), next to the Indicators toggle: as small as the indicator buttons, in the preview's colors */
+    #indicatorMenuBtn {
+        display: none;
+        background: var(--preview-bg);
+        color: var(--preview-fg);
+        border: 1px solid #555555;
+        font-family: inherit;
+        font-size: 11px;
+        padding: 0 2px;
+        min-width: 18px;
+        height: 18px;
+        cursor: pointer;
+    }
+    canvas {
+        background: var(--preview-bg);
+        border: 1px solid #333333;
+        cursor: default;
+    }
+    /* Nothing to show (see 'notFound'): only the reason why, above the buttons that don't need a record */
+    #notice {
+        display: none;
+        margin-bottom: 8px;
+    }
+    body.unavailable #notice {
+        display: block;
+    }
+    body.unavailable :is(#pendingRefsIcon, #info, #toolbarRow2, #toolbarRow3, #toolbarRow4, #indicatorList, #functionKeyList, #screen) {
+        display: none !important;
+    }
+    #functionKeyList {
+        display: none;
+        margin-bottom: 6px;
+    }
+    .function-key-badge {
+        display: inline-block;
+        margin: 2px;
+        padding: 1px 6px;
+        border: 1px solid var(--preview-fg);
+        color: var(--preview-fg);
+        background: var(--preview-bg);
+        font-family: inherit;
+        font-size: 11px;
+    }
+    .function-key-badge.active {
+        color: var(--preview-bg);
+        background: var(--preview-fg);
+    }
+    .function-key-separator {
+        display: inline-block;
+        margin: 0 4px;
+        color: var(--preview-fg);
+        opacity: 0.5;
+        font-size: 11px;
+    }
+    .function-key-badge.sfl-toggle {
+        border-color: var(--preview-sfl-toggle);
+        color: var(--preview-sfl-toggle);
+    }
+    .function-key-badge.sfl-toggle.active {
+        color: var(--preview-bg);
+        background: var(--preview-sfl-toggle);
+    }
+    .function-key-badge.sfl-toggle.disabled {
+        border-color: #666666;
+        color: #666666;
+        cursor: default;
+    }
