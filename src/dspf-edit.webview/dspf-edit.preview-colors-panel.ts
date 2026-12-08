@@ -18,6 +18,24 @@ import { NEW_WINDOW_MODE_OPTIONS, NewWindowMode, getNewWindowMode, setNewWindowM
 import { refreshColumnRuler } from '../dspf-edit.listeners/dspf-edit.column-ruler';
 import { DISPLAY_TYPE_OPTIONS, DisplayType, getDisplayType, setDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settings';
 
+/** The messages the Configuration panel's page posts to the extension. */
+type ConfigurationMessage =
+    | { type: 'setColor'; key: string; value: string }
+    | { type: 'resetColor'; key: string }
+    | { type: 'resetAll' }
+    | { type: 'setDecimalFormat'; value: DecimalFormat }
+    | { type: 'resetDecimalFormat' }
+    | { type: 'fetchDecimalFormatFromIBMi' }
+    | { type: 'setColumnRuler'; value: boolean }
+    | { type: 'setOverlayKeepOnSwitch'; value: boolean }
+    | { type: 'setMoveRelativeToFixed'; value: boolean }
+    | { type: 'setNewWindowMode'; value: NewWindowMode }
+    | { type: 'setDisplayType'; value: DisplayType }
+    | { type: 'setOverlaySubfilePair'; value: boolean }
+    | { type: 'setDateSeparator'; value: DateSeparatorFormat }
+    | { type: 'resetDateSeparator' }
+    | { type: 'fetchDateSeparatorFromIBMi' };
+
 /**
  * The extension's "⚙ Configuration" webview panel. Lets the user pick the record preview's colors
  * visually — a native OS/browser color picker per swatch (`<input type="color">`) instead of
@@ -107,7 +125,7 @@ export class PreviewColorsPanel {
         this.panel.webview.postMessage({ type: 'updateDateSeparator', value: getDateSeparatorFormat() });
     };
 
-    private async onDidReceiveMessage(message: any): Promise<void> {
+    private async onDidReceiveMessage(message: ConfigurationMessage): Promise<void> {
         switch (message?.type) {
             case 'setColor':
                 await setPreviewColor(message.key, message.value);
@@ -124,7 +142,7 @@ export class PreviewColorsPanel {
                 RecordPreviewPanel.refreshTheme();
                 break;
             case 'setDecimalFormat':
-                await setDecimalFormat(message.value as DecimalFormat);
+                await setDecimalFormat(message.value);
                 RecordPreviewPanel.refreshTheme();
                 break;
             case 'resetDecimalFormat': {
@@ -176,10 +194,10 @@ export class PreviewColorsPanel {
                 await setMoveRelativeToFixed(!!message.value);
                 break;
             case 'setNewWindowMode':
-                await setNewWindowMode(message.value as NewWindowMode);
+                await setNewWindowMode(message.value);
                 break;
             case 'setDisplayType':
-                await setDisplayType(message.value as DisplayType);
+                await setDisplayType(message.value);
                 RecordPreviewPanel.refreshOverlays();
                 break;
             case 'setOverlaySubfilePair':
@@ -187,7 +205,7 @@ export class PreviewColorsPanel {
                 RecordPreviewPanel.refreshOverlays();
                 break;
             case 'setDateSeparator':
-                await setDateSeparatorFormat(message.value as DateSeparatorFormat);
+                await setDateSeparatorFormat(message.value);
                 RecordPreviewPanel.refreshTheme();
                 break;
             case 'resetDateSeparator': {
