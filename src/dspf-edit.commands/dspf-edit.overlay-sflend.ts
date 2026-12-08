@@ -92,16 +92,22 @@ async function handleOverlayCommand(node: DdsNode): Promise<void> {
         const insertionPoint = findElementInsertionPoint(editor, record);
         switch (choice.action) {
             case 'add':
-                if (!(await insertKeywordLines(editor, insertionPoint, 'OVERLAY'))) return;
+                if (!(await insertKeywordLines(editor, insertionPoint, 'OVERLAY'))) {
+                    return;
+                };
                 break;
             case 'addWithIndicators':
-                if (!(await addConditionedKeywordLine(editor, insertionPoint, 'OVERLAY'))) return;
+                if (!(await addConditionedKeywordLine(editor, insertionPoint, 'OVERLAY'))) {
+                    return;
+                };
                 break;
             case 'changeIndicators':
                 await changeKeywordValueIndicators(editor, record, toKeywordValue(attr!));
                 return;
             case 'remove':
-                if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr!)))) return;
+                if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr!)))) {
+                    return;
+                };
                 vscode.window.showInformationMessage(`OVERLAY removed from record ${record.name}.`);
                 break;
         };
@@ -158,7 +164,9 @@ async function handleSubfileEndCommand(node: DdsNode): Promise<void> {
         };
 
         if (choice.action === 'remove') {
-            if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr)))) return;
+            if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr)))) {
+                return;
+            };
             await nudgeCursor();
             vscode.window.showInformationMessage(`SFLEND removed from record ${record.name}.`);
             return;

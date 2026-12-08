@@ -28,7 +28,9 @@ function formatFieldSize(length?: number, decimals?: number): string {
 };
 
 export function describeDdsField(field: DdsElement): string {
-    if (field.kind !== 'field') return 'Not a field.';
+    if (field.kind !== 'field') {
+        return 'Not a field.';
+    };
 
     const row = field.row?.toString().padStart(2, '0') ?? '--';
     const col = field.column?.toString().padStart(2, '0') ?? '--';
@@ -56,7 +58,9 @@ export function describeDdsField(field: DdsElement): string {
  * @returns A formatted string with the constant's row and column position
  */
 export function describeDdsConstant(field: DdsElement): string {
-    if (field.kind !== 'constant') return 'Not a constant.';
+    if (field.kind !== 'constant') {
+        return 'Not a constant.';
+    };
 
     const row = field.row?.toString().padStart(2, '0') ?? '--';
     const col = field.column?.toString().padStart(2, '0') ?? '--';
@@ -69,7 +73,9 @@ export function describeDdsConstant(field: DdsElement): string {
  * @returns Currently returns an empty string (placeholder for future implementation)
  */
 export function describeDdsRecord(field: DdsElement): string {
-    if (field.kind !== 'record') return 'Not a record.';
+    if (field.kind !== 'record') {
+        return 'Not a record.';
+    };
     return '';
 };
 
@@ -79,7 +85,9 @@ export function describeDdsRecord(field: DdsElement): string {
  * @returns Currently returns an empty string (placeholder for future implementation)
  */
 export function describeDdsFile(field: DdsElement): string {
-    if (field.kind !== 'file') return 'Not a file.';
+    if (field.kind !== 'file') {
+        return 'Not a file.';
+    };
     return '';
 };
 
@@ -103,7 +111,9 @@ function formatRefTarget(ref: RefKeywordTarget): string {
  * @returns e.g. "UPDUSR in *LIBL/HTPFREF (file-level REF)", or an empty string if not referenced
  */
 export function describeReferenceSource(field: DdsElement): string {
-    if (field.kind !== 'field' || !field.referenced) return '';
+    if (field.kind !== 'field' || !field.referenced) {
+        return '';
+    };
 
     const target = field.refTarget ?? { fieldName: field.name };
     const qualifiedField = target.recordFormat ? `${target.recordFormat}/${target.fieldName}` : target.fieldName;
@@ -134,7 +144,9 @@ export function describeReferenceSource(field: DdsElement): string {
  * @returns A formatted string showing indicators with their active/inactive status
  */
 export function formatDdsIndicators(indicators?: DdsIndicator[]): string {
-    if (!indicators || indicators.length === 0) return '';
+    if (!indicators || indicators.length === 0) {
+        return '';
+    };
 
     const formatGroup = (group: DdsIndicator[]) => group.map(ind => {
         const status = ind.active ? ' ' : 'N';
@@ -155,7 +167,9 @@ export function formatDdsIndicators(indicators?: DdsIndicator[]): string {
  * @returns A human-readable condition string, or '' when unconditioned
  */
 export function formatIndicatorCondition(indicators?: DdsIndicator[]): string {
-    if (!indicators || indicators.length === 0) return '';
+    if (!indicators || indicators.length === 0) {
+        return '';
+    };
 
     const describeIndicator = (ind: DdsIndicator) => `${ind.active ? '' : 'NOT '}${ind.number.toString().padStart(2, '0')}`;
     const describeGroup = (group: DdsIndicator[]) => group.map(describeIndicator).join(' AND ');
@@ -169,7 +183,9 @@ export function formatIndicatorCondition(indicators?: DdsIndicator[]): string {
  * @returns A comma-separated string of formatted attributes with their indicators
  */
 export function formatDdsAttributes(attributes?: DdsAttribute[]): string {
-    if (!attributes || attributes.length === 0) return '';
+    if (!attributes || attributes.length === 0) {
+        return '';
+    };
 
     return attributes.map(attr => {
         const indicators = attr.indicators ? formatDdsIndicators(attr.indicators).trim() : '';
@@ -452,7 +468,9 @@ export function getElementRecordName(element: any): string {
  */
 export function findElementsWithAttribute(recordName: string, attributeCode: string): string[] {
     const recordInfo = findRecord(recordName);
-    if (!recordInfo) return [];
+    if (!recordInfo) {
+        return [];
+    };
 
     const elementsWithAttributes: string[] = [];
     
@@ -564,8 +582,12 @@ export async function collectDspsizConfiguration(existingSizes: DisplaySize[] = 
 
     // Sort by standard order (24x80 first, then 27x132)
     selectedDisplaySizes.sort((a, b) => {
-        if (a.rows === 24 && a.cols === 80) return -1;
-        if (b.rows === 24 && b.cols === 80) return 1;
+        if (a.rows === 24 && a.cols === 80) {
+            return -1;
+        };
+        if (b.rows === 24 && b.cols === 80) {
+            return 1;
+        };
         return a.rows - b.rows;
     });
 
@@ -629,7 +651,9 @@ export function generateDspsizLines(dspsizConfig: DspsizConfig): string[] {
  * @param dspsizLines - Array of DSPSIZ lines to insert
  */
 export async function insertDspsizLines(editor: vscode.TextEditor, dspsizLines: string[]): Promise<boolean> {
-    if (dspsizLines.length === 0) return true;
+    if (dspsizLines.length === 0) {
+        return true;
+    };
 
     const workspaceEdit = new vscode.WorkspaceEdit();
     const uri = editor.document.uri;
@@ -1293,7 +1317,9 @@ export function parseIndicatorsFromLine(lineText: string): string[] {
  * @returns Array of arrays, where each sub-array contains consecutive line numbers
  */
 export function groupConsecutiveLines(lines: number[]): number[][] {
-    if (lines.length === 0) return [];
+    if (lines.length === 0) {
+        return [];
+    };
     
     // Ensure lines are sorted
     const sortedLines = [...lines].sort((a, b) => a - b);

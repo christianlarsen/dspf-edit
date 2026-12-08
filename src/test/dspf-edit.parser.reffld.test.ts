@@ -10,16 +10,22 @@ function srcLine(parts: Record<number, string>): string {
     const chars = new Array(80).fill(' ');
     chars[5] = 'A';
     for (const [position, text] of Object.entries(parts)) {
-        for (let i = 0; i < text.length; i++) chars[Number(position) - 1 + i] = text[i];
+        for (let i = 0; i < text.length; i++) {
+            chars[Number(position) - 1 + i] = text[i];
+        };
     };
     return chars.join('').trimEnd();
 }
 
 function findField(elements: DdsElement[], name: string): DdsField | undefined {
     for (const element of elements) {
-        if (element.kind === 'field' && element.name === name) return element;
+        if (element.kind === 'field' && element.name === name) {
+            return element;
+        };
         const nested = element.children ? findField(element.children, name) : undefined;
-        if (nested) return nested;
+        if (nested) {
+            return nested;
+        };
     };
     return undefined;
 }

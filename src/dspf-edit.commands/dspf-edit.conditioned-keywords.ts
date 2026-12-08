@@ -107,7 +107,9 @@ export async function manageKeywordValues(editor: vscode.TextEditor, element: an
             title: `${capitalize(spec.nounPlural)} for ${elementName}`,
             placeholder: spec.placeholder ?? `Check the ${spec.nounPlural} it should have and press Enter — pencil sets indicators, trash removes`
         }, items.find(item => item.code === focusCode));
-        if (!outcome) return;
+        if (!outcome) {
+            return;
+        };
 
         if (outcome.action === 'apply' && spec.validate) {
             const problem = spec.validate([...new Set(outcome.checked.map(item => item.code))]);
@@ -129,7 +131,9 @@ export async function manageKeywordValues(editor: vscode.TextEditor, element: an
             toggledOff.clear();
             focusCode = undefined;
             done = await spec.removeAll(editor, element);
-            if (done) vscode.window.showInformationMessage(`Removed all ${spec.nounPlural} from ${elementName}.`);
+            if (done) {
+                vscode.window.showInformationMessage(`Removed all ${spec.nounPlural} from ${elementName}.`);
+            };
         } else {
             rememberToggles(items, outcome.checked, toggledOn, toggledOff);
             const { item } = outcome;
@@ -139,7 +143,9 @@ export async function manageKeywordValues(editor: vscode.TextEditor, element: an
 
             if (outcome.action === 'remove') {
                 done = await removeKeywordValue(editor, element, values[item.valueIndex]);
-                if (done) vscode.window.showInformationMessage(`Removed ${spec.noun} ${item.code} from ${elementName}.`);
+                if (done) {
+                    vscode.window.showInformationMessage(`Removed ${spec.noun} ${item.code} from ${elementName}.`);
+                };
             } else if (item.valueIndex >= 0) {
                 await changeKeywordValueIndicators(editor, element, values[item.valueIndex]);
                 done = true;
@@ -147,11 +153,15 @@ export async function manageKeywordValues(editor: vscode.TextEditor, element: an
                 done = await addConditionedKeywordLine(editor, findElementInsertionPoint(editor, element), `${spec.keyword}(${item.code})`);
             };
         };
-        if (!done) return;
+        if (!done) {
+            return;
+        };
 
         await nudgeCursor();
         element = reparseElement(editor, element);
-        if (!element) return;
+        if (!element) {
+            return;
+        };
     };
 };
 
@@ -181,7 +191,9 @@ function buildKeywordValueItems(values: KeywordValue[], spec: KeywordValueSpec):
         }]));
     };
     values.forEach((value, index) => {
-        if (!spec.codes.includes(value.code)) items.push(existingItem(value, index));
+        if (!spec.codes.includes(value.code)) {
+            items.push(existingItem(value, index));
+        };
     });
     return items;
 };
@@ -205,7 +217,9 @@ function showKeywordValueWindow(
         quickPick.canSelectMany = true;
         quickPick.items = items;
         quickPick.selectedItems = checked;
-        if (focus) quickPick.activeItems = [focus];
+        if (focus) {
+            quickPick.activeItems = [focus];
+        };
         quickPick.title = text.title;
         quickPick.placeholder = text.placeholder;
         quickPick.buttons = canRemoveAll ? [removeAllButton] : [];
@@ -213,7 +227,9 @@ function showKeywordValueWindow(
 
         let settled = false;
         const finish = (result: KeywordValueWindowOutcome | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -238,9 +254,17 @@ function rememberToggles(items: KeywordValueItem[], checked: readonly KeywordVal
     for (const item of items) {
         const isChecked = checked.includes(item);
         if (item.valueIndex >= 0) {
-            if (isChecked) toggledOff.delete(item.code); else toggledOff.add(item.code);
+            if (isChecked) {
+                toggledOff.delete(item.code);
+            } else {
+                toggledOff.add(item.code);
+            };
         } else {
-            if (isChecked) toggledOn.add(item.code); else toggledOn.delete(item.code);
+            if (isChecked) {
+                toggledOn.add(item.code);
+            } else {
+                toggledOn.delete(item.code);
+            };
         };
     };
 };
@@ -260,17 +284,27 @@ async function applyKeywordValueChecks(
     const values = spec.read(element);
     const toRemove = items.filter(item => item.valueIndex >= 0 && !checked.includes(item)).map(item => values[item.valueIndex]);
     const toAdd = items.filter(item => item.valueIndex < 0 && checked.includes(item)).map(item => item.code);
-    if (toRemove.length === 0 && toAdd.length === 0) return;
+    if (toRemove.length === 0 && toAdd.length === 0) {
+        return;
+    };
 
     for (const target of toRemove.sort((a, b) => b.lineIndex - a.lineIndex)) {
         const current = spec.read(element).find(value => value.code === target.code && value.lineIndex === target.lineIndex);
-        if (!current) continue;
-        if (!(await removeKeywordValue(editor, element, current))) return;
+        if (!current) {
+            continue;
+        };
+        if (!(await removeKeywordValue(editor, element, current))) {
+            return;
+        };
         element = reparseElement(editor, element);
-        if (!element) return;
+        if (!element) {
+            return;
+        };
     };
 
-    if (toAdd.length > 0 && !(await spec.add(editor, element, toAdd))) return;
+    if (toAdd.length > 0 && !(await spec.add(editor, element, toAdd))) {
+        return;
+    };
     await nudgeCursor();
 
     const changes = [

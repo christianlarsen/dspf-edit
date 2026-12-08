@@ -192,8 +192,12 @@ function getRecordDeletionInfo(editor: vscode.TextEditor, boundaries: RecordBoun
  */
 async function showDeleteConfirmation(recordName: string, info: RecordDeletionInfo): Promise<boolean> {
     const elements: string[] = [];
-    if (info.hasFields) elements.push("fields");
-    if (info.hasConstants) elements.push("constants");
+    if (info.hasFields) {
+        elements.push("fields");
+    };
+    if (info.hasConstants) {
+        elements.push("constants");
+    };
     
     const elementsText = elements.length > 0 ? ` and all its ${elements.join(" and ")}` : "";
     const linesText = info.lineCount === 1 ? "1 line" : `${info.lineCount} lines`;

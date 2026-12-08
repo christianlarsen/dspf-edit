@@ -85,7 +85,9 @@ export function findSubfileKeywordProblems(lines: string[]): SubfileKeywordProbl
             const equalOn = applies
                 .map(size => ({ size, pag: pickForSize(record.pag, size), siz: pickForSize(record.siz, size) }))
                 .filter(({ pag, siz }) => pag && siz && pag.value === siz.value);
-            if (equalOn.length === 0 || equalOn.length < applies.length) continue;
+            if (equalOn.length === 0 || equalOn.length < applies.length) {
+                continue;
+            };
 
             const values = [...new Set(equalOn.map(e => e.pag!.value))].join(', ');
             const message = `${toggle.keyword} isn't allowed when SFLPAG equals SFLSIZ (${values}): the subfile isn't paged by the system, so there's nothing to ${toggle.keyword === 'SFLDROP' ? 'truncate' : 'fold'}. Make SFLSIZ bigger than SFLPAG, or remove ${toggle.keyword}.`;
@@ -93,7 +95,9 @@ export function findSubfileKeywordProblems(lines: string[]): SubfileKeywordProbl
             const seen = new Set<NumericKeyword>();
             const sizeFix: LineEdit[] = [];
             for (const { pag, siz } of equalOn) {
-                if (seen.has(siz!)) continue;
+                if (seen.has(siz!)) {
+                    continue;
+                };
                 seen.add(siz!);
                 sizeFix.push({
                     lineIndex: siz!.lineIndex, startCol: siz!.startCol, endCol: siz!.endCol,
@@ -122,13 +126,17 @@ function collectRecords(lines: string[]): RecordKeywords[] {
     let current: RecordKeywords | undefined;
 
     lines.forEach((line, lineIndex) => {
-        if (line.length > 6 && line.charAt(6) === '*') return;
+        if (line.length > 6 && line.charAt(6) === '*') {
+            return;
+        };
         const padded = line.padEnd(KEYWORD_COLUMN, ' ');
         if (padded.charAt(16) === 'R') {
             current = { pag: [], siz: [], toggles: [] };
             records.push(current);
         };
-        if (!current || line.length <= KEYWORD_COLUMN) return;
+        if (!current || line.length <= KEYWORD_COLUMN) {
+            return;
+        };
 
         const displayFormat = padded.substring(7, 16).trim().match(/^(\*[A-Z0-9@#$_]+)$/i)?.[1].toUpperCase();
         const keywords = line.substring(KEYWORD_COLUMN);
@@ -170,6 +178,8 @@ function buildRemoveFix(line: string, toggle: ToggleKeyword): { deleteLine: bool
         return { deleteLine: true, edit: { lineIndex: toggle.lineIndex, startCol: 0, endCol: line.length, newText: '' } };
     };
     let endCol = toggle.endCol;
-    while (line.charAt(endCol) === ' ') endCol++;
+    while (line.charAt(endCol) === ' ') {
+        endCol++;
+    };
     return { deleteLine: false, edit: { lineIndex: toggle.lineIndex, startCol: toggle.startCol, endCol, newText: '' } };
 };

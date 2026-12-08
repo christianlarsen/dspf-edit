@@ -78,7 +78,9 @@ async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
         const inputCapable = isInputCapableField(effectiveFieldInfo);
 
         const choice = await showEditingMenu(buildEditingMenuItems(currentEditing, inputCapable), effectiveFieldInfo.name);
-        if (!choice) return;
+        if (!choice) {
+            return;
+        };
 
         if (choice.action === 'remove') {
             await removeOneEditingType(editor, node.ddsElement, choice.editType);
@@ -94,7 +96,9 @@ async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
                 return;
             };
             const editCode = await collectEditCode(effectiveFieldInfo);
-            if (editCode) newEdits = [editCode];
+            if (editCode) {
+                newEdits = [editCode];
+            };
 
         } else if (choice.editType === 'EDTWRD') {
             // Validate field is numeric for EDTWRD
@@ -104,7 +108,9 @@ async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
             };
             const currentEdtwrd = currentEditing.find(edit => edit.type === 'EDTWRD');
             const editWord = await collectEditWord(effectiveFieldInfo, currentEdtwrd);
-            if (editWord) newEdits = [editWord];
+            if (editWord) {
+                newEdits = [editWord];
+            };
 
         } else {
             // EDTMSK protects/masks what the user types, so it's only meaningful on a field the
@@ -130,7 +136,9 @@ async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
                     placeHolder: 'Select EDTCDE or EDTWRD first'
                 });
 
-                if (!baseEditType) return;
+                if (!baseEditType) {
+                    return;
+                };
 
                 // Validate field is numeric for base editing
                 if (!isNumericField(effectiveFieldInfo)) {
@@ -142,7 +150,9 @@ async function handleEditingKeywordsCommand(node: DdsNode): Promise<void> {
                     ? await collectEditCode(effectiveFieldInfo)
                     : await collectEditWord(effectiveFieldInfo);
 
-                if (!base) return;
+                if (!base) {
+                    return;
+                };
             };
 
             const currentEdtmsk = currentEditing.find(edit => edit.type === 'EDTMSK');
@@ -233,7 +243,9 @@ function showEditingMenu(items: EditingMenuItem[], fieldName: string): Promise<{
 
         let settled = false;
         const finish = (result: { action: 'select' | 'remove'; editType: 'EDTCDE' | 'EDTWRD' | 'EDTMSK' } | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -264,10 +276,14 @@ function showEditingMenu(items: EditingMenuItem[], fieldName: string): Promise<{
  */
 function getCurrentEditingForField(element: any): EditConfiguration[] {
     const recordInfo = findRecord(element.recordname);
-    if (!recordInfo) return [];
+    if (!recordInfo) {
+        return [];
+    };
 
     const fieldInfo = recordInfo.fields.find(field => field.name === element.name);
-    if (!fieldInfo || !fieldInfo.attributes) return [];
+    if (!fieldInfo || !fieldInfo.attributes) {
+        return [];
+    };
 
     const editing: EditConfiguration[] = [];
 
@@ -307,7 +323,9 @@ function getCurrentEditingForField(element: any): EditConfiguration[] {
  */
 function getFieldInfo(element: any): any {
     const recordInfo = findRecord(element.recordname);
-    if (!recordInfo) return null;
+    if (!recordInfo) {
+        return null;
+    };
 
     return recordInfo.fields.find(field => field.name === element.name);
 };
@@ -322,10 +340,14 @@ function getFieldInfo(element: any): any {
  * @param documentUri - The document's URI (as a string), used as the resolved-cache key
  */
 function getEffectiveFieldInfo(fieldInfo: any, element: any, documentUri: string): any {
-    if (!element.referenced) return fieldInfo;
+    if (!element.referenced) {
+        return fieldInfo;
+    };
 
     const resolved = getResolvedRef(documentUri, element.recordname, element.name, element.refOverrides);
-    if (!resolved) return fieldInfo;
+    if (!resolved) {
+        return fieldInfo;
+    };
 
     return { ...fieldInfo, type: resolved.type, length: resolved.length, decimals: resolved.decimals };
 };
@@ -528,11 +550,15 @@ async function collectEditCode(fieldInfo: any): Promise<EditConfiguration | null
         placeHolder: 'Type a code (e.g. J) or pick from the list'
     });
 
-    if (!selectedItem) return null;
+    if (!selectedItem) {
+        return null;
+    };
 
     const editCodeOption = availableEditCodes.find(ec => ec.code === selectedItem.code);
 
-    if (!editCodeOption) return null;
+    if (!editCodeOption) {
+        return null;
+    };
 
     if (editCodeOption.code === 'W' || editCodeOption.code === 'Y') {
         const fieldLength = Number(fieldInfo.length) || 0;
@@ -579,13 +605,19 @@ async function collectEditCode(fieldInfo: any): Promise<EditConfiguration | null
                     prompt: 'Enter the currency symbol (must match QCURSYM system value)',
                     placeHolder: 'e.g., €, £, ¥',
                     validateInput: (value: string) => {
-                        if (!value.trim()) return 'Currency symbol is required';
-                        if (value.trim().length > 1) return 'Currency symbol should be a single character';
+                        if (!value.trim()) {
+                            return 'Currency symbol is required';
+                        };
+                        if (value.trim().length > 1) {
+                            return 'Currency symbol should be a single character';
+                        };
                         return null;
                     }
                 });
 
-                if (customSymbol === undefined) return null;
+                if (customSymbol === undefined) {
+                    return null;
+                };
                 editConfig.modifier = customSymbol.trim();
             };
         };
@@ -614,12 +646,16 @@ async function collectEditWord(fieldInfo: any, current?: EditConfiguration): Pro
         valueSelection: [1, 1 + fieldLength],
         placeHolder: `Examples: '   0.  ' (decimal), '   $0.  ' (currency), '( ) -    ' (phone)`,
         validateInput: (value: string) => {
-            if (!value.trim()) return 'Edit word pattern is required';
+            if (!value.trim()) {
+                return 'Edit word pattern is required';
+            };
             if (!value.startsWith('\'') || !value.endsWith('\'')) {
                 return 'Edit word must be enclosed in single quotes';
             };
             const pattern = value.slice(1, -1);
-            if (!pattern) return 'Edit word pattern cannot be empty';
+            if (!pattern) {
+                return 'Edit word pattern cannot be empty';
+            };
             
             // Basic validation: count blanks and zero-suppression characters
             const digitPositions = (pattern.match(/[ 0]/g) || []).length;
@@ -633,7 +669,9 @@ async function collectEditWord(fieldInfo: any, current?: EditConfiguration): Pro
         }
     });
 
-    if (editWordPattern === undefined) return null;
+    if (editWordPattern === undefined) {
+        return null;
+    };
 
     return {
         type: 'EDTWRD',
@@ -654,12 +692,16 @@ async function collectEditMask(baseEdit: EditConfiguration, current?: EditConfig
         value: current?.value,
         placeHolder: `Examples: '& &  & ' (phone), '  &  & ' (date), '&   .  ' (currency)`,
         validateInput: (value: string) => {
-            if (!value.trim()) return 'Edit mask pattern is required';
+            if (!value.trim()) {
+                return 'Edit mask pattern is required';
+            };
             if (!value.startsWith('\'') || !value.endsWith('\'')) {
                 return 'Edit mask must be enclosed in single quotes';
             };
             const pattern = value.slice(1, -1);
-            if (!pattern) return 'Edit mask pattern cannot be empty';
+            if (!pattern) {
+                return 'Edit mask pattern cannot be empty';
+            };
             
             // Basic validation: should only contain & and spaces
             if (!/^[& ]*$/.test(pattern)) {
@@ -670,7 +712,9 @@ async function collectEditMask(baseEdit: EditConfiguration, current?: EditConfig
         }
     });
 
-    if (editMaskPattern === undefined) return null;
+    if (editMaskPattern === undefined) {
+        return null;
+    };
 
     return {
         type: 'EDTMSK',
@@ -701,7 +745,9 @@ async function applyOneEditingKeyword(
     newEdits: EditConfiguration[]
 ): Promise<boolean> {
     if (currentEditing.length > 0) {
-        if (!(await removeEditingFromField(editor, element))) return false;
+        if (!(await removeEditingFromField(editor, element))) {
+            return false;
+        };
     };
 
     const addingBase = newEdits.some(edit => edit.type === 'EDTCDE' || edit.type === 'EDTWRD');
@@ -710,11 +756,15 @@ async function applyOneEditingKeyword(
 
     if (addingMask && !addingBase) {
         const survivingBase = currentEditing.find(edit => edit.type === 'EDTCDE' || edit.type === 'EDTWRD');
-        if (survivingBase) toApply.unshift(survivingBase);
+        if (survivingBase) {
+            toApply.unshift(survivingBase);
+        };
     };
     if (addingBase && !addingMask) {
         const survivingMask = currentEditing.find(edit => edit.type === 'EDTMSK');
-        if (survivingMask) toApply.push(survivingMask);
+        if (survivingMask) {
+            toApply.push(survivingMask);
+        };
     };
 
     return addEditingToField(editor, element, toApply);
@@ -736,12 +786,18 @@ async function removeOneEditingType(
 ): Promise<void> {
     const currentEditing = getCurrentEditingForField(element);
     const survivors = currentEditing.filter(edit => {
-        if (edit.type === editType) return false;
-        if ((editType === 'EDTCDE' || editType === 'EDTWRD') && edit.type === 'EDTMSK') return false;
+        if (edit.type === editType) {
+            return false;
+        };
+        if ((editType === 'EDTCDE' || editType === 'EDTWRD') && edit.type === 'EDTMSK') {
+            return false;
+        };
         return true;
     });
 
-    if (!(await removeEditingFromField(editor, element))) return;
+    if (!(await removeEditingFromField(editor, element))) {
+        return;
+    };
     if (survivors.length > 0) {
         await addEditingToField(editor, element, survivors);
     };
@@ -804,7 +860,9 @@ async function addEditingToField(
  */
 function hasExistingAttributes(fieldLineText: string): boolean {
     // Check if line has content beyond position 44 (where keywords start)
-    if (fieldLineText.length <= 44) return false;
+    if (fieldLineText.length <= 44) {
+        return false;
+    };
     
     // Check for common attribute patterns beyond position 44
     const attributesPart = fieldLineText.substring(DDS_COL.KEYWORD_START).trim();
@@ -994,7 +1052,9 @@ function createEditingLine(editConfig: EditConfiguration): string {
  */
 async function removeEditingFromField(editor: vscode.TextEditor, element: any): Promise<boolean> {
     const editingLines = findExistingEditingLines(editor, element);
-    if (editingLines.length === 0) return true;
+    if (editingLines.length === 0) {
+        return true;
+    };
 
     const document = editor.document;
 

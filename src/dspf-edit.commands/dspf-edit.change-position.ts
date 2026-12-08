@@ -132,11 +132,15 @@ async function handleChangePositionCommand(node: DdsNode): Promise<void> {
 async function collectNewPosition(elementName: string, currentPosition: ElementPosition): Promise<ElementPosition | null> {
     // Step 1: Get new row
     const newRow = await collectRowPosition(elementName, currentPosition.row);
-    if (newRow === null) return null;
+    if (newRow === null) {
+        return null;
+    };
 
     // Step 2: Get new column
     const newColumn = await collectColumnPosition(elementName, currentPosition.column);
-    if (newColumn === null) return null;
+    if (newColumn === null) {
+        return null;
+    };
 
     return {
         row: newRow,
@@ -159,7 +163,9 @@ async function collectRowPosition(elementName: string, currentRow: number): Prom
         validateInput: (value: string) => validateRowPosition(value)
     });
 
-    if (rowInput === undefined) return null; // User cancelled
+    if (rowInput === undefined) {
+        return null; // User cancelled
+    };
     return Number(rowInput);
 };
 
@@ -178,7 +184,9 @@ async function collectColumnPosition(elementName: string, currentColumn: number)
         validateInput: (value: string) => validateColumnPosition(value)
     });
 
-    if (columnInput === undefined) return null; // User cancelled
+    if (columnInput === undefined) {
+        return null; // User cancelled
+    };
     return Number(columnInput);
 };
 

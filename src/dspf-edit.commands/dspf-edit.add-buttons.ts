@@ -134,7 +134,9 @@ async function collectButtonDefinitions(): Promise<ButtonDefinition[]> {
 
     while (true) {
         const key = await getFunctionKeyFromUser(buttons);
-        if (!key) break;
+        if (!key) {
+            break;
+        };
 
         const label = await getButtonLabelFromUser(key);
         if (!label) {
@@ -191,7 +193,9 @@ async function getButtonLabelFromUser(key: string): Promise<string | null> {
  * @returns Error message or empty string if valid
  */
 function validateFunctionKey(value: string, existingButtons: ButtonDefinition[]): string {
-    if (!value) return '';
+    if (!value) {
+        return '';
+    };
 
     const upper = value.toUpperCase();
 

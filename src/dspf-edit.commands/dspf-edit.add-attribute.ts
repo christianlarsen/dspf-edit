@@ -330,7 +330,9 @@ function buildAttributeEdits(
  */
 export async function addAttributeToMultipleElements(editor: vscode.TextEditor, nodes: DdsNode[]): Promise<void> {
     const targets = nodes.filter(n => n.ddsElement.kind === 'field' || n.ddsElement.kind === 'constant');
-    if (targets.length === 0) return;
+    if (targets.length === 0) {
+        return;
+    };
 
     const selectedAttributes = await vscode.window.showQuickPick(getAvailableAttributes([]), {
         title: `Add Attribute to ${targets.length} elements`,
@@ -351,7 +353,9 @@ export async function addAttributeToMultipleElements(editor: vscode.TextEditor, 
         buildAttributeEdits(workspaceEdit, editor, node.ddsElement, attrToAdd);
     };
 
-    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the attributes'))) return;
+    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the attributes'))) {
+        return;
+    };
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -403,7 +407,9 @@ function createAttributeLineWithIndicators(attributeWithIndicators: AttributeWit
  */
 async function removeAttributesFromElement(editor: vscode.TextEditor, element: any): Promise<boolean> {
     const currentAttributes = getCurrentAttributesForElement(element);
-    if (currentAttributes.length === 0) return true;
+    if (currentAttributes.length === 0) {
+        return true;
+    };
 
     // Remove from the last line to the first: DDS allows other keywords (and, for a constant, its
     // own quoted value) to share a DSPATR's line(s), so removeKeywordTextFromLines strips just this

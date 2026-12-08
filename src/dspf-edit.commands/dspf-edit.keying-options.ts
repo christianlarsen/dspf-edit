@@ -148,10 +148,14 @@ function getCurrentKeyingOptions(element: any): KeywordValue[] {
 
     for (const attr of attributes) {
         const match = attr.value.match(/^CHECK\(\s*([^)]*?)\s*\)$/i);
-        if (!match) continue;
+        if (!match) {
+            continue;
+        };
 
         for (const code of match[1].toUpperCase().split(/\s+/)) {
-            if (!KEYING_OPTION_NAMES[code]) continue;
+            if (!KEYING_OPTION_NAMES[code]) {
+                continue;
+            };
             values.push({
                 code,
                 keywordText: attr.value,

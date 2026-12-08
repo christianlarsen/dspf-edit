@@ -13,17 +13,27 @@ function ddsLine(opts: { marker?: string; ind?: string; name?: string; row?: num
     const chars = new Array(80).fill(' ');
     chars[0] = 'A';
     chars[1] = marker;
-    for (let i = 0; i < ind.length && i < 9; i++) chars[2 + i] = ind[i];
-    for (let i = 0; i < name.length && i < 10; i++) chars[13 + i] = name[i];
+    for (let i = 0; i < ind.length && i < 9; i++) {
+        chars[2 + i] = ind[i];
+    };
+    for (let i = 0; i < name.length && i < 10; i++) {
+        chars[13 + i] = name[i];
+    };
     if (row !== '') {
         const rowStr = row.toString().padStart(3, ' ');
-        for (let i = 0; i < 3; i++) chars[33 + i] = rowStr[i];
+        for (let i = 0; i < 3; i++) {
+            chars[33 + i] = rowStr[i];
+        };
     };
     if (col !== '') {
         const colStr = col.toString().padStart(3, ' ');
-        for (let i = 0; i < 3; i++) chars[36 + i] = colStr[i];
+        for (let i = 0; i < 3; i++) {
+            chars[36 + i] = colStr[i];
+        };
     };
-    for (let i = 0; i < keyword.length && i < 36; i++) chars[39 + i] = keyword[i];
+    for (let i = 0; i < keyword.length && i < 36; i++) {
+        chars[39 + i] = keyword[i];
+    };
     return '00000' + chars.join('');
 }
 

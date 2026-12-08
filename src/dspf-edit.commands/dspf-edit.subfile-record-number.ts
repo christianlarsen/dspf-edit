@@ -126,7 +126,9 @@ async function handleSubfileRecordNumberCommand(node: DdsNode): Promise<void> {
                 return;
             };
             const deleted = await offerToDeleteField(editor, recordName, current.field);
-            if (deleted === undefined) return;
+            if (deleted === undefined) {
+                return;
+            };
             await nudgeCursor();
             vscode.window.showInformationMessage(`SFLRCDNBR removed from field ${current.field.name}${deleted.length > 0 ? ' (field deleted)' : ''}.`);
         };
@@ -170,7 +172,9 @@ async function changeRecordNumberField(editor: vscode.TextEditor, recordName: st
 
     const target = findField(editor, recordName, name);
     if (!target) {
-        if (!(await renameFieldLine(editor, current.field, name))) return;
+        if (!(await renameFieldLine(editor, current.field, name))) {
+            return;
+        };
         await nudgeCursor();
         vscode.window.showInformationMessage(`Field ${current.field.name} renamed to ${name}.`);
         return;
@@ -178,11 +182,17 @@ async function changeRecordNumberField(editor: vscode.TextEditor, recordName: st
 
     // Moving: the keyword comes off the old field first, then goes on the new one, re-read since
     // removing it may have taken a line out above.
-    if (!(await removeKeyword(editor, current))) return;
+    if (!(await removeKeyword(editor, current))) {
+        return;
+    };
     const moved = findField(editor, recordName, name);
-    if (!moved || !(await addKeywordToField(editor, moved, current.attr.value))) return;
+    if (!moved || !(await addKeywordToField(editor, moved, current.attr.value))) {
+        return;
+    };
     const deleted = await offerToDeleteField(editor, recordName, current.field);
-    if (deleted === undefined) return;
+    if (deleted === undefined) {
+        return;
+    };
 
     await nudgeCursor();
     vscode.window.showInformationMessage(`${current.attr.value} moved from field ${current.field.name} to ${name}${deleted.length > 0 ? ` (${current.field.name} deleted)` : ''}.`);
@@ -204,8 +214,12 @@ async function askFieldName(recordName: string, currentName: string | undefined)
         validateInput: input => {
             const name = input.trim().toUpperCase();
             const formatError = validateFieldNameFormat(name);
-            if (formatError) return formatError;
-            if (name === currentName) return null;
+            if (formatError) {
+                return formatError;
+            };
+            if (name === currentName) {
+                return null;
+            };
             const existing = findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === name);
             return existing ? fieldProblem(existing) : null;
         }

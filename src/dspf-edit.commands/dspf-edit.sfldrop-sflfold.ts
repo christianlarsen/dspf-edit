@@ -161,7 +161,9 @@ function showToggleMenu(items: SflToggleMenuItem[], recordName: string): Promise
 
         let settled = false;
         const finish = (result: { action: 'select' | 'remove'; toggleType: ToggleType } | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -272,7 +274,9 @@ async function collectIndicators(commandType: string, keyNumber: string): Promis
             prompt: `Enter indicator ${indicators.length + 1} (e.g., '50', 'N50', or leave empty to finish)`,
             placeHolder: 'Indicator (1-99, optional N prefix)',
             validateInput: (value: string) => {
-                if (!value.trim()) return null;
+                if (!value.trim()) {
+                    return null;
+                };
                 if (!/^N?[0-9]{1,2}$/i.test(value.trim())) {
                     return 'Invalid indicator format. Use format like: 50, N50, 5, N99';
                 }

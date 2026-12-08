@@ -74,7 +74,9 @@ async function handleSortElementsCommand(node: DdsNode): Promise<void> {
 
         // Get sort criteria from user
         const sortCriteria = await getSortCriteriaFromUser(elementsSummary);
-        if (!sortCriteria) return;
+        if (!sortCriteria) {
+            return;
+        };
 
         // Sort elements according to criteria
         const sortedElements = sortElementsByCriteria(elementsWithAttributes, sortCriteria);
@@ -249,7 +251,9 @@ async function getSortCriteriaFromUser(elementsSummary: string): Promise<SortCri
         }
     );
 
-    if (!sortBy) return null;
+    if (!sortBy) {
+        return null;
+    };
 
     // Then, choose sort direction
     const direction = await vscode.window.showQuickPick(
@@ -263,7 +267,9 @@ async function getSortCriteriaFromUser(elementsSummary: string): Promise<SortCri
         }
     );
 
-    if (!direction) return null;
+    if (!direction) {
+        return null;
+    };
 
     return {
         sortBy: sortBy.value as 'row' | 'column' | 'rowColumn',
@@ -350,7 +356,9 @@ function sortElementsByCriteria(elements: ElementWithAttributes[], criteria: Sor
  * @param sortedElements - Array of elements in the desired order
  */
 async function applySortToDocument(editor: vscode.TextEditor, sortedElements: ElementWithAttributes[]): Promise<boolean> {
-    if (sortedElements.length === 0) return true;
+    if (sortedElements.length === 0) {
+        return true;
+    };
 
     const document = editor.document;
     const workspaceEdit = new vscode.WorkspaceEdit();

@@ -171,7 +171,9 @@ function readCursorLocationKeywords(attributes: DdsAttribute[] | undefined): Cur
     const result: CursorLocationKeywords = {};
     for (const attr of attributes ?? []) {
         const match = attr.value.trim().match(/^(RTNCSRLOC|SFLCSRRRN)\(\s*(.*?)\s*\)$/i);
-        if (!match) continue;
+        if (!match) {
+            continue;
+        };
         const tokens = match[2].toUpperCase().split(/\s+/).filter(Boolean);
         const qualifier = tokens[0]?.startsWith('*') ? tokens.shift()! : '';
         const format: CursorLocationFormat = match[1].toUpperCase() === 'SFLCSRRRN'
@@ -224,7 +226,9 @@ function showCursorLocationMenu(
 
         let settled = false;
         const finish = (result: { action: 'set' | 'remove'; format: CursorLocationFormat } | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -267,7 +271,9 @@ async function setCursorLocation(
     let qualifier = current?.qualifier ?? '';
     if (format === 'position') {
         const picked = await pickPositionQualifier(qualifier);
-        if (!picked) return;
+        if (!picked) {
+            return;
+        };
         qualifier = picked;
     };
     const parameters = parametersOf(format, qualifier);
@@ -299,22 +305,32 @@ async function setCursorLocation(
     for (let i = 0; i < names.length; i++) {
         const oldName = oldNames[i];
         const newName = names[i];
-        if (!oldName || oldName === newName || stillUsed.has(oldName) || findField(editor, recordName, newName)) continue;
+        if (!oldName || oldName === newName || stillUsed.has(oldName) || findField(editor, recordName, newName)) {
+            continue;
+        };
         const oldField = findField(editor, recordName, oldName);
-        if (!oldField || definitionProblem(oldField, parameters[i].definition)) continue;
-        if (!(await renameFieldLine(editor, oldField, newName))) return;
+        if (!oldField || definitionProblem(oldField, parameters[i].definition)) {
+            continue;
+        };
+        if (!(await renameFieldLine(editor, oldField, newName))) {
+            return;
+        };
         renamed.push(`${oldName} → ${newName}`);
     };
 
     // Fields no longer used by any of the keywords, if the user agrees.
     const unused = oldNames.filter(name => !stillUsed.has(name) && findField(editor, recordName, name));
     const deleted = await deleteUnusedFields(editor, recordName, keywordNameOf(format), unused);
-    if (deleted === undefined) return;
+    if (deleted === undefined) {
+        return;
+    };
 
     // Fields still missing, created after the record's hidden fields.
     const created = names.filter(name => !findField(editor, recordName, name));
     const createdLines = created.map(name => hiddenFieldLine(name, parameters[names.indexOf(name)].definition));
-    if (!(await insertHiddenFieldLines(editor, recordName, createdLines))) return;
+    if (!(await insertHiddenFieldLines(editor, recordName, createdLines))) {
+        return;
+    };
 
     await nudgeCursor();
     const details = [
@@ -361,9 +377,13 @@ async function collectFieldNames(recordName: string, parameters: ParameterSpec[]
             ignoreFocusOut: true,
             validateInput: input => {
                 const name = input.trim().toUpperCase();
-                if (!name) return parameter.optional ? null : 'This field is required.';
+                if (!name) {
+                    return parameter.optional ? null : 'This field is required.';
+                };
                 const formatError = validateFieldNameFormat(name);
-                if (formatError) return formatError;
+                if (formatError) {
+                    return formatError;
+                };
                 if (names.includes(name) || otherNames.includes(name)) {
                     return `${name} is already used by another parameter: each one needs a field of its own.`;
                 };
@@ -410,7 +430,9 @@ async function removeCursorLocation(
     const otherFields = otherFormatsFields(keywords, format);
     const unused = keyword.fields.filter(name => !otherFields.includes(name) && findField(editor, recordName, name));
     const deleted = await deleteUnusedFields(editor, recordName, keywordNameOf(format), unused);
-    if (deleted === undefined) return;
+    if (deleted === undefined) {
+        return;
+    };
 
     await nudgeCursor();
     vscode.window.showInformationMessage(`${keyword.attr.value} removed from record ${recordName}${deleted.length > 0 ? ` (fields deleted: ${deleted.join(', ')})` : ''}.`);

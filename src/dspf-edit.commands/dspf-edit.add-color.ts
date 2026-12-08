@@ -255,7 +255,9 @@ function buildColorEdits(
  */
 export async function addColorToMultipleElements(editor: vscode.TextEditor, nodes: DdsNode[]): Promise<void> {
     const targets = nodes.filter(n => n.ddsElement.kind === 'field' || n.ddsElement.kind === 'constant');
-    if (targets.length === 0) return;
+    if (targets.length === 0) {
+        return;
+    };
 
     const selectedColors = await vscode.window.showQuickPick(getAvailableColors([]), {
         title: `Add Color to ${targets.length} elements`,
@@ -276,7 +278,9 @@ export async function addColorToMultipleElements(editor: vscode.TextEditor, node
         buildColorEdits(workspaceEdit, editor, node.ddsElement, colorsToAdd);
     };
 
-    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the colors'))) return;
+    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the colors'))) {
+        return;
+    };
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -357,7 +361,9 @@ function createColorLineWithIndicators(colorWithIndicators: ColorWithIndicators)
  */
 async function removeColorsFromElement(editor: vscode.TextEditor, element: any): Promise<boolean> {
     const currentColors = getCurrentColorsForElement(element);
-    if (currentColors.length === 0) return true;
+    if (currentColors.length === 0) {
+        return true;
+    };
 
     // Remove from the last line to the first: DDS allows other keywords (and, for a constant, its
     // own quoted value) to share a color's line(s), so removeKeywordTextFromLines strips just this

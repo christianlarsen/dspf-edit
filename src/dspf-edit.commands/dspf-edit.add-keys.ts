@@ -138,7 +138,9 @@ async function manageKeyCommands(editor: vscode.TextEditor, scope: KeyScope): Pr
         const title = `Command keys for ${scope.where === 'file level' ? 'the file' : scope.where}`;
         const outcome = await showKeyWindow(items, keys.length > 0, title,
             items.find(item => item.keyIndex >= 0 && keys[item.keyIndex].value.keywordText === focusKeyword));
-        if (!outcome) return;
+        if (!outcome) {
+            return;
+        };
 
         const key = 'keyIndex' in outcome ? keys[outcome.keyIndex] : undefined;
         focusKeyword = key?.value.keywordText;
@@ -158,16 +160,24 @@ async function manageKeyCommands(editor: vscode.TextEditor, scope: KeyScope): Pr
                 break;
             case 'remove':
                 done = await removeWholeKeyword(editor, scope.element, key!.value);
-                if (done) vscode.window.showInformationMessage(`Removed ${key!.value.keywordText} from the ${scope.where}.`);
+                if (done) {
+                    vscode.window.showInformationMessage(`Removed ${key!.value.keywordText} from the ${scope.where}.`);
+                };
                 break;
             case 'removeAll':
                 done = await removeAllKeys(editor, scope);
-                if (done) vscode.window.showInformationMessage(`Removed all command keys from the ${scope.where}.`);
+                if (done) {
+                    vscode.window.showInformationMessage(`Removed all command keys from the ${scope.where}.`);
+                };
                 break;
         };
 
-        if (done) await nudgeCursor();
-        if (!refreshScope(editor, scope)) return;
+        if (done) {
+            await nudgeCursor();
+        };
+        if (!refreshScope(editor, scope)) {
+            return;
+        };
     };
 };
 
@@ -240,7 +250,9 @@ function showKeyWindow(
     return new Promise(resolve => {
         const quickPick = vscode.window.createQuickPick<KeyCommandItem>();
         quickPick.items = items;
-        if (focus) quickPick.activeItems = [focus];
+        if (focus) {
+            quickPick.activeItems = [focus];
+        };
         quickPick.title = title;
         quickPick.placeholder = 'Select a key to change it — its buttons set indicators or remove it';
         quickPick.buttons = canRemoveAll ? [removeAllButton] : [];
@@ -248,7 +260,9 @@ function showKeyWindow(
 
         let settled = false;
         const finish = (result: KeyWindowOutcome | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -261,7 +275,9 @@ function showKeyWindow(
         });
         quickPick.onDidAccept(() => {
             const picked = quickPick.selectedItems[0];
-            if (!picked) return;
+            if (!picked) {
+                return;
+            };
             finish(picked.keyIndex >= 0 ? { action: 'edit', keyIndex: picked.keyIndex } : { action: 'add' });
         });
         quickPick.onDidHide(() => {
@@ -284,7 +300,9 @@ function showKeyWindow(
 export function parseKeyCommand(keywordText: string): KeyCommandContent | undefined {
     // A quote inside the text is written twice, as in every DDS literal.
     const match = keywordText.match(/^(CA|CF)(\d{2})(?:\(\s*(\d{1,2})?\s*(?:'((?:[^']|'')*)')?\s*\))?$/i);
-    if (!match) return undefined;
+    if (!match) {
+        return undefined;
+    };
     return {
         type: match[1].toUpperCase() as KeyType,
         keyNumber: match[2],
@@ -335,10 +353,14 @@ export function readKeyUses(): KeyUse[] {
  */
 function refreshScope(editor: vscode.TextEditor, scope: KeyScope): boolean {
     const elements = parseDocument(editor.document.getText());
-    if (scope.element.kind === 'file') return true;
+    if (scope.element.kind === 'file') {
+        return true;
+    };
 
     const record = elements.find(el => el.kind === 'record' && el.lineIndex === scope.element.lineIndex);
-    if (!record) return false;
+    if (!record) {
+        return false;
+    };
     scope.element = record;
     return true;
 };
@@ -346,7 +368,9 @@ function refreshScope(editor: vscode.TextEditor, scope: KeyScope): boolean {
 /** The keyword a key is written as: the text only goes with a response indicator. */
 export function keyCommandKeyword(content: KeyCommandContent): string {
     const { type, keyNumber, responseIndicator, text } = content;
-    if (!responseIndicator) return `${type}${keyNumber}`;
+    if (!responseIndicator) {
+        return `${type}${keyNumber}`;
+    };
     return `${type}${keyNumber}(${responseIndicator}${text ? ` '${text.replace(/'/g, "''")}'` : ''})`;
 };
 
@@ -359,13 +383,19 @@ export function keyCommandKeyword(content: KeyCommandContent): string {
  */
 async function addKey(editor: vscode.TextEditor, scope: KeyScope, keys: KeyCommand[], uses: KeyUse[]): Promise<boolean> {
     const keyNumber = await pickNewKeyNumber(keys, uses, scope);
-    if (!keyNumber) return false;
+    if (!keyNumber) {
+        return false;
+    };
 
     const content = await collectKeyCommand(keyNumber, uses);
-    if (!content) return false;
+    if (!content) {
+        return false;
+    };
 
     const keywordText = keyCommandKeyword(content);
-    if (!(await insertKeywordLines(editor, findElementInsertionPoint(editor, scope.element), keywordText))) return false;
+    if (!(await insertKeywordLines(editor, findElementInsertionPoint(editor, scope.element), keywordText))) {
+        return false;
+    };
     vscode.window.showInformationMessage(`Added ${keywordText} to the ${scope.where}.`);
     return true;
 };
@@ -378,10 +408,14 @@ async function editKey(editor: vscode.TextEditor, key: KeyCommand, uses: KeyUse[
     // The key's own keyword doesn't clash with what it's being changed to.
     const others = uses.filter(use => !(use.where === scope.where && use.lineIndex === key.value.lineIndex && use.keyNumber === key.content.keyNumber));
     const content = await collectKeyCommand(key.content.keyNumber, others, key.content);
-    if (!content) return false;
+    if (!content) {
+        return false;
+    };
 
     const newKeywordText = keyCommandKeyword(content);
-    if (newKeywordText === key.value.keywordText) return false;
+    if (newKeywordText === key.value.keywordText) {
+        return false;
+    };
 
     const { lineIndex, lastLineIndex, keywordText } = key.value;
     return replaceKeywordTextInLines(editor, lineIndex, lastLineIndex, keywordText, newKeywordText);
@@ -395,9 +429,15 @@ async function removeKeys(editor: vscode.TextEditor, scope: KeyScope, keys: KeyC
     for (const target of [...keys].sort((a, b) => b.value.lineIndex - a.value.lineIndex)) {
         const current = readScopeKeys(scope).find(key =>
             key.value.keywordText === target.value.keywordText && key.value.lineIndex === target.value.lineIndex);
-        if (!current) continue;
-        if (!(await removeWholeKeyword(editor, scope.element, current.value))) return false;
-        if (!refreshScope(editor, scope)) return false;
+        if (!current) {
+            continue;
+        };
+        if (!(await removeWholeKeyword(editor, scope.element, current.value))) {
+            return false;
+        };
+        if (!refreshScope(editor, scope)) {
+            return false;
+        };
     };
     return true;
 };
@@ -417,7 +457,9 @@ async function pickNewKeyNumber(keys: KeyCommand[], uses: KeyUse[], scope: KeySc
     const items: (vscode.QuickPickItem & { keyNumber: string; clashes: KeyUse[] })[] = [];
     for (let i = 1; i <= 24; i++) {
         const keyNumber = i.toString().padStart(2, '0');
-        if (keys.some(key => key.content.keyNumber === keyNumber)) continue;
+        if (keys.some(key => key.content.keyNumber === keyNumber)) {
+            continue;
+        };
         const clashes = otherLevelUses(keyNumber, uses, scope);
         items.push({
             keyNumber,
@@ -437,8 +479,12 @@ async function pickNewKeyNumber(keys: KeyCommand[], uses: KeyUse[], scope: KeySc
             placeHolder: 'Select the key to add',
             ignoreFocusOut: true
         });
-        if (!picked) return undefined;
-        if (picked.clashes.length === 0) return picked.keyNumber;
+        if (!picked) {
+            return undefined;
+        };
+        if (picked.clashes.length === 0) {
+            return picked.keyNumber;
+        };
 
         await vscode.window.showErrorMessage(
             `${picked.label} can't be added to the ${scope.where}: it is ${describeUses(picked.clashes)}. ` +
@@ -458,7 +504,9 @@ async function pickNewKeyNumber(keys: KeyCommand[], uses: KeyUse[], scope: KeySc
  */
 async function collectKeyCommand(keyNumber: string, uses: KeyUse[], current?: KeyCommandContent): Promise<KeyCommandContent | undefined> {
     const type = await pickKeyType(keyNumber, uses, current?.type);
-    if (!type) return undefined;
+    if (!type) {
+        return undefined;
+    };
 
     const responseIndicator = await vscode.window.showInputBox({
         title: `${keyLabel(keyNumber)} — Response Indicator`,
@@ -468,7 +516,9 @@ async function collectKeyCommand(keyNumber: string, uses: KeyUse[], current?: Ke
         ignoreFocusOut: true,
         validateInput: value => !value.trim() || /^(0[1-9]|[1-9]\d)$/.test(value.trim().padStart(2, '0')) ? null : 'Enter an indicator from 01 to 99, or leave it blank'
     });
-    if (responseIndicator === undefined) return undefined;
+    if (responseIndicator === undefined) {
+        return undefined;
+    };
     if (!responseIndicator.trim()) {
         return { type, keyNumber };
     };
@@ -481,7 +531,9 @@ async function collectKeyCommand(keyNumber: string, uses: KeyUse[], current?: Ke
         ignoreFocusOut: true,
         validateInput: value => value.trim().length > 50 ? 'The text must be 50 characters or fewer' : null
     });
-    if (text === undefined) return undefined;
+    if (text === undefined) {
+        return undefined;
+    };
 
     return { type, keyNumber, responseIndicator: responseIndicator.trim().padStart(2, '0'), text: text.trim() || undefined };
 };
@@ -515,10 +567,14 @@ async function pickKeyType(keyNumber: string, uses: KeyUse[], currentType?: KeyT
             placeHolder: 'Choose CF (function key) or CA (attention key)',
             ignoreFocusOut: true
         });
-        if (!picked) return undefined;
+        if (!picked) {
+            return undefined;
+        };
 
         const clashes = clashesWith(picked.type);
-        if (clashes.length === 0) return picked.type;
+        if (clashes.length === 0) {
+            return picked.type;
+        };
 
         await vscode.window.showErrorMessage(
             `${keyLabel(keyNumber)} can't be ${picked.type}${keyNumber}: it is ${describeUses(clashes)}. ` +

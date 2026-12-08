@@ -318,14 +318,18 @@ function showEditFieldMenu(element: any, focus: EditFieldProperty | undefined): 
         const quickPick = vscode.window.createQuickPick<typeof items[number]>();
         quickPick.items = items;
         const focused = items.find(item => item.property === focus);
-        if (focused) quickPick.activeItems = [focused];
+        if (focused) {
+            quickPick.activeItems = [focused];
+        };
         quickPick.title = `Edit field ${element.name}`;
         quickPick.placeholder = 'Select what to change — Escape to close';
         quickPick.ignoreFocusOut = true;
 
         let settled = false;
         const finish = (result: EditFieldProperty | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -360,17 +364,23 @@ async function collectFieldEditTarget(element: any, property: EditFieldProperty)
         };
         case 'kind': {
             const isNumeric = await promptForFieldKind(current.isNumeric, current.name);
-            if (isNumeric === undefined || isNumeric === current.isNumeric) return undefined;
+            if (isNumeric === undefined || isNumeric === current.isNumeric) {
+                return undefined;
+            };
             let size: FieldSize | undefined = { length: current.size.length, decimals: isNumeric ? 0 : undefined };
             if (isNumeric && size.length > MAX_NUMERIC_LENGTH) {
                 size = await promptForFieldSize(element, current.name, true);
-                if (!size) return undefined;
+                if (!size) {
+                    return undefined;
+                };
             };
             return { ...current, isNumeric, size };
         };
         case 'size': {
             const size = await promptForFieldSize(element, current.name, current.isNumeric);
-            if (!size || (size.length === current.size.length && (size.decimals ?? 0) === (current.size.decimals ?? 0))) return undefined;
+            if (!size || (size.length === current.size.length && (size.decimals ?? 0) === (current.size.decimals ?? 0))) {
+                return undefined;
+            };
             return { ...current, size };
         };
         case 'usage': {
@@ -501,28 +511,38 @@ export async function addFieldAtPosition(recordName: string, position: FieldPosi
         const recordElement = { name: recordName };
 
         const fieldName = await promptForNewFieldName(recordElement);
-        if (!fieldName) return;
+        if (!fieldName) {
+            return;
+        };
 
         const quickKind = await collectQuickFieldKind(fieldName, recordName);
-        if (quickKind === null) return;
+        if (quickKind === null) {
+            return;
+        };
 
         let newFieldLine: string;
         let controlFieldLines: string[] = [];
 
         if (quickKind !== 'advanced' && 'selection' in quickKind) {
             const texts = await collectNewChoices(fieldName);
-            if (!texts) return;
+            if (!texts) {
+                return;
+            };
             ({ line: newFieldLine, controlFieldLines } = selectionFieldSource(fieldName, quickKind.selection === 'multiple', texts, position, recordName));
         } else if (quickKind !== 'advanced' && !('referenced' in quickKind)) {
             const size = await collectQuickFieldSize(fieldName, quickKind.isNumeric);
-            if (!size) return;
+            if (!size) {
+                return;
+            };
 
             newFieldLine = generateQuickFieldLines(fieldName, quickKind.isNumeric, quickKind.usage, size, position);
         } else {
             const advanced = quickKind === 'advanced'
                 ? await collectAdvancedFieldDefinition(fieldName, recordName)
                 : await collectReferencedFieldDefinition(fieldName, quickKind.referenced, recordName);
-            if (!advanced) return;
+            if (!advanced) {
+                return;
+            };
 
             // These usage types don't have screen positions, same as the tree command's own flow.
             const finalPosition: FieldPosition = (advanced.usage.type === 'H' || advanced.usage.type === 'M' || advanced.usage.type === 'P')
@@ -540,7 +560,9 @@ export async function addFieldAtPosition(recordName: string, position: FieldPosi
         };
 
         await insertNewField(editor, recordElement, newFieldLine);
-        if (!(await insertControlFields(editor, recordName, controlFieldLines))) return;
+        if (!(await insertControlFields(editor, recordName, controlFieldLines))) {
+            return;
+        };
 
         vscode.window.showInformationMessage(`Field '${fieldName}' successfully added to record '${recordName}'.`);
 
@@ -613,11 +635,21 @@ async function collectQuickFieldKind(fieldName: string, recordName: string): Pro
         ignoreFocusOut: true
     });
 
-    if (!selection) return null;
-    if (selection.advanced) return 'advanced';
-    if (selection.referenced) return { referenced: selection.referenced };
-    if (selection.selection) return { selection: selection.selection };
-    if (typeof selection.index !== 'number') return null;
+    if (!selection) {
+        return null;
+    };
+    if (selection.advanced) {
+        return 'advanced';
+    };
+    if (selection.referenced) {
+        return { referenced: selection.referenced };
+    };
+    if (selection.selection) {
+        return { selection: selection.selection };
+    };
+    if (typeof selection.index !== 'number') {
+        return null;
+    };
 
     const kind = QUICK_FIELD_KINDS[selection.index];
     return {
@@ -641,7 +673,9 @@ async function collectQuickFieldSize(fieldName: string, isNumeric: boolean): Pro
             placeHolder: "10,2",
             validateInput: validateNumericFieldSize
         });
-        if (!sizeInput) return null;
+        if (!sizeInput) {
+            return null;
+        };
         return parseSize(sizeInput);
     };
 
@@ -651,7 +685,9 @@ async function collectQuickFieldSize(fieldName: string, isNumeric: boolean): Pro
         placeHolder: "10",
         validateInput: validateFieldLength
     });
-    if (!lengthInput) return null;
+    if (!lengthInput) {
+        return null;
+    };
     return { length: Number(lengthInput), decimals: 0 };
 };
 
@@ -728,16 +764,22 @@ async function collectAdvancedFieldDefinition(fieldName: string, recordName: str
     typeConfig?: FieldTypeConfig;
 } | null> {
     const usage = await collectFieldUsage(fieldName, isSubfileRecord(recordName));
-    if (!usage) return null;
+    if (!usage) {
+        return null;
+    };
 
     if (usage.type === 'M') {
         const length = await promptForMessageFieldLength(fieldName);
-        if (!length) return null;
+        if (!length) {
+            return null;
+        };
         return { usage, isReferenced: false, typeConfig: { type: '', size: { length, decimals: 0 } } };
     };
 
     const typeConfig = await collectFieldTypeConfiguration(fieldName, usage.type);
-    if (!typeConfig) return null;
+    if (!typeConfig) {
+        return null;
+    };
 
     return { usage, isReferenced: false, typeConfig };
 };
@@ -758,10 +800,14 @@ async function collectReferencedFieldDefinition(fieldName: string, source: Refer
     const reference = source === 'ref' ? await collectRefFileReference(fieldName)
         : source === 'src' ? await collectSourceFieldReference(fieldName, recordName)
         : await collectFieldReferenceFromFile(fieldName);
-    if (!reference) return null;
+    if (!reference) {
+        return null;
+    };
 
     const usage = await collectFieldUsage(fieldName);
-    if (!usage) return null;
+    if (!usage) {
+        return null;
+    };
 
     return { usage, isReferenced: true, reference };
 };
@@ -775,28 +821,40 @@ async function collectReferencedFieldDefinition(fieldName: string, source: Refer
  */
 async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordElement: any): Promise<{ name: string; line: string; controlFieldLines?: string[] } | null> {
     const fieldName = await promptForNewFieldName(recordElement);
-    if (!fieldName) return null;
+    if (!fieldName) {
+        return null;
+    };
 
     const quickKind = await collectQuickFieldKind(fieldName, recordElement.name);
-    if (quickKind === null) return null;
+    if (quickKind === null) {
+        return null;
+    };
 
     if (quickKind !== 'advanced' && 'selection' in quickKind) {
         const texts = await collectNewChoices(fieldName);
-        if (!texts) return null;
+        if (!texts) {
+            return null;
+        };
         const position = await collectFieldPosition(editor, fieldName, recordElement, { length: 2, decimals: 0 });
-        if (!position) return null;
+        if (!position) {
+            return null;
+        };
         return { name: fieldName, ...selectionFieldSource(fieldName, quickKind.selection === 'multiple', texts, position, recordElement.name) };
     };
 
     if (quickKind !== 'advanced' && !('referenced' in quickKind)) {
         const size = await collectQuickFieldSize(fieldName, quickKind.isNumeric);
-        if (!size) return null;
+        if (!size) {
+            return null;
+        };
 
         // A hidden field has no position.
         const position = quickKind.usage.type === 'H'
             ? { row: 0, column: 0 }
             : await collectFieldPosition(editor, fieldName, recordElement, size);
-        if (!position) return null;
+        if (!position) {
+            return null;
+        };
 
         return { name: fieldName, line: generateQuickFieldLines(fieldName, quickKind.isNumeric, quickKind.usage, size, position) };
     };
@@ -804,7 +862,9 @@ async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordEle
     const advanced = quickKind === 'advanced'
         ? await collectAdvancedFieldDefinition(fieldName, recordElement.name)
         : await collectReferencedFieldDefinition(fieldName, quickKind.referenced, recordElement.name);
-    if (!advanced) return null;
+    if (!advanced) {
+        return null;
+    };
 
     // Hidden/Message/Program-to-system usage doesn't have a screen position.
     let position: FieldPosition;
@@ -812,7 +872,9 @@ async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordEle
         position = { row: 0, column: 0 };
     } else {
         const fieldPosition = await collectFieldPosition(editor, fieldName, recordElement, advanced.typeConfig?.size);
-        if (!fieldPosition) return null;
+        if (!fieldPosition) {
+            return null;
+        };
         position = fieldPosition;
     };
 
@@ -848,7 +910,9 @@ async function promptForNewFieldName(recordElement: any): Promise<string | undef
  */
 function validateNewFieldName(value: string, recordElement: any): string | null {
     const basicValidation = validateFieldNameFormat(value);
-    if (basicValidation) return basicValidation;
+    if (basicValidation) {
+        return basicValidation;
+    };
 
     const trimmedValue = value.trim().toUpperCase();
 
@@ -879,7 +943,9 @@ async function collectFieldUsage(fieldName: string, inSubfileRecord: boolean = f
         ignoreFocusOut: true
     });
 
-    if (!selection) return null;
+    if (!selection) {
+        return null;
+    };
 
     return {
         type: selection.value,
@@ -914,7 +980,9 @@ async function collectRefFileReference(fieldName: string): Promise<FieldReferenc
         value: fieldName,
         validateInput: (value) => validateFieldNameFormat(value)
     });
-    if (!referencedField) return null;
+    if (!referencedField) {
+        return null;
+    };
 
     return {
         library: '',
@@ -930,7 +998,9 @@ async function collectRefFileReference(fieldName: string): Promise<FieldReferenc
  */
 function getSourceFieldCandidates(recordName: string): { record: string; field: FieldInfo }[] {
     const recordIndex = fieldsPerRecords.findIndex(r => r.record === recordName);
-    if (recordIndex < 0) return [];
+    if (recordIndex < 0) {
+        return [];
+    };
 
     return fieldsPerRecords
         .slice(0, recordIndex + 1)
@@ -964,7 +1034,9 @@ async function collectSourceFieldReference(fieldName: string, recordName: string
             ignoreFocusOut: true
         }
     );
-    if (!selection) return null;
+    if (!selection) {
+        return null;
+    };
 
     return {
         library: '',
@@ -986,7 +1058,9 @@ async function collectFieldReferenceFromFile(fieldName: string): Promise<FieldRe
         placeHolder: "LIBRARY (optional)",
         validateInput: (value) => validateLibraryFileName(value, "Library", false)
     });
-    if (library === undefined) return null;
+    if (library === undefined) {
+        return null;
+    };
 
     // Get file name
     const file = await vscode.window.showInputBox({
@@ -995,7 +1069,9 @@ async function collectFieldReferenceFromFile(fieldName: string): Promise<FieldRe
         placeHolder: "FILE",
         validateInput: (value) => validateLibraryFileName(value, "File")
     });
-    if (!file) return null;
+    if (!file) {
+        return null;
+    };
 
     // Get referenced field name
     const referencedField = await vscode.window.showInputBox({
@@ -1005,7 +1081,9 @@ async function collectFieldReferenceFromFile(fieldName: string): Promise<FieldRe
         value: fieldName,
         validateInput: (value) => validateFieldNameFormat(value)
     });
-    if (!referencedField) return null;
+    if (!referencedField) {
+        return null;
+    };
 
     // Get the record format the field belongs to (optional) — needed only when the referenced
     // file has more than one record format containing a field with that name.
@@ -1015,7 +1093,9 @@ async function collectFieldReferenceFromFile(fieldName: string): Promise<FieldRe
         placeHolder: "RECORD FORMAT (optional)",
         validateInput: (value) => value.trim() === '' ? null : validateFieldNameFormat(value)
     });
-    if (recordFormat === undefined) return null;
+    if (recordFormat === undefined) {
+        return null;
+    };
 
     return {
         library: library.toUpperCase(),
@@ -1057,7 +1137,9 @@ export function validateLibraryFileName(value: string, type: string, required: b
 async function collectFieldTypeConfiguration(fieldName: string, usage: string): Promise<FieldTypeConfig | null> {
     // Get field type
     const fieldType = await promptForFieldType(fieldName, usage);
-    if (!fieldType) return null;
+    if (!fieldType) {
+        return null;
+    };
 
     const typeConfig = FIELD_TYPES[fieldType as keyof typeof FIELD_TYPES];
     
@@ -1067,7 +1149,9 @@ async function collectFieldTypeConfiguration(fieldName: string, usage: string): 
     if (typeConfig.hasLength) {
         // Field requires user-specified length
         const promptedSize = await promptForNewFieldSize(fieldName, fieldType);
-        if (!promptedSize) return null;
+        if (!promptedSize) {
+            return null;
+        };
         fieldSize = promptedSize;
     } else {
         // Fixed-length field - system determines length
@@ -1164,7 +1248,9 @@ async function promptForNewFieldSize(fieldName: string, fieldType: string): Prom
             validateInput: validateNumericFieldSize
         });
         
-        if (!sizeInput) return null;
+        if (!sizeInput) {
+            return null;
+        };
         return parseSize(sizeInput);
     } else {
         // Non-numeric field - ask for length only
@@ -1175,7 +1261,9 @@ async function promptForNewFieldSize(fieldName: string, fieldType: string): Prom
             validateInput: (value) => validateFieldLength(value)
         });
         
-        if (!lengthInput) return null;
+        if (!lengthInput) {
+            return null;
+        };
         return { length: Number(lengthInput), decimals: 0 };
     };
 };
@@ -1230,7 +1318,9 @@ async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string
         }
     );
 
-    if (!positioningType) return null;
+    if (!positioningType) {
+        return null;
+    };
 
     if (positioningType.value === "relative") {
         return await getRelativeFieldPosition(editor, recordElement, fieldSize);
@@ -1265,7 +1355,9 @@ async function getRelativeFieldPosition(editor: vscode.TextEditor, recordElement
         }
     );
 
-    if (!selectedElement) return null;
+    if (!selectedElement) {
+        return null;
+    };
 
     // Ask for relative position (above, below, or right)
     const relativePosition = await vscode.window.showQuickPick(
@@ -1292,7 +1384,9 @@ async function getRelativeFieldPosition(editor: vscode.TextEditor, recordElement
         }
     );
 
-    if (!relativePosition) return null;
+    if (!relativePosition) {
+        return null;
+    };
 
     // Calculate the new position
     const referenceElement = selectedElement.element;
@@ -1370,7 +1464,9 @@ async function getAbsoluteFieldPosition(fieldName: string, recordName: string): 
         placeHolder: "10",
         validateInput: (value) => validateNumericRange(value, minRow, maxRows, "Row")
     });
-    if (!row) return null;
+    if (!row) {
+        return null;
+    };
 
     // Get column position
     const column = await vscode.window.showInputBox({
@@ -1379,7 +1475,9 @@ async function getAbsoluteFieldPosition(fieldName: string, recordName: string): 
         placeHolder: "20",
         validateInput: (value) => validateNumericRange(value, 1, maxCols, "Column")
     });
-    if (!column) return null;
+    if (!column) {
+        return null;
+    };
 
     return {
         row: Number(row),
@@ -1391,18 +1489,24 @@ async function getAbsoluteFieldPosition(fieldName: string, recordName: string): 
  * Gets existing elements (fields and constants) in a specific record
  */
 async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
-    if (!editor) return [];
+    if (!editor) {
+        return [];
+    };
 
     const elements: ExistingElementInfo[] = [];
     const document = editor.document;
     
     // Find record boundaries
     const recordInfo = findRecord(recordName);
-    if (!recordInfo) return [];
+    if (!recordInfo) {
+        return [];
+    };
 
     // Scan through the record lines to find fields and constants
     for (let lineIndex = recordInfo.startIndex; lineIndex <= recordInfo.endIndex; lineIndex++) {
-        if (lineIndex >= document.lineCount) break;
+        if (lineIndex >= document.lineCount) {
+            break;
+        };
         
         const line = document.lineAt(lineIndex);
         
@@ -1422,7 +1526,9 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
 
     // Sort elements by row, then by column
     elements.sort((a, b) => {
-        if (a.row !== b.row) return a.row - b.row;
+        if (a.row !== b.row) {
+            return a.row - b.row;
+        };
         return a.column - b.column;
     });
 
@@ -1434,23 +1540,33 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
  */
 function parseFieldFromLine(lineText: string, lineIndex: number): ExistingElementInfo | null {
     // DDS field format: check if this looks like a field line
-    if (lineText.length < 44) return null;
-    if (!lineText.startsWith('     A')) return null;
+    if (lineText.length < 44) {
+        return null;
+    };
+    if (!lineText.startsWith('     A')) {
+        return null;
+    };
     
     // Extract field name (positions 19-28)
     const nameArea = getNameArea(lineText);
-    if (!nameArea) return null;
+    if (!nameArea) {
+        return null;
+    };
     
     // Extract row and column (raw offsets 38-41 and 41-44)
     const rowStr = getRowArea(lineText).trim();
     const colStr = getColArea(lineText).trim();
 
-    if (!rowStr || !colStr) return null;
+    if (!rowStr || !colStr) {
+        return null;
+    };
 
     const row = parseInt(rowStr, 10);
     const column = parseInt(colStr, 10);
 
-    if (isNaN(row) || isNaN(column)) return null;
+    if (isNaN(row) || isNaN(column)) {
+        return null;
+    };
 
     const lengthStr = lineText.substring(32, 34).trim();
     const length = parseInt(lengthStr, 10) || 10; // Default to 10 if can't parse
@@ -1471,28 +1587,40 @@ function parseFieldFromLine(lineText: string, lineIndex: number): ExistingElemen
  */
 function parseConstantFromLine(lineText: string, lineIndex: number): ExistingElementInfo | null {
     // DDS constant format: positions 7-38 are name/blank, 39-41 is row, 42-44 is column, 45+ is constant value
-    if (lineText.length < 45) return null;
+    if (lineText.length < 45) {
+        return null;
+    };
     
     // Check if this is a constant line (starts with "     A" and has quotes in the constant area)
-    if (!lineText.startsWith('     A')) return null;
+    if (!lineText.startsWith('     A')) {
+        return null;
+    };
     
     const constantArea = lineText.substring(DDS_COL.KEYWORD_START);
-    if (!constantArea.includes("'")) return null;
+    if (!constantArea.includes("'")) {
+        return null;
+    };
     
     // Extract row and column
     const rowStr = getRowArea(lineText).trim();
     const colStr = getColArea(lineText).trim();
     
-    if (!rowStr || !colStr) return null;
+    if (!rowStr || !colStr) {
+        return null;
+    };
     
     const row = parseInt(rowStr, 10);
     const column = parseInt(colStr, 10);
     
-    if (isNaN(row) || isNaN(column)) return null;
+    if (isNaN(row) || isNaN(column)) {
+        return null;
+    };
     
     // Extract the constant text (find the content between quotes)
     const quoteStart = constantArea.indexOf("'");
-    if (quoteStart === -1) return null;
+    if (quoteStart === -1) {
+        return null;
+    };
     
     let text = '';
     let i = quoteStart + 1;
@@ -1806,7 +1934,9 @@ async function promptForFieldName(element: any): Promise<string | undefined> {
  */
 function validateFieldName(value: string, element: any): string | null {
     const basicValidation = validateFieldNameFormat(value);
-    if (basicValidation) return basicValidation;
+    if (basicValidation) {
+        return basicValidation;
+    };
     
     // DDS field name cannot exceed 10 characters
     if (value.trim().length > 10) {
@@ -1876,7 +2006,9 @@ async function promptForFieldKind(currentIsNumeric: boolean, fieldName: string):
  */
 function validateNumericFieldSize(value: string): string | null {
     const error = validateFieldSize(value);
-    if (error) return error;
+    if (error) {
+        return error;
+    };
     return parseInt(value.trim(), 10) > MAX_NUMERIC_LENGTH
         ? `A numeric field cannot exceed ${MAX_NUMERIC_LENGTH} digits.`
         : null;
@@ -2059,7 +2191,9 @@ export function findUsageIncompatibleKeywords(element: any, newUsage: EditableUs
         if (newUsage === 'O' && /^DSPATR\(/i.test(value)) {
             const codes = value.substring(value.indexOf('(') + 1, value.lastIndexOf(')')).trim().split(/\s+/);
             const removedCodes = codes.filter(code => INPUT_CAPABLE_DSPATR_CODES.includes(code.toUpperCase()));
-            if (removedCodes.length === 0) return [];
+            if (removedCodes.length === 0) {
+                return [];
+            };
             const kept = codes.filter(code => !removedCodes.includes(code));
             return [kept.length === 0 ? { attr } : { attr, replacement: `DSPATR(${kept.join(' ')})`, removedCodes }];
         };

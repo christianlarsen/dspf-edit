@@ -69,7 +69,9 @@ export function findConditionProblems(lines: string[]): ConditionProblem[] {
         };
         const problem = checkConditionArea(line, lineIndex, sizes)
             ?? (previousContinues ? undefined : checkOrOnFirstLine(line, lineIndex));
-        if (problem) problems.push(problem);
+        if (problem) {
+            problems.push(problem);
+        };
         previousContinues = isIndicatorOnlyLine(line);
     });
     return problems;
@@ -84,7 +86,9 @@ function isIndicatorOnlyLine(line: string): boolean {
 
 /** O (OR) in column 7 on the first line of a condition, where there's nothing before it to OR with. */
 function checkOrOnFirstLine(line: string, lineIndex: number): ConditionProblem | undefined {
-    if (line.charAt(6) !== 'O') return undefined;
+    if (line.charAt(6) !== 'O') {
+        return undefined;
+    };
     return {
         lineIndex, startCol: 6, endCol: 7,
         message: 'O (OR) in column 7 on the first line of a condition: there\'s no condition above to OR it with, so column 7 must be blank. The compiler takes it as blank.',
@@ -157,7 +161,9 @@ function checkIndicatorSlots(
 ): ConditionProblem | undefined {
     for (const start of SLOT_STARTS) {
         const chunk = area.substring(start - 7, start - 4);
-        if (chunk.trim() === '') continue;
+        if (chunk.trim() === '') {
+            continue;
+        };
 
         const notCol = start + 1; // one-based column of the N
         const not = chunk.charAt(0);
@@ -228,7 +234,9 @@ function checkDisplaySizeCondition(
  * clear (a stray letter, a one-digit indicator, more than three) or when it's already right.
  */
 export function suggestConditionArea(marker: string, area: string): string | undefined {
-    if (area.includes('*')) return undefined;
+    if (area.includes('*')) {
+        return undefined;
+    };
 
     // An N or a digit in column 7 belongs to the first indicator, typed one column early.
     let source = area;
@@ -249,8 +257,12 @@ export function suggestConditionArea(marker: string, area: string): string | und
             tokens.push(raw[i]);
         };
     };
-    if (tokens.length === 0 || tokens.length > 3) return undefined;
-    if (!tokens.every(token => /^N?\d\d$/.test(token) && !token.endsWith('00'))) return undefined;
+    if (tokens.length === 0 || tokens.length > 3) {
+        return undefined;
+    };
+    if (!tokens.every(token => /^N?\d\d$/.test(token) && !token.endsWith('00'))) {
+        return undefined;
+    };
 
     const fixed = fixedMarker + tokens.map(token => token.padStart(3, ' ')).join('').padEnd(9, ' ');
     return fixed === marker + area ? undefined : fixed;
@@ -264,8 +276,12 @@ export function suggestConditionArea(marker: string, area: string): string | und
 export function findDeclaredSizes(lines: string[]): DeclaredSizes {
     const fileLevel: string[] = [];
     for (const line of lines) {
-        if (line.length > 6 && line.charAt(6) === '*') continue;
-        if (line.padEnd(17, ' ').charAt(16) === 'R') break;
+        if (line.length > 6 && line.charAt(6) === '*') {
+            continue;
+        };
+        if (line.padEnd(17, ' ').charAt(16) === 'R') {
+            break;
+        };
         fileLevel.push(line.substring(DDS_COL.KEYWORD_START).replace(/[+-]\s*$/, ''));
     };
 

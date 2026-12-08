@@ -156,16 +156,22 @@ async function collectRecordConfiguration(needsDspsiz: boolean): Promise<NewReco
     let dspsizConfig: DspsizConfig | undefined | null;
     if (needsDspsiz) {
         dspsizConfig = await collectDspsizConfiguration();
-        if (!dspsizConfig) return null;
+        if (!dspsizConfig) {
+            return null;
+        };
     };
 
     // Step 1: Get record name
     const recordName = await collectRecordName();
-    if (!recordName) return null;
+    if (!recordName) {
+        return null;
+    };
 
     // Step 2: Get record type
     const recordType = await collectRecordType();
-    if (!recordType) return null;
+    if (!recordType) {
+        return null;
+    };
 
     // Step 3: Collect type-specific configuration
     let windowConfig: WindowConfig | undefined | null;
@@ -173,17 +179,27 @@ async function collectRecordConfiguration(needsDspsiz: boolean): Promise<NewReco
 
     if (recordType === 'WINDOW' || recordType === 'SFLWDW') {
         windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? SUBFILE_CONTROL_FIELD_NAMES : []);
-        if (!windowConfig) return null;
+        if (!windowConfig) {
+            return null;
+        };
     };
 
     if (recordType === 'SFL' || recordType === 'SFLWDW') {
         subfileConfig = await collectSubfileConfiguration();
-        if (!subfileConfig) return null;
+        if (!subfileConfig) {
+            return null;
+        };
     };
 
-    if (windowConfig === null) windowConfig = undefined;
-    if (subfileConfig === null) subfileConfig = undefined;
-    if (dspsizConfig === null) dspsizConfig = undefined;
+    if (windowConfig === null) {
+        windowConfig = undefined;
+    };
+    if (subfileConfig === null) {
+        subfileConfig = undefined;
+    };
+    if (dspsizConfig === null) {
+        dspsizConfig = undefined;
+    };
 
     return {
         name: recordName,
@@ -307,11 +323,15 @@ async function collectWindowConfiguration(takenFieldNames: string[]): Promise<Wi
 
     // First, collect window size
     const windowSize = await collectWindowSize();
-    if (!windowSize) return null;
+    if (!windowSize) {
+        return null;
+    };
 
     // Then, collect positioning preference
     const position = await collectWindowPosition();
-    if (!position) return null;
+    if (!position) {
+        return null;
+    };
 
     // At the line and/or position in P fields: which ones, and any fixed part. The record is new,
     // so no field exists yet. A fixed part has to fit the smallest declared display size.
@@ -322,7 +342,9 @@ async function collectWindowConfiguration(takenFieldNames: string[]): Promise<Wi
             ? { rows: Math.min(...formats.map(f => f.rows)), cols: Math.min(...formats.map(f => f.cols)) }
             : { rows: fileSizeAttributes.maxRow1 || 24, cols: fileSizeAttributes.maxCol1 || 80 };
         positionFields = await collectWindowPositionFields(undefined, undefined, takenFieldNames, screen);
-        if (!positionFields) return null;
+        if (!positionFields) {
+            return null;
+        };
     };
 
     // Calculate actual dimensions for every declared display size (DSPSIZ format); when the file
@@ -339,7 +361,9 @@ async function collectWindowConfiguration(takenFieldNames: string[]): Promise<Wi
 
     // Collect window title (width is the same across every format, since only position varies)
     const title = await collectWindowTitle(dimensionsByFormat[0].dimensions.numCols);
-    if (title === null) return null; // User cancelled
+    if (title === null) {
+        return null; // User cancelled
+    };
 
     return {
         dimensionsByFormat,
@@ -368,7 +392,9 @@ async function collectWindowSize(): Promise<WindowSize | null> {
         placeHolder: "7",
         validateInput: (value) => validateNumericRange(value, 1, maxRows, "Number of rows")
     });
-    if (!numRows) return null;
+    if (!numRows) {
+        return null;
+    };
 
     const numCols = await vscode.window.showInputBox({
         title: 'Window Configuration - Size',
@@ -376,7 +402,9 @@ async function collectWindowSize(): Promise<WindowSize | null> {
         placeHolder: "40", 
         validateInput: (value) => validateNumericRange(value, 1, maxCols, "Number of columns")
     });
-    if (!numCols) return null;
+    if (!numCols) {
+        return null;
+    };
 
     return {
         numRows: Number(numRows),
@@ -564,7 +592,9 @@ async function collectWindowTitle(windowWidth: number): Promise<string | null> {
         validateInput: (value) => validateWindowTitle(value, windowWidth)
     });
 
-    if (title === undefined) return null; // User cancelled
+    if (title === undefined) {
+        return null; // User cancelled
+    };
     return title.trim();
 };
 
@@ -598,7 +628,9 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         placeHolder: 'SFLCTL',
         validateInput: validateRecordName
     });
-    if (!controlRecordName) return null;
+    if (!controlRecordName) {
+        return null;
+    };
 
     const size = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Size',
@@ -606,7 +638,9 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         placeHolder: '10',
         validateInput: (value) => validateNumericRange(value, 1, 9999, "Subfile size")
     });
-    if (!size) return null;
+    if (!size) {
+        return null;
+    };
 
     const page = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Page Size',
@@ -614,7 +648,9 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         placeHolder: '9',
         validateInput: (value) => validateNumericRange(value, 1, 9999, "Page size")
     });
-    if (!page) return null;
+    if (!page) {
+        return null;
+    };
 
     return {
         controlRecordName: controlRecordName.toUpperCase(),

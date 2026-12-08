@@ -136,7 +136,9 @@ async function handleEditConstantCommand(node: DdsNode): Promise<void> {
             element.column
         );
 
-        if (!newText) return;
+        if (!newText) {
+            return;
+        };
 
         // Apply the constant update
         await updateExistingConstant(editor, element, newText);
@@ -151,7 +153,9 @@ async function handleAddConstantCommand(node?: DdsNode): Promise<void> {
     await runWithDdsEditor('adding the constant', async ({ editor }) => {
         // Get constant properties from user
         const constantInfo = await getNewConstantInfo(editor, node);
-        if (!constantInfo) return;
+        if (!constantInfo) {
+            return;
+        };
 
         // On a menu, nothing goes on the rows the created menu keeps for itself
         const menuRefusal = menuPlacementRefusal(editor.document, undefined, constantInfo.row, constantInfo.column);
@@ -200,11 +204,15 @@ async function getNewConstantInfo(editor: vscode.TextEditor, contextNode?: DdsNo
         "",
         1 // Default column for validation
     );
-    if (!text) return null;
+    if (!text) {
+        return null;
+    };
 
     // Get position information
     const position = await getConstantPosition(editor, contextNode);
-    if (!position) return null;
+    if (!position) {
+        return null;
+    };
 
     return {
         text: text,
@@ -255,7 +263,9 @@ async function getPositionForRecord(editor: vscode.TextEditor, recordElement: an
         }
     );
 
-    if (!positioningType) return null;
+    if (!positioningType) {
+        return null;
+    };
 
     if (positioningType.value === "relative") {
         return await getRelativePosition(editor, recordElement);
@@ -292,7 +302,9 @@ async function getRelativePosition(editor: vscode.TextEditor, recordElement: any
         }
     );
 
-    if (!selectedConstant) return null;
+    if (!selectedConstant) {
+        return null;
+    };
 
     // Ask for relative position (above or below)
     const relativePosition = await vscode.window.showQuickPick(
@@ -314,7 +326,9 @@ async function getRelativePosition(editor: vscode.TextEditor, recordElement: any
         }
     );
 
-    if (!relativePosition) return null;
+    if (!relativePosition) {
+        return null;
+    };
 
     // Calculate the new position
     const referenceConstant = selectedConstant.constant;
@@ -353,13 +367,17 @@ async function getAbsolutePositionForRecord(recordElement: any): Promise<Constan
         title: `Enter row position for constant in record ${recordElement.name}`,
         validateInput: value => validateRowInput(value, bounds.maxRows, bounds.minRow)
     });
-    if (!row) return null;
+    if (!row) {
+        return null;
+    };
 
     const column = await vscode.window.showInputBox({
         title: "Enter column position for constant",
         validateInput: value => validateColumnInput(value, bounds.maxCols)
     });
-    if (!column) return null;
+    if (!column) {
+        return null;
+    };
 
     return {
         row: parseInt(row, 10),
@@ -377,7 +395,9 @@ async function getManualPosition(): Promise<ConstantPosition | null> {
         title: "Enter record name for the constant",
         validateInput: value => value.trim() === '' ? "Record name cannot be empty" : null
     });
-    if (!recordName) return null;
+    if (!recordName) {
+        return null;
+    };
 
     // Bounds depend on whether this record turns out to be a window — only knowable once its name
     // is in hand, hence resolved here rather than up front.
@@ -387,13 +407,17 @@ async function getManualPosition(): Promise<ConstantPosition | null> {
         title: "Enter row position for constant",
         validateInput: value => validateRowInput(value, bounds.maxRows, bounds.minRow)
     });
-    if (!row) return null;
+    if (!row) {
+        return null;
+    };
 
     const column = await vscode.window.showInputBox({
         title: "Enter column position for constant",
         validateInput: value => validateColumnInput(value, bounds.maxCols)
     });
-    if (!column) return null;
+    if (!column) {
+        return null;
+    };
 
     return {
         row: parseInt(row, 10),
@@ -409,18 +433,24 @@ async function getManualPosition(): Promise<ConstantPosition | null> {
  */
 async function getExistingConstantsInRecord(recordName: string, editor : vscode.TextEditor): Promise<ExistingConstantInfo[]> {
     
-    if (!editor) return [];
+    if (!editor) {
+        return [];
+    };
 
     const constants: ExistingConstantInfo[] = [];
     const document = editor.document;
     
     // Find record boundaries
     const recordInfo = findRecord(recordName);
-    if (!recordInfo) return [];
+    if (!recordInfo) {
+        return [];
+    };
 
     // Scan through the record lines to find constants
     for (let lineIndex = recordInfo.startIndex; lineIndex <= recordInfo.endIndex; lineIndex++) {
-        if (lineIndex >= document.lineCount) break;
+        if (lineIndex >= document.lineCount) {
+            break;
+        };
         
         const line = document.lineAt(lineIndex);
         const constant = parseConstantFromLine(line.text, lineIndex);
@@ -432,7 +462,9 @@ async function getExistingConstantsInRecord(recordName: string, editor : vscode.
 
     // Sort constants by row, then by column
     constants.sort((a, b) => {
-        if (a.row !== b.row) return a.row - b.row;
+        if (a.row !== b.row) {
+            return a.row - b.row;
+        };
         return a.column - b.column;
     });
 
@@ -447,28 +479,40 @@ async function getExistingConstantsInRecord(recordName: string, editor : vscode.
  */
 function parseConstantFromLine(lineText: string, lineIndex: number): ExistingConstantInfo | null {
     // DDS constant format: positions 7-38 are name/blank, 39-41 is row, 42-44 is column, 45+ is constant value
-    if (lineText.length < 45) return null;
+    if (lineText.length < 45) {
+        return null;
+    };
     
     // Check if this is a constant line (starts with "     A" and has quotes in the constant area)
-    if (!lineText.startsWith('     A')) return null;
+    if (!lineText.startsWith('     A')) {
+        return null;
+    };
     
     const constantArea = lineText.substring(DDS_COL.KEYWORD_START);
-    if (!constantArea.includes("'")) return null;
+    if (!constantArea.includes("'")) {
+        return null;
+    };
     
     // Extract row and column
     const rowStr = getRowArea(lineText).trim();
     const colStr = getColArea(lineText).trim();
     
-    if (!rowStr || !colStr) return null;
+    if (!rowStr || !colStr) {
+        return null;
+    };
     
     const row = parseInt(rowStr, 10);
     const column = parseInt(colStr, 10);
     
-    if (isNaN(row) || isNaN(column)) return null;
+    if (isNaN(row) || isNaN(column)) {
+        return null;
+    };
     
     // Extract the constant text (find the content between quotes)
     const quoteStart = constantArea.indexOf("'");
-    if (quoteStart === -1) return null;
+    if (quoteStart === -1) {
+        return null;
+    };
     
     let text = '';
     let i = quoteStart + 1;
