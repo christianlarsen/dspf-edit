@@ -10,7 +10,7 @@ import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-l
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
-import { DdsIndicator, getNumberOfAttributesForElement } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, getNumberOfAttributesForElement, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
@@ -117,7 +117,7 @@ function formatIndicatorForDisplay(indicator: DdsIndicator): string {
  * @param element - The DDS element (field or constant)
  * @returns Array of current colors with their location info
  */
-function getCurrentColorsForElement(element: any): ColorWithIndicators[] {
+function getCurrentColorsForElement(element: DdsField | DdsConstant): ColorWithIndicators[] {
     const attributes = (element.attributes || []) as { value: string; indicators?: DdsIndicator[]; lineIndex: number; lastLineIndex?: number }[];
 
     return attributes.reduce<ColorWithIndicators[]>((colors, attr) => {
@@ -158,7 +158,7 @@ function getAvailableColors(currentColors: string[]): string[] {
  */
 async function addColorsToElement(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField | DdsConstant,
     colorsToAdd: ColorWithIndicators[]
 ): Promise<boolean> {
     const workspaceEdit = new vscode.WorkspaceEdit();
@@ -178,7 +178,7 @@ async function addColorsToElement(
 function buildColorEdits(
     workspaceEdit: vscode.WorkspaceEdit,
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField | DdsConstant,
     colorsToAdd: ColorWithIndicators[]
 ): void {
     const isConstant = element.kind === 'constant';
@@ -277,7 +277,7 @@ export async function addColorToMultipleElements(editor: vscode.TextEditor, node
 
     const workspaceEdit = new vscode.WorkspaceEdit();
     for (const node of targets) {
-        buildColorEdits(workspaceEdit, editor, node.ddsElement, colorsToAdd);
+        buildColorEdits(workspaceEdit, editor, node.ddsElement as DdsField | DdsConstant, colorsToAdd);
     };
 
     if (!(await applyWorkspaceEdit(workspaceEdit, 'add the colors'))) {
@@ -335,7 +335,7 @@ function createColorLineWithIndicators(colorWithIndicators: ColorWithIndicators)
  * @param editor - The active text editor
  * @param element - The DDS element to remove colors from
  */
-async function removeColorsFromElement(editor: vscode.TextEditor, element: any): Promise<boolean> {
+async function removeColorsFromElement(editor: vscode.TextEditor, element: DdsField | DdsConstant): Promise<boolean> {
     const currentColors = getCurrentColorsForElement(element);
     if (currentColors.length === 0) {
         return true;

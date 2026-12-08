@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
-import { getRecordSize, DdsSize, getDefaultSize, getAvailableDisplayFormats, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, DdsSize, getDefaultSize, getAvailableDisplayFormats, findRecord, FieldsPerRecord } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat, parseWindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { pickDisplayFormat, writeDisplayFormatCondition } from '../dspf-edit.utils/dspf-edit.display-size';
@@ -28,8 +28,8 @@ interface ButtonDefinition {
  */
 interface RecordInformation {
     name: string;
-    size: any;              // Record size information
-    info: any;              // Additional record information
+    size: DdsSize;          // Record size information
+    info: FieldsPerRecord;  // Additional record information
     endLineIndex: number;   // Line index where the record ends
     visibleStart: number;   // Starting row for visible area
     maxColumns: number;     // Maximum columns available

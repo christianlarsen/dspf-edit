@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { getRecordSize, getAvailableDisplayFormats, SYSTEM_FIELD_PLACEHOLDER } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, getAvailableDisplayFormats, SYSTEM_FIELD_PLACEHOLDER, DdsElement, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat } from '../dspf-edit.parser/dspf-edit.parser';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { pickDisplayFormat } from '../dspf-edit.utils/dspf-edit.display-size';
@@ -99,7 +99,7 @@ async function handleCenterCommand(node: DdsNode, activeFormat?: string): Promis
  * @param element - The DDS element to validate
  * @returns Validation result with success status and error message if applicable
  */
-function validateElementForCentering(element: any): { isValid: boolean; message: string } {
+function validateElementForCentering(element: DdsElement): { isValid: boolean; message: string } {
     // Check if element is a field or constant
     if (element.kind !== "field" && element.kind !== "constant") {
         return {
@@ -127,8 +127,11 @@ function validateElementForCentering(element: any): { isValid: boolean; message:
  * @param maxCols - Maximum number of columns available
  * @returns Object containing the new row and column positions, or null if calculation fails
  */
-function calculateCenterPosition(element: any, maxCols: number): { row: number; col: number } | null {
+function calculateCenterPosition(element: DdsField | DdsConstant, maxCols: number): { row: number; col: number } | null {
     const newRow = element.row;
+    if (newRow === undefined) {
+        return null;
+    };
     let newCol: number;
 
     switch (element.kind) {
@@ -156,7 +159,7 @@ function calculateCenterPosition(element: any, maxCols: number): { row: number; 
  * @param maxCols - Maximum number of columns available
  * @returns The calculated center column position
  */
-function calculateConstantCenterPosition(element: any, maxCols: number): number {
+function calculateConstantCenterPosition(element: DdsConstant, maxCols: number): number {
     const contentLength = getElementDisplayWidth(element.name);
     return Math.floor((maxCols - contentLength) / 2) + 1;
 };
@@ -167,7 +170,7 @@ function calculateConstantCenterPosition(element: any, maxCols: number): number 
  * @param maxCols - Maximum number of columns available
  * @returns The calculated center column position
  */
-function calculateFieldCenterPosition(element: any, maxCols: number): number {
+function calculateFieldCenterPosition(element: DdsField, maxCols: number): number {
     // A system keyword field (DATE, USER...) always displays at its own fixed width, regardless
     // of whatever the source's own length column holds (typically blank/0 for these).
     const systemWidth = SYSTEM_FIELD_PLACEHOLDER[String(element.name).trim().toUpperCase()]?.length;
@@ -175,13 +178,13 @@ function calculateFieldCenterPosition(element: any, maxCols: number): number {
     // below, all at this same column) — centering must use that per-line width, not the field's
     // full declared length, or it lands miles off-screen for a long wrapped field.
     const continuedWidth = getContinuedFieldWidth(element.attributes);
-    const width = systemWidth ?? (continuedWidth && element.length > continuedWidth ? continuedWidth : element.length);
+    const width = systemWidth ?? (continuedWidth && (element.length ?? 0) > continuedWidth ? continuedWidth : element.length);
 
     if (width) {
         return Math.floor((maxCols - width) / 2) + 1;
     } else {
         // If no length is available, keep the current column position
-        return element.column;
+        return element.column ?? 0;
     };
 };
 
@@ -190,8 +193,8 @@ function calculateFieldCenterPosition(element: any, maxCols: number): number {
  * shown per line before wrapping to the next row (same column) for a field too long to fit on one line.
  * @param attributes - The field's DDS attributes
  */
-function getContinuedFieldWidth(attributes: any[] | undefined): number | undefined {
-    const attr = attributes?.find((a: any) => /^CNTFLD\(/i.test(a.value));
+function getContinuedFieldWidth(attributes: { value: string }[] | undefined): number | undefined {
+    const attr = attributes?.find((a) => /^CNTFLD\(/i.test(a.value));
     const width = attr?.value.match(/^CNTFLD\(\s*(\d+)\s*\)$/i)?.[1];
     return width ? Number(width) : undefined;
 };
@@ -221,7 +224,7 @@ function getElementDisplayWidth(name: string): number {
  */
 async function applyPositionChange(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField | DdsConstant,
     newPosition: { row: number; col: number }
 ): Promise<boolean> {
     const lineIndex = element.lineIndex;

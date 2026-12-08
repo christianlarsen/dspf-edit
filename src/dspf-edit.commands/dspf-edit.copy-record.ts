@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { recordExists } from '../dspf-edit.model/dspf-edit.model';
+import { recordExists, DdsRecord } from '../dspf-edit.model/dspf-edit.model';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { isRecordDefinitionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
@@ -172,7 +172,7 @@ function validateNewRecordName(value: string, originalName: string): string | nu
  * @param element - The record element
  * @returns Record boundary information
  */
-function detectRecordBoundaries(editor: vscode.TextEditor, element: any): RecordBoundary {
+function detectRecordBoundaries(editor: vscode.TextEditor, element: DdsRecord): RecordBoundary {
     const document = editor.document;
     const startLineIndex = element.lineIndex;
     

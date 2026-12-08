@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
-import { getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes, findRecord, DdsField, DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { insertKeywordLines, replaceKeywordTextInLines, paginateKeywordText } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
@@ -42,14 +42,14 @@ interface Choice extends ChoiceKeyword {
     lineIndex: number;
     lastLineIndex: number;
     conditionText: string;
-    indicators?: any[];
+    indicators?: DdsIndicator[];
     /** MLTCHCFLD: its CHCCTL keyword and field, if it has one. */
     control?: { field: string; keywordText: string; lineIndex: number; lastLineIndex: number };
 };
 
 /** The selection field as it is in the source now. */
 interface SelectionField {
-    element: any;
+    element: DdsField;
     keyword: SelectionKeyword;
     keywordAttr: { value: string; lineIndex: number; lastLineIndex: number };
     choices: Choice[];
@@ -99,15 +99,18 @@ async function handleChoicesCommand(node: DdsNode): Promise<void> {
         const { editor } = checkForEditorAndDocument();
         if (!editor) {return;}
 
-        let element: any = node.ddsElement;
-        if (element.kind !== 'field' || !readSelectionField(element)) {
+        const selected = node.ddsElement;
+        if (selected.kind !== 'field' || !readSelectionField(selected)) {
             vscode.window.showWarningMessage('Choices can only be managed on a selection field (single or multiple choice). Create one with Add Field.');
             return;
         };
 
+        let element: DdsField = selected;
         while (true) {
-            element = reparseElement(editor, element);
-            const field = element ? readSelectionField(element) : undefined;
+            const reparsed = reparseElement(editor, element);
+            if (!reparsed) {return;}
+            element = reparsed;
+            const field = readSelectionField(element);
             if (!field) {return;}
 
             const picked = await showChoicesMenu(field);
@@ -127,8 +130,8 @@ async function handleChoicesCommand(node: DdsNode): Promise<void> {
 // READING
 
 /** Reads a field's selection keyword, choices and control fields; undefined when it isn't a selection field. */
-function readSelectionField(element: any): SelectionField | undefined {
-    const attributes = (element.attributes ?? []) as { value: string; indicators?: any[]; lineIndex: number; lastLineIndex?: number }[];
+function readSelectionField(element: DdsField): SelectionField | undefined {
+    const attributes = (element.attributes ?? []) as { value: string; indicators?: DdsIndicator[]; lineIndex: number; lastLineIndex?: number }[];
     const keywordAttr = attributes.find(attr => parseSelectionKeyword(attr.value));
     if (!keywordAttr) {return undefined;}
 
@@ -335,7 +338,7 @@ async function addChoice(editor: vscode.TextEditor, field: SelectionField): Prom
  * Gives a choice of a multiple-choice field its CHCCTL, right after its CHOICE, and creates its
  * control field (1Y 0 H, CTL01, CTL02...) when the record doesn't have it.
  */
-async function addControlField(editor: vscode.TextEditor, element: any, choice: Choice, name?: string): Promise<boolean> {
+async function addControlField(editor: vscode.TextEditor, element: DdsField, choice: Choice, name?: string): Promise<boolean> {
     const fieldName = name ?? nextControlFieldName(recordFieldNames(element.recordname));
     if (!(await insertKeywordLines(editor, choice.lastLineIndex + 1, `CHCCTL(${choice.number} &${fieldName})`))) {
         return false;
@@ -529,7 +532,7 @@ async function changeType(editor: vscode.TextEditor, field: SelectionField): Pro
  * screen of the display format the field is conditioned on, or the smaller one when the file
  * declares two (the DDS reference: choices must fit on the smallest display size).
  */
-function getAvailableColumns(element: any): number {
+function getAvailableColumns(element: DdsField): number {
     const size = getRecordSize(element.recordname);
     if (size?.source === 'window') {return size.cols;}
     if (element.displayFormat) {
@@ -541,7 +544,7 @@ function getAvailableColumns(element: any): number {
 };
 
 /** A message when the choices, laid out as the screen designer shows them, don't fit; undefined when they do. */
-function fitMessage(element: any, choices: ChoiceKeyword[], layout: Pick<SelectionKeyword, 'numCol' | 'numRow' | 'gutter'>): string | undefined {
+function fitMessage(element: DdsField, choices: ChoiceKeyword[], layout: Pick<SelectionKeyword, 'numCol' | 'numRow' | 'gutter'>): string | undefined {
     const col = findRecord(element.recordname)?.fields.find(f => f.lineIndex === element.lineIndex)?.col;
     if (!col) {return undefined;}
     const labels = choices.map(choice => ({ number: choice.number, text: choice.isFieldReference ? choice.text : parseChoiceText(choice.text).text }));

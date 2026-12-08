@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { collectNewChoices, buildSelectionFieldLines, insertControlFields } from './dspf-edit.selection-field';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord, getPositionBounds, fieldExistsInRecord } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord, getPositionBounds, fieldExistsInRecord, DdsField, DdsRecord } from '../dspf-edit.model/dspf-edit.model';
 import { RefKeywordTarget, parseRefKeyword } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { replaceKeywordTextInLines, findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
@@ -230,7 +230,8 @@ async function handleEditFieldCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        let element: any = node.ddsElement;
+        // validateNodeForEdit made sure it is a field
+        let element = node.ddsElement as DdsField;
         let focus: EditFieldProperty | undefined;
 
         while (true) {
@@ -246,10 +247,11 @@ async function handleEditFieldCommand(node: DdsNode): Promise<void> {
                 await vscode.commands.executeCommand('cursorLeft');
             };
 
-            element = reparseElement(editor, element);
-            if (!element) {
+            const reparsed = reparseElement(editor, element);
+            if (!reparsed) {
                 return;
             };
+            element = reparsed;
         };
 
     } catch (error) {
@@ -269,12 +271,12 @@ function sizeText(length: number, decimals?: number): string {
  * Usage is only listed for an output, input or input/output field.
  * @param focus - The row to start on: the one changed last
  */
-function showEditFieldMenu(element: any, focus: EditFieldProperty | undefined): Promise<EditFieldProperty | undefined> {
+function showEditFieldMenu(element: DdsField, focus: EditFieldProperty | undefined): Promise<EditFieldProperty | undefined> {
     const usage = editableUsageOf(element);
     const items: (vscode.QuickPickItem & { property: EditFieldProperty })[] = [
         { property: 'name', label: '$(edit) Name', description: element.name },
         { property: 'kind', label: '$(symbol-type-parameter) Kind', description: isNumericFieldForEdit(element) ? 'Numeric' : 'Alphanumeric' },
-        { property: 'size', label: '$(symbol-ruler) Size', description: sizeText(element.length, element.decimals) },
+        { property: 'size', label: '$(symbol-ruler) Size', description: sizeText(element.length ?? 0, element.decimals) },
         ...(usage ? [{ property: 'usage' as EditFieldProperty, label: '$(arrow-swap) Usage', description: USAGE_LABELS[usage] }] : [])
     ];
 
@@ -313,11 +315,11 @@ function showEditFieldMenu(element: any, focus: EditFieldProperty | undefined): 
  * when the length is more than a numeric field can have).
  * @returns The field once changed, or undefined when cancelled or left as it was
  */
-async function collectFieldEditTarget(element: any, property: EditFieldProperty): Promise<FieldEditTarget | undefined> {
+async function collectFieldEditTarget(element: DdsField, property: EditFieldProperty): Promise<FieldEditTarget | undefined> {
     const current: FieldEditTarget = {
         name: element.name,
         isNumeric: isNumericFieldForEdit(element),
-        size: { length: element.length, decimals: isNumericFieldForEdit(element) ? (element.decimals ?? 0) : undefined },
+        size: { length: element.length ?? 0, decimals: isNumericFieldForEdit(element) ? (element.decimals ?? 0) : undefined },
         usage: editableUsageOf(element)
     };
 
@@ -362,7 +364,7 @@ async function collectFieldEditTarget(element: any, property: EditFieldProperty)
  * in-between state.
  * @returns True when the field was changed
  */
-export async function applyFieldEdit(editor: vscode.TextEditor, element: any, target: FieldEditTarget): Promise<boolean> {
+export async function applyFieldEdit(editor: vscode.TextEditor, element: DdsField, target: FieldEditTarget): Promise<boolean> {
     const kindChanged = target.isNumeric !== isNumericFieldForEdit(element);
     const usageChanged = target.usage !== editableUsageOf(element);
 
@@ -426,7 +428,8 @@ async function handleAddFieldCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        const element = node.ddsElement;
+        // validateNodeForAdd made sure it is a record
+        const element = node.ddsElement as DdsRecord;
 
         // Collect complete field configuration (the quick kind+usage+size flow, or the full
         // usage/referenced/type flow behind its "More options..." entry)
@@ -783,7 +786,7 @@ async function collectReferencedFieldDefinition(fieldName: string, source: Refer
  * @param recordElement - The record element where the field will be added
  * @returns The field's name (for the success message) and its generated source line, or null if cancelled
  */
-async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordElement: any): Promise<{ name: string; line: string; controlFieldLines?: string[] } | null> {
+async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordElement: { name: string }): Promise<{ name: string; line: string; controlFieldLines?: string[] } | null> {
     const fieldName = await promptForNewFieldName(recordElement);
     if (!fieldName) {
         return null;
@@ -858,7 +861,7 @@ async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordEle
 /**
  * Prompts for new field name with validation against existing fields
  */
-async function promptForNewFieldName(recordElement: any): Promise<string | undefined> {
+async function promptForNewFieldName(recordElement: { name: string }): Promise<string | undefined> {
     const newName = await vscode.window.showInputBox({
         title: `Add new field to record '${recordElement.name}'`,
         prompt: "Enter the field name (max 10 characters, no spaces, cannot start with number)",
@@ -872,7 +875,7 @@ async function promptForNewFieldName(recordElement: any): Promise<string | undef
 /**
  * Validates new field name ensuring it doesn't exist in the record
  */
-function validateNewFieldName(value: string, recordElement: any): string | null {
+function validateNewFieldName(value: string, recordElement: { name: string }): string | null {
     const basicValidation = validateFieldNameFormat(value);
     if (basicValidation) {
         return basicValidation;
@@ -1261,7 +1264,7 @@ function validateFieldLength(value: string): string | null {
 /**
  * Collects field position information with relative positioning options
  */
-async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string, recordElement: any, fieldSize?: FieldSize): Promise<FieldPosition | null> {
+async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string, recordElement: { name: string }, fieldSize?: FieldSize): Promise<FieldPosition | null> {
     // First ask if user wants relative or absolute positioning
     const positioningType = await vscode.window.showQuickPick(
         [
@@ -1296,7 +1299,7 @@ async function collectFieldPosition(editor: vscode.TextEditor, fieldName: string
 /**
  * Gets relative position information based on existing fields and constants
  */
-async function getRelativeFieldPosition(editor: vscode.TextEditor, recordElement: any, fieldSize?: FieldSize): Promise<FieldPosition | null> {
+async function getRelativeFieldPosition(editor: vscode.TextEditor, recordElement: { name: string }, fieldSize?: FieldSize): Promise<FieldPosition | null> {
     // Get existing elements (fields and constants) in this record
     const existingElements = await getExistingElementsInRecord(editor, recordElement.name);
     
@@ -1724,7 +1727,7 @@ export function generateNewFieldLine(config: NewFieldConfig): string {
 /**
  * Inserts the new field into the document
  */
-export async function insertNewField(editor: vscode.TextEditor, recordElement: any, fieldLine: string): Promise<void> {
+export async function insertNewField(editor: vscode.TextEditor, recordElement: { name: string }, fieldLine: string): Promise<void> {
     const workspaceEdit = new vscode.WorkspaceEdit();
     const uri = editor.document.uri;
 
@@ -1825,7 +1828,7 @@ export function validateFieldNameFormat(value: string): string | null {
 /**
  * Prompts the user for a new field name with comprehensive validation
  */
-async function promptForFieldName(element: any): Promise<string | undefined> {
+async function promptForFieldName(element: DdsField): Promise<string | undefined> {
     const newName = await vscode.window.showInputBox({
         title: `Set new name for field '${element.name}'`,
         value: element.name,
@@ -1839,7 +1842,7 @@ async function promptForFieldName(element: any): Promise<string | undefined> {
 /**
  * Validates a field name according to DDS naming rules (for editing)
  */
-function validateFieldName(value: string, element: any): string | null {
+function validateFieldName(value: string, element: DdsField): string | null {
     const basicValidation = validateFieldNameFormat(value);
     if (basicValidation) {
         return basicValidation;
@@ -1865,7 +1868,7 @@ function validateFieldName(value: string, element: any): string | null {
  * field — for an alphanumeric one they're dropped from whatever's parsed, even if typed anyway.
  * @param isNumeric - The field's kind as just chosen in promptForFieldKind
  */
-async function promptForFieldSize(element: any, fieldName: string, isNumeric: boolean): Promise<FieldSize | undefined> {
+async function promptForFieldSize(element: DdsField, fieldName: string, isNumeric: boolean): Promise<FieldSize | undefined> {
     const currentSizeDisplay = element.decimals && element.decimals > 0
         ? `${element.length},${element.decimals}`
         : `${element.length}`;
@@ -1979,7 +1982,7 @@ const ALPHA_ONLY_KEYWORD_PATTERNS = [/^CHECK\(.*\bLC\b.*\)$/i, /^LOWER\b/i, /^CN
  * Type is numeric.
  * @param element - The DDS field element
  */
-function isNumericFieldForEdit(element: any): boolean {
+function isNumericFieldForEdit(element: DdsField): boolean {
     const trimmedType = (element.type || '').trim().toUpperCase();
     return trimmedType !== '' ? trimmedType !== 'A' : element.decimals !== undefined;
 };
@@ -1989,7 +1992,7 @@ function isNumericFieldForEdit(element: any): boolean {
  * @param element - The DDS field element being edited
  * @param becomingNumeric - The kind the field is switching to
  */
-function findIncompatibleKeywords(element: any, becomingNumeric: boolean): { value: string; lineIndex: number; lastLineIndex?: number }[] {
+function findIncompatibleKeywords(element: DdsField, becomingNumeric: boolean): { value: string; lineIndex: number; lastLineIndex?: number }[] {
     // Read from the element itself rather than the shared model, which may not have caught up
     // with a change just made from the same menu.
     const attributes = (element.attributes ?? []) as { value: string; lineIndex: number; lastLineIndex?: number }[];
@@ -2041,13 +2044,13 @@ const OUTPUT_CAPABLE_KEYWORD_PATTERNS = [
 const SELECTION_FIELD_PATTERN = /^(SNGCHCFLD|MLTCHCFLD|PSHBTNFLD)\b/i;
 
 /** The field's usage when it is one "Edit Field" can change (blank is output), otherwise undefined. */
-function editableUsageOf(element: any): EditableUsage | undefined {
+function editableUsageOf(element: DdsField): EditableUsage | undefined {
     const usage = (element.usage || ' ').trim().toUpperCase() || 'O';
     return usage === 'O' || usage === 'I' || usage === 'B' ? usage : undefined;
 };
 
 /** True when the field has a keyword matching the pattern. */
-function hasKeyword(element: any, pattern: RegExp): boolean {
+function hasKeyword(element: DdsField, pattern: RegExp): boolean {
     return (element.attributes ?? []).some((attr: { value: string }) => pattern.test(attr.value.trim()));
 };
 
@@ -2056,7 +2059,7 @@ function hasKeyword(element: any, pattern: RegExp): boolean {
  * buttons can't become output only, so that choice isn't offered for them.
  * @returns The usage, or undefined if cancelled
  */
-async function promptForFieldUsage(element: any, currentUsage: EditableUsage, fieldName: string): Promise<EditableUsage | undefined> {
+async function promptForFieldUsage(element: DdsField, currentUsage: EditableUsage, fieldName: string): Promise<EditableUsage | undefined> {
     const mustBeInputCapable = hasKeyword(element, SELECTION_FIELD_PATTERN);
     const usages: EditableUsage[] = (['O', 'I', 'B'] as EditableUsage[])
         .filter(usage => !(mustBeInputCapable && usage === 'O'))
@@ -2083,7 +2086,7 @@ async function promptForFieldUsage(element: any, currentUsage: EditableUsage, fi
  * @param element - The DDS field element being edited
  * @param newUsage - The usage the field is switching to
  */
-export function findUsageIncompatibleKeywords(element: any, newUsage: EditableUsage): KeywordRemoval[] {
+export function findUsageIncompatibleKeywords(element: DdsField, newUsage: EditableUsage): KeywordRemoval[] {
     if (newUsage === 'B') {
         return [];
     };
@@ -2119,7 +2122,7 @@ export function findUsageIncompatibleKeywords(element: any, newUsage: EditableUs
  * @param element - The DDS field element the keywords belong to
  * @param removals - The keywords to remove
  */
-export async function removeIncompatibleKeywords(editor: vscode.TextEditor, element: any, removals: KeywordRemoval[]): Promise<boolean> {
+export async function removeIncompatibleKeywords(editor: vscode.TextEditor, element: DdsField, removals: KeywordRemoval[]): Promise<boolean> {
     const sorted = [...removals].sort((a, b) => b.attr.lineIndex - a.attr.lineIndex);
     for (const { attr, replacement } of sorted) {
         const value = { keywordText: attr.value, lineIndex: attr.lineIndex, lastLineIndex: attr.lastLineIndex ?? attr.lineIndex };
@@ -2138,7 +2141,7 @@ export async function removeIncompatibleKeywords(editor: vscode.TextEditor, elem
  */
 async function applyFieldChanges(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     newName: string,
     newSize: FieldSize,
     newKindIsNumeric?: boolean,
@@ -2208,7 +2211,7 @@ function buildUpdatedLine(originalLine: string, newName: string, newSize: FieldS
 
     const typeCharacter = line.substring(DDS_COL.DATA_TYPE, DDS_COL.DATA_TYPE + 1);
     // A blank type is numeric too when the field has decimal positions (e.g. "5 0B").
-    const isNumericField = FIELD_CONSTANTS.NUMERIC_TYPES.includes(typeCharacter as any)
+    const isNumericField = (FIELD_CONSTANTS.NUMERIC_TYPES as readonly string[]).includes(typeCharacter)
         || (typeCharacter === ' ' && line.substring(DDS_COL.DECIMALS_START, DDS_COL.DECIMALS_END).trim() !== '');
 
     if (isNumericField && newSize.decimals !== undefined) {

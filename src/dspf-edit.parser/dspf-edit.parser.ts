@@ -20,7 +20,10 @@ import {
     getDefaultSize,
     getSizeForFormat,
     attributesFileLevel,
-    SYSTEM_FIELD_PLACEHOLDER
+    SYSTEM_FIELD_PLACEHOLDER,
+    DdsField,
+    DdsConstant,
+    FieldsPerRecord
 } from '../dspf-edit.model/dspf-edit.model';
 
 
@@ -583,7 +586,7 @@ function parseFieldElement(
     lines: string[],
     lineIndex: number,
     trimmedLine: string,
-    components: any,
+    components: ReturnType<typeof extractLineComponents>,
     lastRecord: string
 ) {
     const type = trimmedLine[29];
@@ -681,7 +684,7 @@ function parseConstantElement(
     lines: string[],
     lineIndex: number,
     trimmedLine: string,
-    components: any,
+    components: ReturnType<typeof extractLineComponents>,
     lastRecord: string
 ) {
     // Handle multi-line constants
@@ -908,7 +911,7 @@ function parseAttributeElement(
     lines: string[],
     lineIndex: number,
     trimmedLine: string,
-    components: any,
+    components: ReturnType<typeof extractLineComponents>,
     lastRecord: string,
     hasFieldInCurrentRecord: boolean,
     conditionMarker: string
@@ -1187,19 +1190,19 @@ function linkFieldsAndConstantsToRecords(ddsElements: DdsElement[]): void {
  * @param recordEntry - Record entry to add field to
  * @param seenFieldNames - Field names already added to this record entry
  */
-function addFieldToRecord(field: any, recordEntry: any, seenFieldNames: Set<string>): void {
+function addFieldToRecord(field: DdsField, recordEntry: FieldsPerRecord, seenFieldNames: Set<string>): void {
     // Avoid duplicate fields
     if (!seenFieldNames.has(field.name)) {
         seenFieldNames.add(field.name);
 
         // Process attributes preserving their indicators
-        const processedAttributes = field.attributes?.map((attr: any) => ({
+        const processedAttributes = field.attributes?.map((attr) => ({
             value: attr.value,
             indicators: attr.indicators || [],
             lineIndex: attr.lineIndex,
             lastLineIndex: attr.lastLineIndex ?? attr.lineIndex,
             displayFormat: attr.displayFormat
-        })).filter((attr: any) => attr.value) || [];
+        })).filter((attr) => attr.value) || [];
 
         recordEntry.fields.push({
             name: field.name,
@@ -1214,7 +1217,7 @@ function addFieldToRecord(field: any, recordEntry: any, seenFieldNames: Set<stri
             attributes: processedAttributes,
             indicators: field.indicators || [],
             lineIndex: field.lineIndex,
-            lastLineIndex: field.lastLineIndex || field.lineIndex,
+            lastLineIndex: field.lineIndex,
             displayFormat: field.displayFormat,
             relative: field.relative
         });
@@ -1240,17 +1243,17 @@ function stripConstantQuotes(rawName: string): string {
  * @param recordEntry - Record entry to add constant to
  * @param seenLineIndexes - Line indexes already added to this record entry
  */
-function addConstantToRecord(constant: any, recordEntry: any, seenLineIndexes: Set<number>): void {
+function addConstantToRecord(constant: DdsConstant, recordEntry: FieldsPerRecord, seenLineIndexes: Set<number>): void {
     const constantName = stripConstantQuotes(constant.name);
 
     // Process attributes preserving their indicators
-    const processedAttributes = constant.attributes?.map((attr: any) => ({
+    const processedAttributes = constant.attributes?.map((attr) => ({
         value: attr.value,
         indicators: attr.indicators || [],
         lineIndex: attr.lineIndex,
         lastLineIndex: attr.lastLineIndex ?? attr.lineIndex,
         displayFormat: attr.displayFormat
-    })).filter((attr: any) => attr.value) || [];
+    })).filter((attr) => attr.value) || [];
 
     // Guards against this same source line being linked twice — not against two constants sharing
     // identical text: DDS pixel-art constructions legitimately repeat the same blank/space text
@@ -1267,7 +1270,7 @@ function addConstantToRecord(constant: any, recordEntry: any, seenLineIndexes: S
             attributes: processedAttributes,
             indicators: constant.indicators || [],
             lineIndex: constant.lineIndex,
-            lastLineIndex: constant.lastLineIndex,
+            lastLineIndex: constant.lastLineIndex ?? constant.lineIndex,
             displayFormat: constant.displayFormat,
             relative: constant.relative
         });

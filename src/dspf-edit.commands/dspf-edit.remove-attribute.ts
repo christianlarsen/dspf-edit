@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.source-lines';
-import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, FieldInfo, ConstantInfo } from '../dspf-edit.model/dspf-edit.model';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION FUNCTIONS
@@ -54,7 +54,7 @@ async function handleRemoveAttributeCommand(node: DdsNode): Promise<void> {
 
         // Check if the start line contains a field definition — its columns 1-44 must survive even
         // if this attribute turns out to be the only thing in its keyword area.
-        const startLineWithField = parentInfo.parentType === 'field' && parentInfo.parentDetails.lineIndex === startLine;
+        const startLineWithField = parentInfo.parentType === 'field' && parentInfo.parentDetails?.lineIndex === startLine;
 
         const confirmed = await showDeletionConfirmation();
         if (!confirmed) {
@@ -105,7 +105,7 @@ function findAttributeParentFromFieldsPerRecords(attributeLineIndex: number): {
     recordName: string | null;
     parentType: 'field' | 'constant' | null;
     parentName: string | null;
-    parentDetails: any;
+    parentDetails: FieldInfo | ConstantInfo | null;
 } {
     // Iterate through all records in the fieldsPerRecords structure
     for (const recordEntry of fieldsPerRecords) {

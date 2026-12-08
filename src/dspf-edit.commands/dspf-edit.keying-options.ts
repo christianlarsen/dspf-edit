@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, DdsField } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeKeywordValue, reparseElement } from './dspf-edit.conditioned-keywords';
@@ -57,7 +57,7 @@ export function keyingOptions(context: vscode.ExtensionContext): void {
 
 async function handleKeyingOptionsCommand(node: DdsNode): Promise<void> {
     await runWithDdsEditor('managing keying options', async ({ editor }) => {
-        const element = node.ddsElement as any;
+        const element = node.ddsElement;
         if (element.kind !== 'field') {
             vscode.window.showWarningMessage('Keying options can only be set on fields.');
             return;
@@ -72,7 +72,7 @@ async function handleKeyingOptionsCommand(node: DdsNode): Promise<void> {
 };
 
 /** Input-only (I) or input/output (B); a blank usage is output-only in a display file. */
-function isInputCapable(element: any): boolean {
+function isInputCapable(element: DdsField): boolean {
     const usage = (element.usage || '').trim().toUpperCase();
     return usage === 'I' || usage === 'B';
 };
@@ -81,7 +81,7 @@ function isInputCapable(element: any): boolean {
  * The window's spec for one field. The field's other keywords are read once, up front, for the
  * combinations DDS doesn't allow (WRDWRAP, CNTFLD, and the older AUTO(RAB/RAZ) right-adjust form).
  */
-function buildKeyingOptionsSpec(element: any): KeywordValueSpec {
+function buildKeyingOptionsSpec(element: DdsField): KeywordValueSpec<DdsField> {
     const otherKeywords = ((element.attributes || []) as { value: string }[]).map(attr => attr.value.toUpperCase());
     const hasWrdwrap = otherKeywords.some(value => /^WRDWRAP\b/.test(value));
     const hasCntfld = otherKeywords.some(value => /^CNTFLD\(/.test(value));
@@ -127,7 +127,7 @@ function buildKeyingOptionsSpec(element: any): KeywordValueSpec {
  * Adds keying options one per line — CHECK(ME), then CHECK(FE) — the way STRSDA writes them, in
  * the window's order, after the field's last line. Each line can then take its own indicators.
  */
-async function addKeyingOptions(editor: vscode.TextEditor, element: any, codes: string[]): Promise<boolean> {
+async function addKeyingOptions(editor: vscode.TextEditor, element: DdsField, codes: string[]): Promise<boolean> {
     const ordered = Object.keys(KEYING_OPTION_NAMES).filter(code => codes.includes(code));
     for (const code of ordered) {
         if (!(await insertKeywordLines(editor, findElementInsertionPoint(editor, element), `CHECK(${code})`))) {
@@ -143,7 +143,7 @@ async function addKeyingOptions(editor: vscode.TextEditor, element: any, codes: 
  * The keying options the field has now, one per code: CHECK(ME FE) gives ME and FE, both pointing
  * back to the same keyword text. Codes that aren't keying options (AB, VN, LC...) are left out.
  */
-function getCurrentKeyingOptions(element: any): KeywordValue[] {
+function getCurrentKeyingOptions(element: DdsField): KeywordValue[] {
     const attributes = (element.attributes || []) as { value: string; indicators?: DdsIndicator[]; lineIndex: number; lastLineIndex?: number }[];
     const values: KeywordValue[] = [];
 
@@ -174,7 +174,7 @@ function getCurrentKeyingOptions(element: any): KeywordValue[] {
  * each: two of them can share one CHECK() (and other CHECK codes can share it too), so each removal
  * can rewrite the keyword the next one is read from.
  */
-async function removeAllKeyingOptions(editor: vscode.TextEditor, element: any): Promise<boolean> {
+async function removeAllKeyingOptions(editor: vscode.TextEditor, element: DdsField): Promise<boolean> {
     while (true) {
         const remaining = getCurrentKeyingOptions(element).sort((a, b) => b.lineIndex - a.lineIndex);
         if (remaining.length === 0) {
@@ -183,9 +183,10 @@ async function removeAllKeyingOptions(editor: vscode.TextEditor, element: any): 
         if (!(await removeKeywordValue(editor, element, remaining[0]))) {
             return false;
         };
-        element = reparseElement(editor, element);
-        if (!element) {
+        const reparsed = reparseElement(editor, element);
+        if (!reparsed) {
             return false;
         };
+        element = reparsed;
     };
 };

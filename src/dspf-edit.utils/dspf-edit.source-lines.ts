@@ -47,7 +47,7 @@ export function isAttributeLine(line: string): boolean {
  * @param element - The DDS element
  * @returns Line index for insertion or -1 if not found
  */
-export function findElementInsertionPoint(editor: vscode.TextEditor, element: any): number {
+export function findElementInsertionPoint(editor: vscode.TextEditor, element: { lineIndex: number }): number {
     const elementLineIndex = element.lineIndex;
 
     // Look for the last line that belongs to the field/constant
@@ -88,7 +88,7 @@ export function findElementInsertionPoint(editor: vscode.TextEditor, element: an
  * @param element - The DDS element
  * @returns Line index for insertion or -1 if not found
  */
-export function findElementInsertionPointRecordFirstLine(editor: vscode.TextEditor, element: any): number {
+export function findElementInsertionPointRecordFirstLine(editor: vscode.TextEditor, element: { lineIndex: number }): number {
     const elementLineIndex = element.lineIndex;
     
     // Look for the line after the element definition

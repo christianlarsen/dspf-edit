@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, DdsRecord, DdsField } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, reparseElement } from './dspf-edit.conditioned-keywords';
@@ -94,7 +94,7 @@ export function addErrorMessage(context: vscode.ExtensionContext): void {
  */
 async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
     await runWithDdsEditor('managing subfile messages', async ({ editor }) => {
-        const record: any = node.ddsElement;
+        const record = node.ddsElement;
         if (record.kind !== 'record' || !(record.attributes ?? []).some((attr: DdsAttribute) => /^SFLCTL\(/i.test(attr.value))) {
             vscode.window.showWarningMessage('Subfile messages can only be added to a subfile control record.');
             return;
@@ -140,7 +140,7 @@ async function handleAddErrorMessageCommand(node: DdsNode): Promise<void> {
  * @param field - The DDS field to check
  * @returns true if field can have error messages
  */
-function isInputCapableField(field: any): boolean {
+function isInputCapableField(field: DdsField): boolean {
     const usage = field.usage?.toUpperCase();
     // Only Input (I) and Both (B) fields can have error messages
     return usage === 'I' || usage === 'B';
@@ -162,7 +162,7 @@ const REMOVE_BUTTON: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon(
  * @param editor - The active text editor
  * @param field - The field
  */
-async function manageErrorMessages(editor: vscode.TextEditor, field: any, setup: MessageSetup): Promise<void> {
+async function manageErrorMessages(editor: vscode.TextEditor, field: DdsField | DdsRecord, setup: MessageSetup): Promise<void> {
     let focusKeyword: string | undefined;
 
     while (true) {
@@ -207,10 +207,11 @@ async function manageErrorMessages(editor: vscode.TextEditor, field: any, setup:
         if (done) {
             await nudgeCursor();
         };
-        field = reparseElement(editor, field);
-        if (!field) {
+        const reparsed = reparseElement(editor, field);
+        if (!reparsed) {
             return;
         };
+        field = reparsed;
     };
 };
 
@@ -305,7 +306,7 @@ function showErrorMessageWindow(
  * whether on its own definition line or on lines below it, continued or not.
  * @param field - The DDS field element
  */
-function readErrorMessages(field: any, setup: MessageSetup): ErrorMessage[] {
+function readErrorMessages(field: DdsField | DdsRecord, setup: MessageSetup): ErrorMessage[] {
     const attributes = (field.attributes || []) as DdsAttribute[];
     return attributes.flatMap(attr => {
         const content = parseErrorMessage(attr.value, setup);
@@ -365,7 +366,7 @@ function errorMessageKeyword(content: ErrorMessageContent, setup: MessageSetup):
 };
 
 /** A subfile control record's SFLMSG messages, as the Subfile Messages window lists them. */
-export function readSubfileMessages(record: any): { text: string; responseIndicator?: string; conditionText: string }[] {
+export function readSubfileMessages(record: DdsRecord): { text: string; responseIndicator?: string; conditionText: string }[] {
     return readErrorMessages(record, SUBFILE_MESSAGES).map(message => ({
         text: (message.content as TextMessage).text,
         responseIndicator: message.content.responseIndicator,
@@ -381,7 +382,7 @@ export function readSubfileMessages(record: any): { text: string; responseIndica
  * without them would show on every output to the record.
  * @returns True when the message was added
  */
-async function addOneErrorMessage(editor: vscode.TextEditor, field: any, kind: ErrorMessageContent['kind'], setup: MessageSetup): Promise<boolean> {
+async function addOneErrorMessage(editor: vscode.TextEditor, field: DdsField | DdsRecord, kind: ErrorMessageContent['kind'], setup: MessageSetup): Promise<boolean> {
     const content = kind === 'text' ? await collectTextMessage(setup) : await collectFileMessage();
     if (!content) {
         return false;
@@ -420,7 +421,7 @@ async function editErrorMessage(editor: vscode.TextEditor, message: ErrorMessage
  * Removes every message, from the last line up so that each one still to remove is where it was
  * read — two on one line share it, so each removal re-reads the field first.
  */
-async function removeAllErrorMessages(editor: vscode.TextEditor, field: any, messages: ErrorMessage[], setup: MessageSetup): Promise<boolean> {
+async function removeAllErrorMessages(editor: vscode.TextEditor, field: DdsField | DdsRecord, messages: ErrorMessage[], setup: MessageSetup): Promise<boolean> {
     for (const target of [...messages].sort((a, b) => b.value.lineIndex - a.value.lineIndex)) {
         const current = readErrorMessages(field, setup).find(message =>
             message.value.keywordText === target.value.keywordText && message.value.lineIndex === target.value.lineIndex);
@@ -430,10 +431,11 @@ async function removeAllErrorMessages(editor: vscode.TextEditor, field: any, mes
         if (!(await removeWholeKeyword(editor, field, current.value))) {
             return false;
         };
-        field = reparseElement(editor, field);
-        if (!field) {
+        const reparsed = reparseElement(editor, field);
+        if (!reparsed) {
             return false;
         };
+        field = reparsed;
     };
     return true;
 };
