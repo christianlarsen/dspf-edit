@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.sfldrop-sflfold.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import {
     checkForEditorAndDocument,
     findElementInsertionPointRecordFirstLine,
@@ -68,7 +68,7 @@ async function handleAddSflDropSflFoldCommand(node: DdsNode): Promise<void> {
         const recordName = node.ddsElement.name;
         const recordLineIndex = node.ddsElement.lineIndex;
 
-        const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+        const recordInfo = findRecord(recordName);
         const isSflCtl = recordInfo?.attributes?.some(attr => attr.value.toUpperCase().startsWith('SFLCTL(')) ?? false;
         if (!isSflCtl) {
             vscode.window.showWarningMessage('SFLDROP/SFLFOLD can only be set on a subfile control (SFLCTL) record.');

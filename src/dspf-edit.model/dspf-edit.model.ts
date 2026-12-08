@@ -1,6 +1,6 @@
 /*
   Christian Larsen, 2025
-  "RPG structure"
+  "Display file DDS edit"
   dspf-edit.model.ts
 */
 
@@ -373,11 +373,19 @@ export function getDefaultSize(): DdsSize {
 };
 
 /**
+ * The parsed record with this name, or undefined when there's none.
+ * @param recordName - Name of the record to find.
+ */
+export function findRecord(recordName: string): FieldsPerRecord | undefined {
+  return fieldsPerRecords.find(r => r.record === recordName);
+};
+
+/**
  * Get the size information for a specific record by name.
  * @param recordName - Name of the record to find.
  */
 export function getRecordSize(recordName: string): DdsSize | undefined {
-  const recordEntry = fieldsPerRecords.find(r => r.record === recordName);
+  const recordEntry = findRecord(recordName);
   return recordEntry?.size;
 };
 
@@ -391,7 +399,7 @@ export function getRecordSize(recordName: string): DdsSize | undefined {
  * @param recordName - Name of the record being added to
  */
 export function getSubfileMinDetailRow(recordName: string): number | undefined {
-  const record = fieldsPerRecords.find(r => r.record === recordName);
+  const record = findRecord(recordName);
   if (!record || !record.attributes?.some(attr => attr.value === 'SFL')) {
     return undefined;
   };

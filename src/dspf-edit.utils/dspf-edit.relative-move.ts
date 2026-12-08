@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.relative-move.ts
 
     Moving elements positioned relative to the one before them ("+n" Position, blank Line), keeping

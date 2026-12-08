@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.fill-constant.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsConstant, fieldsPerRecords, SYSTEM_FIELD_PLACEHOLDER } from '../dspf-edit.model/dspf-edit.model';
+import { DdsConstant, SYSTEM_FIELD_PLACEHOLDER, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { updateExistingConstant } from './dspf-edit.edit-constant';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
 
@@ -159,7 +159,7 @@ async function collectFillInformationFromUser(constant: DdsConstant): Promise<Fi
  * @param trimmedLength - Its own text length (without the surrounding quotes)
  */
 function collectFillTargets(constant: DdsConstant, trimmedLength: number): FillTarget[] {
-    const record = fieldsPerRecords.find(r => r.record === constant.recordname);
+    const record = findRecord(constant.recordname);
     if (!record) return [];
 
     const ownTextEndCol = constant.column + trimmedLength;

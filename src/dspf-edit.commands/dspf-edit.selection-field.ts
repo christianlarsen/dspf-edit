@@ -1,13 +1,13 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.selection-field.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
-import { fieldsPerRecords, getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes } from '../dspf-edit.model/dspf-edit.model';
+import { getRecordSize, getSizeForFormat, getAvailableDisplayFormats, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import {
     checkForEditorAndDocument,
     insertKeywordLines,
@@ -23,6 +23,7 @@ import {
     parseSelectionKeyword, formatSelectionKeyword, parseChoiceControlKeyword, nextControlFieldName,
     nextChoiceNumber, choiceListWidth
 } from '../dspf-edit.utils/dspf-edit.choice-text';
+import { KEYWORD_LINE_PREFIX, padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * Selection fields: a single-choice (SNGCHCFLD, radio buttons on a graphical display) or
@@ -350,7 +351,7 @@ async function addControlField(editor: vscode.TextEditor, element: any, choice: 
 };
 
 function recordFieldNames(recordName: string): string[] {
-    return (fieldsPerRecords.find(r => r.record === recordName)?.fields ?? []).map(f => f.name.toUpperCase());
+    return (findRecord(recordName)?.fields ?? []).map(f => f.name.toUpperCase());
 };
 
 /** Removes a choice, with its CHCCTL; a control field left unused can then be deleted. */
@@ -379,7 +380,7 @@ async function removeChoice(editor: vscode.TextEditor, field: SelectionField, ch
 /** Offers to delete control fields no CHCCTL of the record uses any more. */
 async function offerToDeleteControlFields(editor: vscode.TextEditor, recordName: string, names: string[]): Promise<void> {
     parseDocument(editor.document.getText());
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     const stillUsed = new Set((recordInfo?.fields ?? [])
         .flatMap(f => f.attributes.map(attr => parseChoiceControlKeyword(attr.value)?.field))
         .filter((name): name is string => !!name));
@@ -403,7 +404,7 @@ async function changeControlField(editor: vscode.TextEditor, field: SelectionFie
                 return 'Up to 10 characters: letters, digits, @ # $ _, not starting with a digit.';
             };
             if (taken.includes(upper)) {
-                const existing = fieldsPerRecords.find(r => r.record === recordName)?.fields.find(f => f.name.toUpperCase() === upper);
+                const existing = findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === upper);
                 const isControlKind = existing && (existing.type ?? '').toUpperCase() === 'Y' && existing.length === 1 && (existing.usage ?? '').toUpperCase() === 'H';
                 return isControlKind ? null : `Record ${recordName} already has a field ${upper} that isn't 1Y 0 H.`;
             };
@@ -545,7 +546,7 @@ function getAvailableColumns(element: any): number {
 
 /** A message when the choices, laid out as the screen designer shows them, don't fit; undefined when they do. */
 function fitMessage(element: any, choices: ChoiceKeyword[], layout: Pick<SelectionKeyword, 'numCol' | 'numRow' | 'gutter'>): string | undefined {
-    const col = fieldsPerRecords.find(r => r.record === element.recordname)?.fields.find(f => f.lineIndex === element.lineIndex)?.col;
+    const col = findRecord(element.recordname)?.fields.find(f => f.lineIndex === element.lineIndex)?.col;
     if (!col) {return undefined;}
     const labels = choices.map(choice => ({ number: choice.number, text: choice.isFieldReference ? choice.text : parseChoiceText(choice.text).text }));
     const lastCol = col + choiceListWidth(labels, layout) - 1;
@@ -597,8 +598,8 @@ async function confirmStop(): Promise<boolean> {
  * @param recordName - The record, to find free control field names
  */
 export function buildSelectionFieldLines(fieldLine: string, multiple: boolean, texts: string[], recordName: string): { lines: string; controlFieldLines: string[] } {
-    const keywordLine = (text: string) => paginateKeywordText(text).map(chunk => '     A'.padEnd(44, ' ') + chunk);
-    const lines = [fieldLine.padEnd(44, ' ') + (multiple ? 'MLTCHCFLD' : 'SNGCHCFLD')];
+    const keywordLine = (text: string) => paginateKeywordText(text).map(chunk => KEYWORD_LINE_PREFIX + chunk);
+    const lines = [padToKeywordArea(fieldLine) + (multiple ? 'MLTCHCFLD' : 'SNGCHCFLD')];
     const taken = recordFieldNames(recordName);
     const controlFieldLines: string[] = [];
 

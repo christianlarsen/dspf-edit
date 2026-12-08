@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-validity-check.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
 
 // INTERFACES AND TYPES
@@ -149,7 +149,7 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
  */
 function getCurrentValidityCheckForField(element: any): ValidityCheck | undefined {
     // Find the field in the fieldsPerRecords data
-    const recordInfo = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordInfo = findRecord(element.recordname);
     if (!recordInfo) return undefined;
 
     const fieldInfo = recordInfo.fields.find(field => field.name === element.name);
@@ -303,7 +303,7 @@ async function collectOneValidityCheck(type: ValidityCheck['type'], fieldInfo: a
  * @returns Field information or null if not found
  */
 function getFieldInfo(element: any): any {
-    const recordInfo = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordInfo = findRecord(element.recordname);
     if (!recordInfo) return null;
 
     return recordInfo.fields.find(field => field.name === element.name);

@@ -1,11 +1,11 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.window-position-fields.ts
 */
 
 import * as vscode from 'vscode';
-import { FieldInfo, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { validateFieldNameFormat } from './dspf-edit.edit-field';
 import { HiddenFieldDefinition, describeFieldDefinition, findField, formatDefinition, hiddenFieldLine, insertHiddenFieldLines, isNamedByRecordKeywords, deleteUnusedFields } from './dspf-edit.hidden-fields';
 
@@ -130,7 +130,7 @@ export async function collectWindowPositionFields(
                         return `${name} is already used by another field of the new record.`;
                     };
                     const existing = recordName
-                        ? fieldsPerRecords.find(r => r.record === recordName)?.fields.find(f => f.name.toUpperCase() === name)
+                        ? findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === name)
                         : undefined;
                     const problem = existing ? windowPositionFieldProblem(existing) : undefined;
                     return problem

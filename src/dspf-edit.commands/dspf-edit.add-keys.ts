@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-keys.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { attributesFileLevel, fieldsPerRecords, DdsAttribute } from '../dspf-edit.model/dspf-edit.model';
+import { attributesFileLevel, fieldsPerRecords, DdsAttribute, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import {
     checkForEditorAndDocument,
@@ -325,7 +325,7 @@ function readScopeKeys(scope: KeyScope): KeyCommand[] {
     if (scope.element.kind === 'file') {
         return readKeyCommands(attributesFileLevel);
     };
-    return readKeyCommands(fieldsPerRecords.find(record => record.record === scope.element.name)?.attributes ?? []);
+    return readKeyCommands(findRecord(scope.element.name)?.attributes ?? []);
 };
 
 /** Every command key in the display file, file level and every record, from the last parse. */

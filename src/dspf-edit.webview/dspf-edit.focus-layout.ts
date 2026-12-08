@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.focus-layout.ts
 
     Focus mode with previews in several editor groups. VS Code only maximizes one group, so instead the

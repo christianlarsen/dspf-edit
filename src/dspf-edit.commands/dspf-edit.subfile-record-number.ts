@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.subfile-record-number.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { AttributeWithIndicators, FieldInfo, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { AttributeWithIndicators, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import {
     checkForEditorAndDocument,
     findElementInsertionPoint,
@@ -26,6 +26,7 @@ import {
     renameFieldLine,
     deleteUnusedFields
 } from './dspf-edit.hidden-fields';
+import { DDS_COL, padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * SFLRCDNBR (Subfile Record Number), a field-level keyword of the subfile control record: the
@@ -212,7 +213,7 @@ async function askFieldName(recordName: string, currentName: string | undefined)
             const formatError = validateFieldNameFormat(name);
             if (formatError) return formatError;
             if (name === currentName) return null;
-            const existing = fieldsPerRecords.find(r => r.record === recordName)?.fields.find(f => f.name.toUpperCase() === name);
+            const existing = findRecord(recordName)?.fields.find(f => f.name.toUpperCase() === name);
             return existing ? fieldProblem(existing) : null;
         }
     });
@@ -244,9 +245,9 @@ async function pickOptions(current: string | undefined): Promise<string | undefi
 /** Puts the keyword on the field's own line when its keyword area is free, or on a line of its own below it. */
 async function addKeywordToField(editor: vscode.TextEditor, field: FieldInfo, keywordText: string): Promise<boolean> {
     const line = editor.document.lineAt(field.lineIndex);
-    if (line.text.substring(44).trim() === '' && 44 + keywordText.length <= 80) {
+    if (line.text.substring(DDS_COL.KEYWORD_START).trim() === '' && DDS_COL.KEYWORD_START + keywordText.length <= DDS_COL.KEYWORD_END) {
         const workspaceEdit = new vscode.WorkspaceEdit();
-        workspaceEdit.replace(editor.document.uri, line.range, line.text.padEnd(44, ' ') + keywordText);
+        workspaceEdit.replace(editor.document.uri, line.range, padToKeywordArea(line.text) + keywordText);
         return applyWorkspaceEdit(workspaceEdit, `add ${keywordText}`);
     };
     return insertKeywordLines(editor, findElementInsertionPoint(editor, { lineIndex: field.lineIndex }), keywordText);
@@ -274,7 +275,7 @@ async function offerToDeleteField(editor: vscode.TextEditor, recordName: string,
 
 /** The SFLCTL record's field that has SFLRCDNBR, if any. */
 function findRecordNumberField(recordName: string): RecordNumberField | undefined {
-    for (const field of fieldsPerRecords.find(r => r.record === recordName)?.fields ?? []) {
+    for (const field of findRecord(recordName)?.fields ?? []) {
         const attr = field.attributes.find(a => /^SFLRCDNBR(\(|$)/i.test(a.value.trim()));
         if (attr) {
             return { field, attr };

@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.add-chginpdft.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { DdsAttribute, attributesFileLevel, fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { DdsAttribute, attributesFileLevel, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import {
     checkForEditorAndDocument,
     findElementInsertionPointRecordFirstLine,
@@ -53,7 +53,7 @@ async function handleAddChginpdftCommand(node: DdsNode): Promise<void> {
         const recordElement = node.ddsElement.kind === 'record' ? node.ddsElement : undefined;
         const scopeLabel = recordElement ? `record ${recordElement.name}` : 'the whole file';
         const attributes = recordElement
-            ? fieldsPerRecords.find(r => r.record === recordElement.name)?.attributes
+            ? findRecord(recordElement.name)?.attributes
             : attributesFileLevel;
 
         // At record scope, the file level might already carry its own CHGINPDFT (bare or with

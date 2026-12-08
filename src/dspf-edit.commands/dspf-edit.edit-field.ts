@@ -1,15 +1,16 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.edit-field.ts
 */
 
 import * as vscode from 'vscode';
 import { collectNewChoices, buildSelectionFieldLines, insertControlFields } from './dspf-edit.selection-field';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, fieldsPerRecords, getRecordSize, getSubfileMinDetailRow, AttributeWithIndicators, attributesFileLevel, FieldInfo } from '../dspf-edit.model/dspf-edit.model';
+import { fileSizeAttributes, fieldsPerRecords, getRecordSize, getSubfileMinDetailRow, AttributeWithIndicators, attributesFileLevel, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { RefKeywordTarget, parseRefKeyword } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
 import { checkForEditorAndDocument, parseSize, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { DDS_COL, replaceAt, formatPositionNumber, KEYWORD_LINE_PREFIX, getNameArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { removeWholeKeyword, reparseElement } from './dspf-edit.conditioned-keywords';
 
 /**
@@ -160,17 +161,6 @@ const MAX_NUMERIC_LENGTH = 63;
  */
 const FIELD_CONSTANTS = {
     MAX_NAME_LENGTH: 10,
-    NAME_COLUMN_START: 18,
-    NAME_COLUMN_END: 28,
-    SIZE_COLUMN_START: 29,
-    SIZE_COLUMN_END: 34,
-    TYPE_COLUMN: 34,
-    DECIMAL_COLUMN_START: 35,
-    DECIMAL_COLUMN_END: 37,
-    ROW_COLUMN_START: 39,
-    ROW_COLUMN_END: 41,
-    COLUMN_COLUMN_START: 42,
-    COLUMN_COLUMN_END: 44,
     NUMERIC_TYPES: ['Y', 'P', 'S', 'Z'] as const
 } as const;
 
@@ -679,19 +669,19 @@ async function collectQuickFieldSize(fieldName: string, isNumeric: boolean): Pro
  */
 export function generateQuickFieldLines(name: string, isNumeric: boolean, usage: FieldUsage, size: FieldSize, position: FieldPosition): string {
     let line = ' '.repeat(80);
-    line = replaceAt(line, 5, 'A');
-    line = replaceAt(line, 18, name.padEnd(10, ' '));
-    line = replaceAt(line, FIELD_CONSTANTS.SIZE_COLUMN_START, size.length.toString().padStart(5, ' '));
+    line = replaceAt(line, DDS_COL.FORM_TYPE, 'A');
+    line = replaceAt(line, DDS_COL.NAME_START, name.padEnd(10, ' '));
+    line = replaceAt(line, DDS_COL.LENGTH_START, size.length.toString().padStart(5, ' '));
 
     if (usage.type === 'H') {
         // A hidden field has no keyboard shift to speak of: written the way STRSDA writes it,
         // 'A' for alphanumeric and 'S' (zoned decimal, decimals always explicit) for numeric,
         // with no position (not valid for a hidden field) and no edit word (never displayed).
-        line = replaceAt(line, 34, isNumeric ? 'S' : 'A');
+        line = replaceAt(line, DDS_COL.DATA_TYPE, isNumeric ? 'S' : 'A');
         if (isNumeric) {
-            line = replaceAt(line, 35, (size.decimals ?? 0).toString().padStart(2, ' '));
+            line = replaceAt(line, DDS_COL.DECIMALS_START, (size.decimals ?? 0).toString().padStart(2, ' '));
         };
-        line = replaceAt(line, 37, 'H');
+        line = replaceAt(line, DDS_COL.USAGE, 'H');
         return line.trimEnd();
     };
 
@@ -704,20 +694,20 @@ export function generateQuickFieldLines(name: string, isNumeric: boolean, usage:
         // (added below as EDTWRD when there are decimals), in which case it's 'Y' (numeric
         // only) — same S/Y pairing STRSDA itself generates.
         const decimals = size.decimals ?? 0;
-        line = replaceAt(line, 34, decimals ? 'Y' : 'S');
-        line = replaceAt(line, 35, decimals.toString().padStart(2, ' '));
+        line = replaceAt(line, DDS_COL.DATA_TYPE, decimals ? 'Y' : 'S');
+        line = replaceAt(line, DDS_COL.DECIMALS_START, decimals.toString().padStart(2, ' '));
     };
 
     if (usage.type !== 'O') {
-        line = replaceAt(line, 37, usage.type);
+        line = replaceAt(line, DDS_COL.USAGE, usage.type);
     };
 
-    line = replaceAt(line, 38, position.row.toString().padStart(3, ' '));
-    line = replaceAt(line, 41, position.column.toString().padStart(3, ' '));
+    line = replaceAt(line, DDS_COL.ROW_START, formatPositionNumber(position.row));
+    line = replaceAt(line, DDS_COL.COL_START, formatPositionNumber(position.column));
 
     if (isNumeric && size.decimals) {
         const mask = ' '.repeat(size.length - size.decimals) + '.' + ' '.repeat(size.decimals);
-        line = replaceAt(line, 44, `EDTWRD('${mask}')`);
+        line = replaceAt(line, DDS_COL.KEYWORD_START, `EDTWRD('${mask}')`);
     };
 
     return line.trimEnd();
@@ -1124,7 +1114,7 @@ async function promptForMessageFieldLength(fieldName: string): Promise<number | 
 
 /** Whether a record is a subfile record (SFL keyword). */
 function isSubfileRecord(recordName: string): boolean {
-    return fieldsPerRecords.find(r => r.record === recordName)?.attributes?.some(attr => attr.value.trim().toUpperCase() === 'SFL') ?? false;
+    return findRecord(recordName)?.attributes?.some(attr => attr.value.trim().toUpperCase() === 'SFL') ?? false;
 };
 
 /**
@@ -1407,7 +1397,7 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
     const document = editor.document;
     
     // Find record boundaries
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     if (!recordInfo) return [];
 
     // Scan through the record lines to find fields and constants
@@ -1448,12 +1438,12 @@ function parseFieldFromLine(lineText: string, lineIndex: number): ExistingElemen
     if (!lineText.startsWith('     A')) return null;
     
     // Extract field name (positions 19-28)
-    const nameArea = lineText.substring(18, 28).trim();
+    const nameArea = getNameArea(lineText);
     if (!nameArea) return null;
     
     // Extract row and column (raw offsets 38-41 and 41-44)
-    const rowStr = lineText.substring(38, 41).trim();
-    const colStr = lineText.substring(41, 44).trim();
+    const rowStr = getRowArea(lineText).trim();
+    const colStr = getColArea(lineText).trim();
 
     if (!rowStr || !colStr) return null;
 
@@ -1486,12 +1476,12 @@ function parseConstantFromLine(lineText: string, lineIndex: number): ExistingEle
     // Check if this is a constant line (starts with "     A" and has quotes in the constant area)
     if (!lineText.startsWith('     A')) return null;
     
-    const constantArea = lineText.substring(44); // From position 45 onwards
+    const constantArea = lineText.substring(DDS_COL.KEYWORD_START);
     if (!constantArea.includes("'")) return null;
     
     // Extract row and column
-    const rowStr = lineText.substring(38, 41).trim();
-    const colStr = lineText.substring(41, 44).trim();
+    const rowStr = getRowArea(lineText).trim();
+    const colStr = getColArea(lineText).trim();
     
     if (!rowStr || !colStr) return null;
     
@@ -1566,18 +1556,18 @@ function selectionFieldSource(name: string, multiple: boolean, texts: string[], 
 
 export function generateNewFieldLine(config: NewFieldConfig): string {
     let line = ' '.repeat(80);
-    line = replaceAt(line, 5, 'A');
+    line = replaceAt(line, DDS_COL.FORM_TYPE, 'A');
 
     // Columns 19-28: Field name (padded to 10 characters)
     const paddedName = config.name.padEnd(10, ' ');
-    line = replaceAt(line, 18, paddedName);
+    line = replaceAt(line, DDS_COL.NAME_START, paddedName);
 
     // A keyword line continuing the field's REFFLD, when it doesn't fit in positions 45-80.
     let continuationLine: string | undefined;
 
     if (config.isReferenced && config.reference) {
         // Referenced field - use R and reference specification
-        line = replaceAt(line, 28, 'R');
+        line = replaceAt(line, DDS_COL.REFERENCE, 'R');
         
         // Reference specification: REFFLD([record-format-name/]referenced-field-name [library-name/]database-file-name)
         // With no file, the definition comes from the file-level REF(): a field with the same
@@ -1587,15 +1577,15 @@ export function generateNewFieldLine(config: NewFieldConfig): string {
             const qualifiedFile = config.reference.library ? `${config.reference.library}/${config.reference.file}` : config.reference.file;
             const refSpec = `REFFLD(${qualifiedField} ${qualifiedFile})`;
             if (44 + refSpec.length <= 80) {
-                line = replaceAt(line, 44, refSpec);
+                line = replaceAt(line, DDS_COL.KEYWORD_START, refSpec);
             } else {
                 // Fully qualified (record format, library, 10-character names) it can run up to
                 // 51 characters: the file goes on a "-" continuation line, resuming at position 45.
-                line = replaceAt(line, 44, `REFFLD(${qualifiedField} -`);
-                continuationLine = '     A'.padEnd(44, ' ') + `${qualifiedFile})`;
+                line = replaceAt(line, DDS_COL.KEYWORD_START, `REFFLD(${qualifiedField} -`);
+                continuationLine = KEYWORD_LINE_PREFIX + `${qualifiedFile})`;
             };
         } else if (qualifiedField !== config.name.trim().toUpperCase()) {
-            line = replaceAt(line, 44, `REFFLD(${qualifiedField})`);
+            line = replaceAt(line, DDS_COL.KEYWORD_START, `REFFLD(${qualifiedField})`);
         };
     } else if (config.typeConfig) {
         // New field with type specification
@@ -1606,11 +1596,11 @@ export function generateNewFieldLine(config: NewFieldConfig): string {
         // field), just the length: blank type and decimal positions mean character.
         if (!fieldType || fieldType.hasLength) {
             const sizeStr = config.typeConfig.size.length.toString().padStart(5, ' ');
-            line = replaceAt(line, FIELD_CONSTANTS.SIZE_COLUMN_START, sizeStr);
+            line = replaceAt(line, DDS_COL.LENGTH_START, sizeStr);
         };
 
         if (fieldType) {
-            line = replaceAt(line, 34, fieldType.keyboardShift);
+            line = replaceAt(line, DDS_COL.DATA_TYPE, fieldType.keyboardShift);
 
             // Decimal positions (36-37) must always be written explicitly, even "0" — leaving them
             // blank makes DDS treat the field as character type regardless of the keyboard shift
@@ -1618,34 +1608,26 @@ export function generateNewFieldLine(config: NewFieldConfig): string {
             // numeric type (Y/S/N/F) with 0 decimal places.
             if (fieldType.hasDecimals && config.typeConfig.size.decimals !== undefined) {
                 const decStr = config.typeConfig.size.decimals.toString().padStart(2, ' ');
-                line = replaceAt(line, 35, decStr);
+                line = replaceAt(line, DDS_COL.DECIMALS_START, decStr);
             };
         };
     };
 
     // Usage (position 38) - Only specify if not Output (default)
     if (config.usage.type !== 'O') {
-        line = replaceAt(line, 37, config.usage.type);
+        line = replaceAt(line, DDS_COL.USAGE, config.usage.type);
     };
 
     // Position specification (columns 40-41 for row, 43-44 for column)
     // Only for fields that appear on display (not H, M, P)
     if (config.usage.type !== 'H' && config.usage.type !== 'M' && config.usage.type !== 'P') {
-        const rowStr = config.position.row.toString().padStart(3, ' ');
-        const colStr = config.position.column.toString().padStart(3, ' ');
-        line = replaceAt(line, 38, rowStr);
-        line = replaceAt(line, 41, colStr);
+        line = replaceAt(line, DDS_COL.ROW_START, formatPositionNumber(config.position.row));
+        line = replaceAt(line, DDS_COL.COL_START, formatPositionNumber(config.position.column));
     };
 
     return continuationLine ? `${line.trimEnd()}\n${continuationLine}` : line.trimEnd();
 };
 
-/**
- * Helper function to replace characters at specific position
- */
-function replaceAt(str: string, index: number, replacement: string): string {
-    return str.substring(0, index) + replacement + str.substring(index + replacement.length);
-};
 
 /**
  * Inserts the new field into the document
@@ -1676,7 +1658,7 @@ export async function insertNewField(editor: vscode.TextEditor, recordElement: a
  */
 function findFieldInsertionPoint(editor: vscode.TextEditor, recordName: string): number {
     // The field must be inserted in the last line of the record (in the DDS source file)
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     if (!recordInfo) {
         return 0;
     }
@@ -1833,7 +1815,7 @@ function validateFieldName(value: string, element: any): string | null {
 
     // Another field of the same record can't have it
     const name = value.trim().toUpperCase();
-    const recordEntry = fieldsPerRecords.find(r => r.record === element.recordname);
+    const recordEntry = findRecord(element.recordname);
     if (name !== element.name.toUpperCase() && recordEntry?.fields.some(f => f.name.toUpperCase() === name)) {
         return `Field "${name}" already exists in record "${element.recordname}".`;
     };
@@ -2156,43 +2138,43 @@ function buildUpdatedLine(originalLine: string, newName: string, newSize: FieldS
 
     const paddedName = newName.padEnd(FIELD_CONSTANTS.MAX_NAME_LENGTH, ' ')
                              .substring(0, FIELD_CONSTANTS.MAX_NAME_LENGTH);
-    line = line.substring(0, FIELD_CONSTANTS.NAME_COLUMN_START) +
+    line = line.substring(0, DDS_COL.NAME_START) +
            paddedName +
-           line.substring(FIELD_CONSTANTS.NAME_COLUMN_END);
+           line.substring(DDS_COL.NAME_END);
 
     const sizeString = newSize.length.toString().padStart(5, ' ').substring(0, 5);
-    line = line.substring(0, FIELD_CONSTANTS.SIZE_COLUMN_START) +
+    line = line.substring(0, DDS_COL.LENGTH_START) +
            sizeString +
-           line.substring(FIELD_CONSTANTS.SIZE_COLUMN_END);
+           line.substring(DDS_COL.LENGTH_END);
 
     if (newKindIsNumeric !== undefined) {
         if (newKindIsNumeric) {
             const decimals = newSize.decimals ?? 0;
             const typeChar = decimals > 0 ? 'Y' : 'S';
-            line = line.substring(0, FIELD_CONSTANTS.TYPE_COLUMN) + typeChar + line.substring(FIELD_CONSTANTS.TYPE_COLUMN + 1);
+            line = line.substring(0, DDS_COL.DATA_TYPE) + typeChar + line.substring(DDS_COL.DATA_TYPE + 1);
             const decimalString = decimals.toString().padStart(2, ' ').substring(0, 2);
-            line = line.substring(0, FIELD_CONSTANTS.DECIMAL_COLUMN_START) +
+            line = line.substring(0, DDS_COL.DECIMALS_START) +
                    decimalString +
-                   line.substring(FIELD_CONSTANTS.DECIMAL_COLUMN_END);
+                   line.substring(DDS_COL.DECIMALS_END);
         } else {
-            line = line.substring(0, FIELD_CONSTANTS.TYPE_COLUMN) + ' ' + line.substring(FIELD_CONSTANTS.TYPE_COLUMN + 1);
-            line = line.substring(0, FIELD_CONSTANTS.DECIMAL_COLUMN_START) +
+            line = line.substring(0, DDS_COL.DATA_TYPE) + ' ' + line.substring(DDS_COL.DATA_TYPE + 1);
+            line = line.substring(0, DDS_COL.DECIMALS_START) +
                    '  ' +
-                   line.substring(FIELD_CONSTANTS.DECIMAL_COLUMN_END);
+                   line.substring(DDS_COL.DECIMALS_END);
         };
         return line;
     };
 
-    const typeCharacter = line.substring(FIELD_CONSTANTS.TYPE_COLUMN, FIELD_CONSTANTS.TYPE_COLUMN + 1);
+    const typeCharacter = line.substring(DDS_COL.DATA_TYPE, DDS_COL.DATA_TYPE + 1);
     // A blank type is numeric too when the field has decimal positions (e.g. "5 0B").
     const isNumericField = FIELD_CONSTANTS.NUMERIC_TYPES.includes(typeCharacter as any)
-        || (typeCharacter === ' ' && line.substring(FIELD_CONSTANTS.DECIMAL_COLUMN_START, FIELD_CONSTANTS.DECIMAL_COLUMN_END).trim() !== '');
+        || (typeCharacter === ' ' && line.substring(DDS_COL.DECIMALS_START, DDS_COL.DECIMALS_END).trim() !== '');
 
     if (isNumericField && newSize.decimals !== undefined) {
         const decimalString = newSize.decimals.toString().padStart(2, ' ').substring(0, 2);
-        line = line.substring(0, FIELD_CONSTANTS.DECIMAL_COLUMN_START) +
+        line = line.substring(0, DDS_COL.DECIMALS_START) +
                decimalString +
-               line.substring(FIELD_CONSTANTS.DECIMAL_COLUMN_END);
+               line.substring(DDS_COL.DECIMALS_END);
     };
 
     return line;

@@ -1,12 +1,13 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.move-record.ts
 */
 
 import * as vscode from 'vscode';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { fieldsPerRecords } from '../dspf-edit.model/dspf-edit.model';
+import { getNameArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // TYPES
 
@@ -59,7 +60,7 @@ function findRecordBoundaries(document: vscode.TextDocument, startLine: number):
  * @param line - The record definition line's raw text
  */
 function getRecordNameFromDefinitionLine(line: string): string {
-    return line.substring(18, 28).trim();
+    return getNameArea(line);
 };
 
 // SFL/SFLCTL ORDER VALIDATION

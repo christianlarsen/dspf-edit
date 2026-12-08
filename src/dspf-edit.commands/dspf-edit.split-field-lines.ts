@@ -1,12 +1,12 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.split-field-lines.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes } from '../dspf-edit.model/dspf-edit.model';
+import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { removeWholeKeyword, nudgeCursor } from './dspf-edit.conditioned-keywords';
 
@@ -119,7 +119,7 @@ function whyCannotSplit(element: any): string | undefined {
         return `${element.name} isn't a character field: only character fields (data type A) can be split into lines.`;
     };
 
-    const record = fieldsPerRecords.find(r => r.record === element.recordname);
+    const record = findRecord(element.recordname);
     if (record?.attributes?.some(attr => attr.value === 'SFL')) {
         return `${element.name} is in a subfile record: fields in a subfile can't be split into lines.`;
     };
@@ -145,7 +145,7 @@ function findCntfld(element: any): { width: number; keywordText: string; lineInd
 
 /** The field's resolved position and length (relative positions such as +2 already worked out). */
 function findFieldInfo(element: any): FieldInfo | undefined {
-    return fieldsPerRecords.find(r => r.record === element.recordname)?.fields.find(f => f.lineIndex === element.lineIndex);
+    return findRecord(element.recordname)?.fields.find(f => f.lineIndex === element.lineIndex);
 };
 
 /**
@@ -232,7 +232,7 @@ function suggestWidth(length: number, maxWidth: number): string {
  * and asks before going ahead (they may be conditioned so they're never shown together).
  */
 async function confirmNoOverlap(element: any, fieldInfo: FieldInfo, width: number): Promise<boolean> {
-    const record = fieldsPerRecords.find(r => r.record === element.recordname);
+    const record = findRecord(element.recordname);
     if (!record || fieldInfo.row <= 0 || fieldInfo.col <= 0 || !fieldInfo.length) return true;
 
     const firstRow = fieldInfo.row;

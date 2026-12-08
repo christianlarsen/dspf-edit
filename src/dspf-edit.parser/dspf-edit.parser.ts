@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.parser.ts
 */
 
@@ -16,6 +16,7 @@ import {
     fileSizeAttributes,
     records,
     fieldsPerRecords,
+    findRecord,
     getDefaultSize,
     getSizeForFormat,
     attributesFileLevel,
@@ -911,7 +912,7 @@ function parseAttributeElement(
         };
 
         if (!hasFieldInCurrentRecord && lastRecord) {
-            const currentRecordEntry = fieldsPerRecords.find(r => r.record === lastRecord);
+            const currentRecordEntry = findRecord(lastRecord);
             if (currentRecordEntry) {
                 currentRecordEntry.attributes = [...(currentRecordEntry.attributes || []), ...attributes];
             };
@@ -1126,7 +1127,7 @@ function linkFieldsAndConstantsToRecords(ddsElements: DdsElement[]): void {
         };
 
         if ((element.kind === 'field' || element.kind === 'constant') && currentRecord) {
-            const recordEntry = fieldsPerRecords.find(r => r.record === currentRecord!.name);
+            const recordEntry = findRecord(currentRecord!.name);
 
             if (recordEntry) {
                 if (element.kind === 'field') {
@@ -1521,7 +1522,7 @@ function processRecordSizes(ddsElements: DdsElement[]): void {
         record.size = sizeByRecord.get(record.name) ?? getDefaultSize();
 
         // Also update the fieldsPerRecords structure for easy access
-        const recordEntry = fieldsPerRecords.find(r => r.record === record.name);
+        const recordEntry = findRecord(record.name);
         if (recordEntry) {
             recordEntry.size = record.size;
         };
@@ -1747,7 +1748,7 @@ function assignRecordEndIndices(ddsElements: DdsElement[], totalLines: number): 
 
         rec.endIndex = endIdx;
 
-        const entry = fieldsPerRecords.find(r => r.record === rec.name);
+        const entry = findRecord(rec.name);
         if (entry) entry.endIndex = endIdx;
     };
 };
@@ -1760,7 +1761,7 @@ function syncRecordAttributes(ddsElements: DdsElement[]): void {
     const recs = ddsElements.filter(el => el.kind === 'record') as DdsRecord[];
 
     for (const rec of recs) {
-        const entry = fieldsPerRecords.find(r => r.record === rec.name);
+        const entry = findRecord(rec.name);
         if (entry) {
             entry.attributes = rec.attributes;
         };

@@ -1,6 +1,6 @@
 /*
     Christian Larsen, 2026
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.conditioned-keywords.ts
 */
 
@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { findElementInsertionPoint, removeKeywordTextFromLines, replaceKeywordTextInLines, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { manageLineCondition, copyLineCondition, removeLineCondition, addConditionedKeywordLine } from './dspf-edit.add-indicators';
 import { parseDocument, joinContinuedKeywordParts } from '../dspf-edit.parser/dspf-edit.parser';
+import { getKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * What the Attributes (DSPATR) and Colors (COLOR) commands share: the window listing what a field
@@ -327,7 +328,7 @@ function hasLineOfItsOwn(editor: vscode.TextEditor, element: any, value: Pick<Ke
     };
     const parts: string[] = [];
     for (let i = value.lineIndex; i <= value.lastLineIndex; i++) {
-        parts.push(editor.document.lineAt(i).text.substring(44, 80));
+        parts.push(getKeywordArea(editor.document.lineAt(i).text));
     };
     return joinContinuedKeywordParts(parts).trim() === value.keywordText;
 };

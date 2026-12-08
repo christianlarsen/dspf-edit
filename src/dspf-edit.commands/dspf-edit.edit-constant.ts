@@ -1,15 +1,16 @@
 /*
     Christian Larsen, 2025
-    "RPG structure"
+    "Display file DDS edit"
     dspf-edit.edit-constant.ts
 */
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, fieldsPerRecords, getRecordSize, getSubfileMinDetailRow } from '../dspf-edit.model/dspf-edit.model';
+import { fileSizeAttributes, getRecordSize, getSubfileMinDetailRow, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { extractMultiLineConstant, splitConstantValueAndKeywords } from '../dspf-edit.parser/dspf-edit.parser';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
+import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine, getSpecArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // TYPE DEFINITIONS
 
@@ -433,7 +434,7 @@ async function getExistingConstantsInRecord(recordName: string, editor : vscode.
     const document = editor.document;
     
     // Find record boundaries
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     if (!recordInfo) return [];
 
     // Scan through the record lines to find constants
@@ -470,12 +471,12 @@ function parseConstantFromLine(lineText: string, lineIndex: number): ExistingCon
     // Check if this is a constant line (starts with "     A" and has quotes in the constant area)
     if (!lineText.startsWith('     A')) return null;
     
-    const constantArea = lineText.substring(44); // From position 45 onwards
+    const constantArea = lineText.substring(DDS_COL.KEYWORD_START);
     if (!constantArea.includes("'")) return null;
     
     // Extract row and column
-    const rowStr = lineText.substring(38, 41).trim();
-    const colStr = lineText.substring(41, 44).trim();
+    const rowStr = getRowArea(lineText).trim();
+    const colStr = getColArea(lineText).trim();
     
     if (!rowStr || !colStr) return null;
     
@@ -597,7 +598,7 @@ export async function updateExistingConstant(
     const { keywordText } = splitConstantValueAndKeywords(oldRaw);
     const endLineIndex = element.lineIndex + relativeLastLine;
 
-    const newLines = buildConstantLines(firstLineText.substring(0, 44), newValue, keywordText);
+    const newLines = buildConstantLines(getSpecArea(firstLineText), newValue, keywordText);
     replaceLineRange(workspaceEdit, uri, document, element.lineIndex, endLineIndex, newLines);
 
     return applyWorkspaceEdit(workspaceEdit, 'update the constant');
@@ -656,7 +657,7 @@ function buildConstantLines(prefix: string, value: string, keywordText: string):
         return [prefix + joined];
     };
 
-    const contPrefix = '     A' + ' '.repeat(38);
+    const contPrefix = KEYWORD_LINE_PREFIX;
     const lines: string[] = [];
     let rest = joined;
     let isFirst = true;
@@ -707,9 +708,7 @@ function replaceLineRange(
  * @returns Array containing the single line
  */
 function createSingleLineConstant(constantInfo: NewConstantInfo, value: string): string[] {
-    const formattedRow = String(constantInfo.row).padStart(3, ' ');
-    const formattedCol = String(constantInfo.column).padStart(3, ' ');
-    const line = `     A` + ' '.repeat(32) + `${formattedRow}${formattedCol}${value}`;
+    const line = positionLine(constantInfo.row, constantInfo.column) + value;
     return [line];
 };
 
@@ -720,9 +719,7 @@ function createSingleLineConstant(constantInfo: NewConstantInfo, value: string):
  * @returns Array containing all lines for the constant
  */
 function createMultiLineConstant(constantInfo: NewConstantInfo, value: string): string[] {
-    const formattedRow = String(constantInfo.row).padStart(3, ' ');
-    const formattedCol = String(constantInfo.column).padStart(3, ' ');
-    const baseLine = `     A` + ' '.repeat(32) + `${formattedRow}${formattedCol}`;
+    const baseLine = positionLine(constantInfo.row, constantInfo.column);
     
     return createMultiLineConstantFromBase(baseLine, value);
 };
@@ -740,7 +737,7 @@ function createMultiLineConstantFromBase(baseLine: string, value: string): strin
     // First line
     const firstChunk = remainingText.substring(0, 35);
     remainingText = remainingText.substring(35);
-    const firstLine = baseLine.substring(0, 44) + firstChunk.padEnd(35, ' ') + '-';
+    const firstLine = getSpecArea(baseLine) + firstChunk.padEnd(35, ' ') + '-';
     lines.push(firstLine);
 
     // Continuation lines
@@ -750,7 +747,7 @@ function createMultiLineConstantFromBase(baseLine: string, value: string): strin
         
         const isLastChunk = remainingText.length === 0;
         const continuationChar = isLastChunk ? ' ' : '-';
-        const contLine = '     A' + ' '.repeat(38) + nextChunk.padEnd(35, ' ') + continuationChar;
+        const contLine = KEYWORD_LINE_PREFIX + nextChunk.padEnd(35, ' ') + continuationChar;
         lines.push(contLine);
         
         if (isLastChunk) {
@@ -771,7 +768,7 @@ function createMultiLineConstantFromBase(baseLine: string, value: string): strin
  */
 function findConstantInsertionPoint(editor: vscode.TextEditor, recordName: string): number {
     // The constant must be inserted in the last line of the record (in the DDS source file)
-    const recordInfo = fieldsPerRecords.find(r => r.record === recordName);
+    const recordInfo = findRecord(recordName);
     if (!recordInfo) {
         return 0;
     }
