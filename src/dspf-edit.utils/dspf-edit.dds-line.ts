@@ -136,3 +136,10 @@ export function setPosition(line: string, row: number, col: number): string {
 export function positionLine(row: number, col: number): string {
     return POSITION_LINE_PREFIX + formatPositionNumber(row) + formatPositionNumber(col);
 };
+
+// LINE KINDS
+
+/** Whether a line starts a record: an "A" spec with 'R' as the type of name (manual position 17). */
+export function isRecordDefinitionLine(line: string): boolean {
+    return line.startsWith('     A') && line.length > DDS_COL.NAME_TYPE && line.charAt(DDS_COL.NAME_TYPE) === 'R';
+};

@@ -6,12 +6,13 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, getRecordSize, getSubfileMinDetailRow, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { findRecord, getPositionBounds } from '../dspf-edit.model/dspf-edit.model';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { extractMultiLineConstant, splitConstantValueAndKeywords } from '../dspf-edit.parser/dspf-edit.parser';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine, getSpecArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 
 // TYPE DEFINITIONS
 
@@ -42,44 +43,6 @@ interface ExistingConstantInfo {
     row: number;
     column: number;
     lineIndex: number;
-};
-
-/**
- * Gets the maximum rows value from fileSizeAttributes
- */
-function getMaxRows(): number {
-    const maxRow1 = fileSizeAttributes.maxRow1 || 0;
-    const maxRow2 = fileSizeAttributes.maxRow2 || 0;
-    const maxRow = Math.max(maxRow1, maxRow2);
-    return maxRow > 0 ? maxRow : 27;
-};
-
-/**
- * Gets the maximum columns value from fileSizeAttributes
- */
-function getMaxCols(): number {
-    const maxCol1 = fileSizeAttributes.maxCol1 || 0;
-    const maxCol2 = fileSizeAttributes.maxCol2 || 0;
-    const maxCol = Math.max(maxCol1, maxCol2);
-    return maxCol > 0 ? maxCol : 132;
-};
-
-/**
- * Bounds a new constant's position can validly land in, for a given record. When the record is a
- * window, that's its own (typically smaller) content rectangle, not the whole file's declared
- * screen size; a non-window (base display) record uses the whole file's declared size. For a
- * subfile detail (SFL) record, `minRow` also excludes whatever rows its SFLCTL header's own
- * fields/constants occupy — DDS doesn't allow a subfile-control record's static content to overlap
- * the subfile record's own fields.
- * @param recordName - The record to resolve bounds for
- */
-function getPositionBounds(recordName: string): { minRow: number; maxRows: number; maxCols: number } {
-    const size = getRecordSize(recordName);
-    const minRow = getSubfileMinDetailRow(recordName) ?? 1;
-    if (size?.source === 'window') {
-        return { minRow, maxRows: size.rows, maxCols: size.cols };
-    };
-    return { minRow, maxRows: getMaxRows(), maxCols: getMaxCols() };
 };
 
 // COMMAND REGISTRATION FUNCTIONS
@@ -640,7 +603,7 @@ export async function insertNewConstant(editor: vscode.TextEditor, constantInfo:
     const workspaceEdit = new vscode.WorkspaceEdit();
 
     // Find the appropriate insertion point (end of file or before next record)
-    const insertionLine = findConstantInsertionPoint(editor, constantInfo.recordName);
+    const insertionLine = findRecordEndInsertionPoint(constantInfo.recordName);
     
     const fitsInSingleLine = newValue.length <= 36;
     const constantLines = fitsInSingleLine 
@@ -785,19 +748,3 @@ function createMultiLineConstantFromBase(baseLine: string, value: string): strin
 
 // UTILITY FUNCTIONS
 
-/**
- * Finds the appropriate insertion point for a new constant.
- * @param editor - The active text editor
- * @param recordName - The record name to insert the constant into
- * @returns The line number where the constant should be inserted
- */
-function findConstantInsertionPoint(editor: vscode.TextEditor, recordName: string): number {
-    // The constant must be inserted in the last line of the record (in the DDS source file)
-    const recordInfo = findRecord(recordName);
-    if (!recordInfo) {
-        return 0;
-    }
-    const recordLineEnd = recordInfo.endIndex + 1;
-
-    return recordLineEnd;
-};

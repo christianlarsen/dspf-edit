@@ -9,6 +9,7 @@ import { findElementInsertionPoint, removeKeywordTextFromLines, replaceKeywordTe
 import { manageLineCondition, copyLineCondition, removeLineCondition, addConditionedKeywordLine } from './dspf-edit.add-indicators';
 import { parseDocument, joinContinuedKeywordParts } from '../dspf-edit.parser/dspf-edit.parser';
 import { getKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 
 /**
  * What the Attributes (DSPATR) and Colors (COLOR) commands share: the window listing what a field
@@ -321,12 +322,6 @@ async function applyKeywordValueChecks(
  */
 export function reparseElement(editor: vscode.TextEditor, element: any): any {
     return parseDocument(editor.document.getText()).find(el => el.kind === element.kind && el.lineIndex === element.lineIndex);
-};
-
-/** Nudges the cursor so the tree and preview pick up the edit, as every command here does. */
-export async function nudgeCursor(): Promise<void> {
-    await vscode.commands.executeCommand('cursorRight');
-    await vscode.commands.executeCommand('cursorLeft');
 };
 
 function capitalize(text: string): string {

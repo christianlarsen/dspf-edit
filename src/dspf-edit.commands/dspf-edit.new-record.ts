@@ -13,6 +13,7 @@ import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
 // INTERFACES AND TYPES
 
@@ -659,31 +660,6 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
 };
 
 // VALIDATION HELPER FUNCTIONS
-
-/**
- * Validates numeric input within a specified range.
- * @param value - Input value to validate
- * @param min - Minimum allowed value
- * @param max - Maximum allowed value
- * @param fieldName - Field name for error messages
- * @returns Error message or null if valid
- */
-function validateNumericRange(value: string, min: number, max: number, fieldName: string): string | null {
-    if (!value || value.trim() === '') {
-        return `${fieldName} cannot be empty.`;
-    };
-
-    const num = Number(value.trim());
-    if (isNaN(num)) {
-        return `${fieldName} must be a valid number.`;
-    };
-
-    if (num < min || num > max) {
-        return `${fieldName} must be between ${min} and ${max}.`;
-    };
-
-    return null;
-};
 
 // RECORD GENERATION FUNCTIONS
 

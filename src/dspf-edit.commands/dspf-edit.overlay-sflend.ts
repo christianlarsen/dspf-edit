@@ -7,7 +7,7 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators } from './dspf-edit.conditioned-keywords';
@@ -255,8 +255,3 @@ function describeCondition(attr: DdsAttribute): string {
     return condition ? `When ${condition}` : 'Always';
 };
 
-/** Nudges the cursor so the tree and preview pick up the edit, as every command here does. */
-async function nudgeCursor(): Promise<void> {
-    await vscode.commands.executeCommand('cursorRight');
-    await vscode.commands.executeCommand('cursorLeft');
-};

@@ -9,6 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { recordExists } from '../dspf-edit.model/dspf-edit.model';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { isRecordDefinitionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // INTERFACES AND TYPES
 
@@ -213,18 +214,6 @@ function findRecordEndLine(editor: vscode.TextEditor, startLineIndex: number): n
     };
 
     return endLineIndex;
-};
-
-/**
- * Determines if a line is a record definition line.
- * @param lineText - The line text to check
- * @returns True if the line defines a new record
- */
-function isRecordDefinitionLine(lineText: string): boolean {
-    // Record definition: starts with "     A", has "R" at position 17 (0-based: 16)
-    return lineText.startsWith("     A") && 
-           lineText.length > 16 && 
-           lineText.charAt(16) === "R";
 };
 
 // RECORD EXTRACTION AND MODIFICATION FUNCTIONS

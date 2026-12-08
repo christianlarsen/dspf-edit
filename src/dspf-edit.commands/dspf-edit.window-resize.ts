@@ -12,6 +12,7 @@ import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit'
 import { parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, RUNTIME_WINDOW_ORIGIN, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, createMissingWindowPositionFields, deleteUnusedWindowPositionFields, windowStartFieldNames, windowStartText } from './dspf-edit.window-position-fields';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
 // INTERFACES AND TYPES
 
@@ -879,27 +880,3 @@ async function applyWindowResize(
 
 // VALIDATION HELPER FUNCTIONS
 
-/**
- * Validates numeric input within a specified range.
- * @param value - Input value to validate
- * @param min - Minimum allowed value
- * @param max - Maximum allowed value
- * @param fieldName - Field name for error messages
- * @returns Error message or null if valid
- */
-function validateNumericRange(value: string, min: number, max: number, fieldName: string): string | null {
-    if (!value || value.trim() === '') {
-        return `${fieldName} cannot be empty.`;
-    };
-
-    const num = Number(value.trim());
-    if (isNaN(num)) {
-        return `${fieldName} must be a valid number.`;
-    };
-
-    if (num < min || num > max) {
-        return `${fieldName} must be between ${min} and ${max}.`;
-    };
-
-    return null;
-};

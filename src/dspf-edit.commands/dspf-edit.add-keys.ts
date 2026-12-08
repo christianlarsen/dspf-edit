@@ -8,11 +8,11 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { attributesFileLevel, fieldsPerRecords, DdsAttribute, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { handleDspsizWorkflow } from '../dspf-edit.utils/dspf-edit.display-size';
 import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
-import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, nudgeCursor } from './dspf-edit.conditioned-keywords';
+import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators } from './dspf-edit.conditioned-keywords';
 import { addConditionedKeywordLine } from './dspf-edit.add-indicators';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
