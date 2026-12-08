@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { FieldsPerRecord, FieldInfo, DdsSize, DdsAttribute, AttributeWithIndicators, DdsIndicator, fieldsPerRecords, attributesFileLevel, records, getDefaultSize, getAvailableDisplayFormats, getSizeForFormat, SYSTEM_FIELD_PLACEHOLDER, groupIndicatorsByCondition, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { FieldsPerRecord, FieldInfo, DdsSize, DdsAttribute, AttributeWithIndicators, DdsIndicator, fieldsPerRecords, attributesFileLevel, records, getDefaultSize, getAvailableDisplayFormats, getSizeForFormat, SYSTEM_FIELD_PLACEHOLDER, groupIndicatorsByCondition, findRecord, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument, updateTreeProvider, isMenuImageDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { applyDisplayFormatSplitEdit } from '../dspf-edit.utils/dspf-edit.display-size';
@@ -2958,7 +2958,8 @@ export class RecordPreviewPanel {
         };
 
         if (selection.command === 'copy-format') {
-            await copyFormat(nodes[0].ddsElement);
+            // resolveElementNodes only returns fields and constants
+            await copyFormat(nodes[0].ddsElement as DdsField | DdsConstant);
             return;
         };
 

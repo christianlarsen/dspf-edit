@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { attributesFileLevel, fieldsPerRecords, DdsAttribute, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { attributesFileLevel, fieldsPerRecords, DdsAttribute, findRecord, DdsRecord, DdsFile } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { checkForEditorAndDocument, nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
 import { handleDspsizWorkflow } from '../dspf-edit.utils/dspf-edit.display-size';
@@ -46,7 +46,7 @@ interface KeyUse extends KeyCommandContent {
 interface KeyScope {
     /** The record, or for the file a stand-in whose lineIndex (-1) no source line has, so nothing
      * is taken for its definition line and new keys go in before the first record. */
-    element: any;
+    element: DdsRecord | DdsFile;
     /** 'file level' or 'record NAME', as KeyUse.where. */
     where: string;
 };
@@ -353,7 +353,7 @@ function refreshScope(editor: vscode.TextEditor, scope: KeyScope): boolean {
         return true;
     };
 
-    const record = elements.find(el => el.kind === 'record' && el.lineIndex === scope.element.lineIndex);
+    const record = elements.find((el): el is DdsRecord => el.kind === 'record' && el.lineIndex === scope.element.lineIndex);
     if (!record) {
         return false;
     };

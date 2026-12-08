@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord, DdsField } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
@@ -106,7 +106,7 @@ const CONFLICTING_KEYWORDS: { pattern: RegExp; name: string }[] = [
 ];
 
 /** Why the field can't be split into lines, or undefined when it can. */
-function whyCannotSplit(element: any): string | undefined {
+function whyCannotSplit(element: DdsField): string | undefined {
     if (element.kind !== 'field') {
         return 'Only fields can be split into lines.';
     };
@@ -137,7 +137,7 @@ function whyCannotSplit(element: any): string | undefined {
 };
 
 /** The field's CNTFLD keyword and where it is, when it has one. */
-function findCntfld(element: any): { width: number; keywordText: string; lineIndex: number; lastLineIndex: number } | undefined {
+function findCntfld(element: DdsField): { width: number; keywordText: string; lineIndex: number; lastLineIndex: number } | undefined {
     const attr = ((element.attributes || []) as { value: string; lineIndex: number; lastLineIndex?: number }[])
         .find(a => /^CNTFLD\(/i.test(a.value));
     if (!attr) {
@@ -149,7 +149,7 @@ function findCntfld(element: any): { width: number; keywordText: string; lineInd
 };
 
 /** The field's resolved position and length (relative positions such as +2 already worked out). */
-function findFieldInfo(element: any): FieldInfo | undefined {
+function findFieldInfo(element: DdsField): FieldInfo | undefined {
     return findRecord(element.recordname)?.fields.find(f => f.lineIndex === element.lineIndex);
 };
 
@@ -158,7 +158,7 @@ function findFieldInfo(element: any): FieldInfo | undefined {
  * screen of the display format the field is conditioned on, or — when the file declares two and
  * the field isn't tied to either — the smaller of them, so it fits on both.
  */
-function getAvailableArea(element: any): { rows: number; cols: number } {
+function getAvailableArea(element: DdsField): { rows: number; cols: number } {
     const size = getRecordSize(element.recordname);
     if (size?.source === 'window') {
         return { rows: size.rows, cols: size.cols };
@@ -191,7 +191,7 @@ function describeSplit(length: number | undefined, width: number): string {
  * Asks for the column width, checking it against the field's length and the room left on the
  * display (or window) to the right of and below the field.
  */
-async function askWidth(element: any, fieldInfo: FieldInfo | undefined, currentWidth: number | undefined): Promise<number | undefined> {
+async function askWidth(element: DdsField, fieldInfo: FieldInfo | undefined, currentWidth: number | undefined): Promise<number | undefined> {
     const length = fieldInfo?.length || element.length || 0;
     const area = getAvailableArea(element);
     const col = fieldInfo?.col ?? 0;
@@ -246,7 +246,7 @@ function suggestWidth(length: number, maxWidth: number): string {
  * constants that would end up inside it — on any of its rows, between its first and last column —
  * and asks before going ahead (they may be conditioned so they're never shown together).
  */
-async function confirmNoOverlap(element: any, fieldInfo: FieldInfo, width: number): Promise<boolean> {
+async function confirmNoOverlap(element: DdsField, fieldInfo: FieldInfo, width: number): Promise<boolean> {
     const record = findRecord(element.recordname);
     if (!record || fieldInfo.row <= 0 || fieldInfo.col <= 0 || !fieldInfo.length) {
         return true;

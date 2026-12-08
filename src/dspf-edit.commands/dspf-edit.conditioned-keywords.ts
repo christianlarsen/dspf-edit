@@ -10,6 +10,7 @@ import { manageLineCondition, copyLineCondition, removeLineCondition, addConditi
 import { parseDocument, joinContinuedKeywordParts } from '../dspf-edit.parser/dspf-edit.parser';
 import { getKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
+import { DdsElement, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 
 /**
  * What the Attributes (DSPATR) and Colors (COLOR) commands share: the window listing what a field
@@ -37,7 +38,7 @@ export interface KeywordValue {
 };
 
 /** What one window manages — Attributes (DSPATR) or Colors (COLOR) — and how it reads and edits them. */
-export interface KeywordValueSpec {
+export interface KeywordValueSpec<T extends DdsField | DdsConstant = DdsField | DdsConstant> {
     /** The keyword name: 'DSPATR', 'COLOR'. */
     keyword: string;
     /** Every value the keyword takes, in the order the window lists them. */
@@ -48,11 +49,11 @@ export interface KeywordValueSpec {
     /** Turns a value into its row's label, e.g. 'HI' into 'HI — High intensity'. */
     describe: (code: string) => string;
     /** The values the element has now. */
-    read: (element: any) => KeywordValue[];
+    read: (element: T) => KeywordValue[];
     /** Adds values, unconditioned, the same way the multi-element flow does. */
-    add: (editor: vscode.TextEditor, element: any, codes: string[]) => Promise<boolean>;
+    add: (editor: vscode.TextEditor, element: T, codes: string[]) => Promise<boolean>;
     /** Removes every value the element has. */
-    removeAll: (editor: vscode.TextEditor, element: any) => Promise<boolean>;
+    removeAll: (editor: vscode.TextEditor, element: T) => Promise<boolean>;
     /** Whether a value can be conditioned by indicators — every one can when omitted. A value that
      * can't gets no pencil button (unless the source already conditions it, so it can be undone). */
     canCondition?: (code: string) => boolean;
@@ -92,7 +93,7 @@ const REMOVE_BUTTON: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon(
  * @param element - The field or constant
  * @param spec - What is managed and how
  */
-export async function manageKeywordValues(editor: vscode.TextEditor, element: any, spec: KeywordValueSpec): Promise<void> {
+export async function manageKeywordValues<T extends DdsField | DdsConstant>(editor: vscode.TextEditor, element: T, spec: KeywordValueSpec<T>): Promise<void> {
     const elementName = element.name;
     // Checkboxes changed but not applied yet, by value — carried over each time the window comes back.
     const toggledOn = new Set<string>();
@@ -159,10 +160,11 @@ export async function manageKeywordValues(editor: vscode.TextEditor, element: an
         };
 
         await nudgeCursor();
-        element = reparseElement(editor, element);
-        if (!element) {
+        const reparsed = reparseElement(editor, element);
+        if (!reparsed) {
             return;
         };
+        element = reparsed;
     };
 };
 
@@ -171,7 +173,7 @@ export async function manageKeywordValues(editor: vscode.TextEditor, element: an
  * with their indicator condition. A value the element has more than once (under different
  * indicators) gets one row each; one it has but the window doesn't know comes last.
  */
-function buildKeywordValueItems(values: KeywordValue[], spec: KeywordValueSpec): KeywordValueItem[] {
+function buildKeywordValueItems<T extends DdsField | DdsConstant>(values: KeywordValue[], spec: KeywordValueSpec<T>): KeywordValueItem[] {
     const existingItem = (value: KeywordValue, index: number): KeywordValueItem => ({
         code: value.code,
         valueIndex: index,
@@ -275,10 +277,10 @@ function rememberToggles(items: KeywordValueItem[], checked: readonly KeywordVal
  * Removing from the last line up keeps every value still to remove where it was read — but two
  * values of one keyword, as in DSPATR(UL HI), share it, so each removal re-reads the element first.
  */
-async function applyKeywordValueChecks(
+async function applyKeywordValueChecks<T extends DdsField | DdsConstant>(
     editor: vscode.TextEditor,
-    element: any,
-    spec: KeywordValueSpec,
+    element: T,
+    spec: KeywordValueSpec<T>,
     items: KeywordValueItem[],
     checked: readonly KeywordValueItem[]
 ): Promise<void> {
@@ -297,10 +299,11 @@ async function applyKeywordValueChecks(
         if (!(await removeKeywordValue(editor, element, current))) {
             return;
         };
-        element = reparseElement(editor, element);
-        if (!element) {
+        const reparsed = reparseElement(editor, element);
+        if (!reparsed) {
             return;
         };
+        element = reparsed;
     };
 
     if (toAdd.length > 0 && !(await spec.add(editor, element, toAdd))) {
@@ -320,8 +323,8 @@ async function applyKeywordValueChecks(
  * line — which none of these edits move, as they all happen on it or below it. Parsing also brings
  * the shared model (fieldsPerRecords) up to date, which the add edits read.
  */
-export function reparseElement(editor: vscode.TextEditor, element: any): any {
-    return parseDocument(editor.document.getText()).find(el => el.kind === element.kind && el.lineIndex === element.lineIndex);
+export function reparseElement<T extends DdsElement>(editor: vscode.TextEditor, element: T): T | undefined {
+    return parseDocument(editor.document.getText()).find(el => el.kind === element.kind && el.lineIndex === element.lineIndex) as T | undefined;
 };
 
 function capitalize(text: string): string {
@@ -351,7 +354,7 @@ function keywordCodes(keywordText: string): string[] {
  * as a long ERRMSG does. Only then are the line's indicators this keyword's alone, and only then
  * does removing the keyword remove its lines.
  */
-function hasLineOfItsOwn(editor: vscode.TextEditor, element: any, value: Pick<KeywordValue, 'keywordText' | 'lineIndex' | 'lastLineIndex'>): boolean {
+function hasLineOfItsOwn(editor: vscode.TextEditor, element: { lineIndex: number }, value: Pick<KeywordValue, 'keywordText' | 'lineIndex' | 'lastLineIndex'>): boolean {
     if (value.lineIndex === element.lineIndex) {
         return false;
     };
@@ -373,7 +376,7 @@ function hasLineOfItsOwn(editor: vscode.TextEditor, element: any, value: Pick<Ke
  */
 export async function removeWholeKeyword(
     editor: vscode.TextEditor,
-    element: any,
+    element: { lineIndex: number },
     value: Pick<KeywordValue, 'keywordText' | 'lineIndex' | 'lastLineIndex'>
 ): Promise<boolean> {
     if (hasLineOfItsOwn(editor, element, value)) {
@@ -397,7 +400,7 @@ export async function removeWholeKeyword(
  * @param element - The DDS element the value belongs to
  * @param value - The value to remove
  */
-export async function removeKeywordValue(editor: vscode.TextEditor, element: any, value: KeywordValue): Promise<boolean> {
+export async function removeKeywordValue(editor: vscode.TextEditor, element: { lineIndex: number }, value: KeywordValue): Promise<boolean> {
     const siblings = value.wholeKeyword ? [] : keywordCodes(value.keywordText).filter(code => code !== value.code);
     if (siblings.length > 0) {
         return replaceKeywordTextInLines(editor, value.lineIndex, value.lastLineIndex, value.keywordText,
@@ -415,7 +418,7 @@ export async function removeKeywordValue(editor: vscode.TextEditor, element: any
  * the element's own line, whose indicators condition the element, not the keyword.
  * @returns The line the value's keyword is on now, or undefined if an edit couldn't be applied
  */
-async function giveValueLineOfItsOwn(editor: vscode.TextEditor, element: any, value: KeywordValue): Promise<number | undefined> {
+async function giveValueLineOfItsOwn(editor: vscode.TextEditor, element: { lineIndex: number }, value: KeywordValue): Promise<number | undefined> {
     const alone = value.wholeKeyword || keywordCodes(value.keywordText).length === 1;
     if (alone && hasLineOfItsOwn(editor, element, value)) {
         return value.lineIndex;
@@ -452,7 +455,7 @@ async function giveValueLineOfItsOwn(editor: vscode.TextEditor, element: any, va
  * @param element - The DDS element the value belongs to
  * @param value - The value whose indicators to change
  */
-export async function changeKeywordValueIndicators(editor: vscode.TextEditor, element: any, value: KeywordValue): Promise<void> {
+export async function changeKeywordValueIndicators(editor: vscode.TextEditor, element: { lineIndex: number }, value: KeywordValue): Promise<void> {
     // The value only gets a line of its own once there's a new condition to put on it, so
     // dismissing the menus leaves the source as it was. Until then, its condition is read where it
     // is now: none on the element's own line (those indicators condition the element).

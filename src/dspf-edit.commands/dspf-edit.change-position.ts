@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
+import { fileSizeAttributes, getAvailableDisplayFormats, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
@@ -287,7 +287,7 @@ function validatePositionBounds(position: ElementPosition): PositionValidation {
  */
 async function updateElementPosition(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField | DdsConstant,
     newPosition: ElementPosition
 ): Promise<boolean> {
     // Validate the new position

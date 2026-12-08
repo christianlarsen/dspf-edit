@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, findRecord, getFieldInfo } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, findRecord, getFieldInfo, DdsField } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
@@ -149,7 +149,7 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
  * @param element - The DDS field element
  * @returns The current validity check, or undefined if none is set
  */
-function getCurrentValidityCheckForField(element: any): ValidityCheck | undefined {
+function getCurrentValidityCheckForField(element: DdsField): ValidityCheck | undefined {
     // Find the field in the fieldsPerRecords data
     const recordInfo = findRecord(element.recordname);
     if (!recordInfo) {
@@ -273,7 +273,7 @@ function showValidityCheckMenu(
  */
 async function removeOneValidityCheck(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     check: ValidityCheck,
     silent: boolean = false
 ): Promise<boolean> {
@@ -562,7 +562,7 @@ async function collectValuesParameters(fieldInfo: any, current?: ValidityCheck):
  */
 async function addValidityCheckToField(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     validityCheck: ValidityCheck
 ): Promise<boolean> {
     const insertionPoint = findElementInsertionPoint(editor, element);

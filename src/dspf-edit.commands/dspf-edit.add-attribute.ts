@@ -10,7 +10,7 @@ import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-l
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
-import { DdsIndicator, getNumberOfAttributesForElement } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, getNumberOfAttributesForElement, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
@@ -121,7 +121,7 @@ function formatIndicatorForDisplay(indicator: DdsIndicator): string {
  * @param element - The DDS element (field or constant)
  * @returns Array of current attributes with their location info
  */
-function getCurrentAttributesForElement(element: any): AttributeWithIndicators[] {
+function getCurrentAttributesForElement(element: DdsField | DdsConstant): AttributeWithIndicators[] {
     const attributes = (element.attributes || []) as { value: string; indicators?: DdsIndicator[]; lineIndex: number; lastLineIndex?: number }[];
 
     return attributes.reduce<AttributeWithIndicators[]>((result, attr) => {
@@ -167,7 +167,7 @@ function getAvailableAttributes(currentAttributes: string[]): string[] {
  */
 async function addAttributesToElement(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField | DdsConstant,
     attrToAdd: AttributeWithIndicators[]
 ): Promise<boolean> {
     const workspaceEdit = new vscode.WorkspaceEdit();
@@ -187,7 +187,7 @@ async function addAttributesToElement(
 function buildAttributeEdits(
     workspaceEdit: vscode.WorkspaceEdit,
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField | DdsConstant,
     attrToAdd: AttributeWithIndicators[]
 ): void {
     const isConstant = element.kind === 'constant';
@@ -326,7 +326,7 @@ export async function addAttributeToMultipleElements(editor: vscode.TextEditor, 
 
     const workspaceEdit = new vscode.WorkspaceEdit();
     for (const node of targets) {
-        buildAttributeEdits(workspaceEdit, editor, node.ddsElement, attrToAdd);
+        buildAttributeEdits(workspaceEdit, editor, node.ddsElement as DdsField | DdsConstant, attrToAdd);
     };
 
     if (!(await applyWorkspaceEdit(workspaceEdit, 'add the attributes'))) {
@@ -381,7 +381,7 @@ function createAttributeLineWithIndicators(attributeWithIndicators: AttributeWit
  * @param editor - The active text editor
  * @param element - The DDS element to remove attributes from
  */
-async function removeAttributesFromElement(editor: vscode.TextEditor, element: any): Promise<boolean> {
+async function removeAttributesFromElement(editor: vscode.TextEditor, element: DdsField | DdsConstant): Promise<boolean> {
     const currentAttributes = getCurrentAttributesForElement(element);
     if (currentAttributes.length === 0) {
         return true;

@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { insertKeywordLines } from '../dspf-edit.utils/dspf-edit.source-lines';
-import { DdsIndicator, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, groupIndicatorsByCondition, DdsElement } from '../dspf-edit.model/dspf-edit.model';
 import { DDS_COL, KEYWORD_LINE_PREFIX, getSpecArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { nudgeCursor } from '../dspf-edit.utils/dspf-edit.document';
@@ -305,7 +305,7 @@ function toAssignmentGroups(indicators: DdsIndicator[]): IndicatorAssignment[][]
 // SMALL SHARED HELPERS
 
 /** A short name for an element to use in user-facing messages. */
-function elementDisplayName(element: any): string {
+function elementDisplayName(element: DdsElement): string {
     return (element.kind === 'constant' || element.kind === 'field') ? element.name : 'attribute';
 };
 
@@ -395,10 +395,10 @@ function showIndicatorMenu(
  * @param element - The field attribute element
  * @returns Inline attribute information
  */
-function getInlineAttributeInfo(editor: vscode.TextEditor, element: any): InlineAttributeInfo {
+function getInlineAttributeInfo(editor: vscode.TextEditor, element: DdsElement): InlineAttributeInfo {
     // For field attributes, we need to check if the attribute is inline
     // This assumes the element has a reference to its parent field
-    const fieldLineIndex = element.fieldLineIndex || element.lineIndex;
+    const fieldLineIndex = element.lineIndex;
     const fieldLine = editor.document.lineAt(fieldLineIndex);
     const fieldLineText = fieldLine.text;
 
@@ -434,7 +434,7 @@ function getInlineAttributeInfo(editor: vscode.TextEditor, element: any): Inline
  */
 async function handleInlineAttributeIndicators(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsElement,
     inlineInfo: InlineAttributeInfo
 ): Promise<void> {
     // Inform the user about what will happen
@@ -898,7 +898,7 @@ function flattenGroupsIntoLineSpecs(groups: IndicatorAssignment[][]): IndicatorL
  */
 async function applyGroupsToElement(
     editor: vscode.TextEditor,
-    element: any,
+    element: { lineIndex: number },
     groups: IndicatorAssignment[][]
 ): Promise<boolean> {
     const workspaceEdit = new vscode.WorkspaceEdit();

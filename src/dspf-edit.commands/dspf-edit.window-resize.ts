@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSizeForFormat, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSizeForFormat, findRecord, DdsRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, RUNTIME_WINDOW_ORIGIN, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
@@ -365,7 +365,7 @@ async function updateWindowPositionFields(
  * @param element - The record element for context
  * @returns Window resize configuration or null if user cancelled
  */
-async function collectWindowResizeConfiguration(currentInfo: string, element: any, runtimePlacement?: string, currentSize?: { numRows: number; numCols: number }): Promise<WindowResizeConfig | null> {
+async function collectWindowResizeConfiguration(currentInfo: string, element: DdsRecord, runtimePlacement?: string, currentSize?: { numRows: number; numCols: number }): Promise<WindowResizeConfig | null> {
     // Step 1: Choose resize operation
     const operation = await collectResizeOperation(currentInfo);
     if (!operation) {
@@ -563,7 +563,7 @@ function getScreenBoundsForFormat(format?: string): { maxRows: number; maxCols: 
  * @param element - The record element
  * @returns Current window dimensions for each WINDOW() line found, in source order
  */
-function findCurrentWindowDimensions(editor: vscode.TextEditor, element: any): CurrentWindowDimensions[] {
+function findCurrentWindowDimensions(editor: vscode.TextEditor, element: DdsRecord): CurrentWindowDimensions[] {
     const currentRecord = fieldsPerRecords.find(record =>
         element.lineIndex >= record.startIndex && element.lineIndex <= record.endIndex
     );
@@ -623,7 +623,7 @@ function isNextRecord(lineText: string): boolean {
  * @param maxCols - Screen columns to clamp the result within
  * @returns Optimal dimensions based on content
  */
-function analyzeRecordContent(editor: vscode.TextEditor, element: any, maxRows: number, maxCols: number): { numRows: number; numCols: number } {
+function analyzeRecordContent(editor: vscode.TextEditor, element: DdsRecord, maxRows: number, maxCols: number): { numRows: number; numCols: number } {
     const positions: FieldPosition[] = [];
 
     // Get field and constant positions from the model
@@ -717,7 +717,7 @@ async function calculateNewDimensionsForWindow(
     config: WindowResizeConfig,
     currentWindow: CurrentWindowDimensions,
     editor: vscode.TextEditor,
-    element: any
+    element: DdsRecord
 ): Promise<CurrentWindowDimensions | null> {
     const { maxRows, maxCols } = getScreenBoundsForFormat(currentWindow.format);
     let targetSize: { numRows: number; numCols: number };

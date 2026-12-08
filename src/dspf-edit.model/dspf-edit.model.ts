@@ -552,7 +552,7 @@ export function fieldExistsInRecord(fieldName: string, recordName: string): bool
  * @param element - The DDS field element
  * @returns Field information or null if not found
  */
-export function getFieldInfo(element: any): any {
+export function getFieldInfo(element: DdsField): any {
   const recordInfo = findRecord(element.recordname);
   if (!recordInfo) {
     return null;
@@ -566,7 +566,7 @@ export function getFieldInfo(element: any): any {
  * @param element - The DDS field or constant element
  * @returns The number of attributes, or undefined when the element isn't found
  */
-export function getNumberOfAttributesForElement(element: any): number | undefined {
+export function getNumberOfAttributesForElement(element: DdsField | DdsConstant): number | undefined {
   // If element doesn't have required properties, return undefined
   if (!element.name || !element.recordname) {
     return undefined;

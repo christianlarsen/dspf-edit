@@ -564,7 +564,7 @@ function validateColumnInput(value: string, maxCols: number): string | null {
  */
 export async function updateExistingConstant(
     editor: vscode.TextEditor,
-    element: any,
+    element: { lineIndex: number },
     newText: string
 ): Promise<boolean> {
     const newValue = `'${newText}'`;

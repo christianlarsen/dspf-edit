@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { findRecord, getFieldInfo } from '../dspf-edit.model/dspf-edit.model';
+import { findRecord, getFieldInfo, DdsField } from '../dspf-edit.model/dspf-edit.model';
 import { isAttributeLine, findElementInsertionPoint, removeKeywordPatternsFromLines, findKeywordContinuationEndLine } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { getResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
@@ -275,7 +275,7 @@ function showEditingMenu(items: EditingMenuItem[], fieldName: string): Promise<{
  * @param element - The DDS field element
  * @returns Array of current editing configurations
  */
-function getCurrentEditingForField(element: any): EditConfiguration[] {
+function getCurrentEditingForField(element: DdsField): EditConfiguration[] {
     const recordInfo = findRecord(element.recordname);
     if (!recordInfo) {
         return [];
@@ -326,7 +326,7 @@ function getCurrentEditingForField(element: any): EditConfiguration[] {
  * @param element - The DDS field element (for its `referenced`/`recordname`/`name`)
  * @param documentUri - The document's URI (as a string), used as the resolved-cache key
  */
-function getEffectiveFieldInfo(fieldInfo: any, element: any, documentUri: string): any {
+function getEffectiveFieldInfo(fieldInfo: any, element: DdsField, documentUri: string): any {
     if (!element.referenced) {
         return fieldInfo;
     };
@@ -347,7 +347,7 @@ function getEffectiveFieldInfo(fieldInfo: any, element: any, documentUri: string
  * @param element - The DDS field element
  * @param effectiveFieldInfo - The field info actually checked (post `getEffectiveFieldInfo`)
  */
-function numericFieldWarning(keywordLabel: string, element: any, effectiveFieldInfo: any): string {
+function numericFieldWarning(keywordLabel: string, element: DdsField, effectiveFieldInfo: any): string {
     const base = `${keywordLabel} can only be applied to numeric fields (types P, S, B, F, I).`;
     if (element.referenced && !effectiveFieldInfo.type) {
         return `${base} This is a referenced field with an unresolved type — run "Resolve Referenced Field" first to check whether it's numeric.`;
@@ -370,7 +370,7 @@ function isInputCapableField(fieldInfo: any): boolean {
  * Builds the "not input-capable" warning for EDTMSK.
  * @param element - The DDS field element
  */
-function inputCapableFieldWarning(element: any): string {
+function inputCapableFieldWarning(element: DdsField): string {
     return `EDTMSK can only be applied to an input-capable field (usage I or B) — '${element.name}' isn't one.`;
 };
 
@@ -727,7 +727,7 @@ async function collectEditMask(baseEdit: EditConfiguration, current?: EditConfig
  */
 async function applyOneEditingKeyword(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     currentEditing: EditConfiguration[],
     newEdits: EditConfiguration[]
 ): Promise<boolean> {
@@ -768,7 +768,7 @@ async function applyOneEditingKeyword(
  */
 async function removeOneEditingType(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     editType: 'EDTCDE' | 'EDTWRD' | 'EDTMSK'
 ): Promise<void> {
     const currentEditing = getCurrentEditingForField(element);
@@ -798,7 +798,7 @@ async function removeOneEditingType(
  */
 async function addEditingToField(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     editing: EditConfiguration[]
 ): Promise<boolean> {
     const workspaceEdit = new vscode.WorkspaceEdit();
@@ -862,7 +862,7 @@ function hasExistingAttributes(fieldLineText: string): boolean {
  * @param element - The DDS field element
  * @returns true if field has attribute lines
  */
-function hasExistingAttributeLines(editor: vscode.TextEditor, element: any): boolean {
+function hasExistingAttributeLines(editor: vscode.TextEditor, element: DdsField): boolean {
     const startLine = element.lineIndex + 1;
     
     for (let i = startLine; i < editor.document.lineCount; i++) {
@@ -911,7 +911,7 @@ export function upgradeSignedTypeOnFieldLine(
     document: vscode.TextDocument,
     workspaceEdit: vscode.WorkspaceEdit,
     uri: vscode.Uri,
-    element: any
+    element: DdsField
 ): void {
     const lineText = document.lineAt(element.lineIndex).text;
     if (lineText.length <= FIELD_TYPE_COLUMN || lineText.charAt(FIELD_TYPE_COLUMN).toUpperCase() !== 'S') {
@@ -932,7 +932,7 @@ export function upgradeSignedTypeOnFieldLine(
  */
 async function addFirstEditingToFieldLine(
     editor: vscode.TextEditor,
-    element: any,
+    element: DdsField,
     editing: EditConfiguration,
     workspaceEdit: vscode.WorkspaceEdit,
     uri: vscode.Uri
@@ -1037,7 +1037,7 @@ function createEditingLine(editConfig: EditConfiguration): string {
  * @param editor - The active text editor
  * @param element - The DDS field to remove editing from
  */
-async function removeEditingFromField(editor: vscode.TextEditor, element: any): Promise<boolean> {
+async function removeEditingFromField(editor: vscode.TextEditor, element: DdsField): Promise<boolean> {
     const editingLines = findExistingEditingLines(editor, element);
     if (editingLines.length === 0) {
         return true;
@@ -1090,7 +1090,7 @@ async function removeEditingFromField(editor: vscode.TextEditor, element: any): 
  * @param element - The DDS field
  * @returns Array of line indices containing editing keywords
  */
-function findExistingEditingLines(editor: vscode.TextEditor, element: any): number[] {
+function findExistingEditingLines(editor: vscode.TextEditor, element: DdsField): number[] {
     const editingLines: number[] = [];
     const startLine = element.lineIndex;
 

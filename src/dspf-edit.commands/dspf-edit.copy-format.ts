@@ -5,7 +5,7 @@
 */
 
 import * as vscode from 'vscode';
-import { DdsIndicator } from '../dspf-edit.model/dspf-edit.model';
+import { DdsIndicator, DdsField, DdsConstant } from '../dspf-edit.model/dspf-edit.model';
 import { findElementInsertionPoint, paginateKeywordText } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.describe';
@@ -122,7 +122,7 @@ export function getCopiedFormat(): CopiedFormat | undefined {
  * @param element - The field or constant to copy from
  * @returns True when something was copied
  */
-export async function copyFormat(element: any): Promise<boolean> {
+export async function copyFormat(element: DdsField | DdsConstant): Promise<boolean> {
     const colors = readKeywords(element, 'COLOR');
     const attributes = readKeywords(element, 'DSPATR');
     const elementIndicators: DdsIndicator[] = element.indicators ?? [];
@@ -173,7 +173,7 @@ export async function copyFormat(element: any): Promise<boolean> {
  * @param parts - Which parts to copy
  * @param documentUri - The document's URI, to find a referenced field's resolved size
  */
-export function readFormat(element: any, parts: FormatParts, documentUri: string): CopiedFormat {
+export function readFormat(element: DdsField | DdsConstant, parts: FormatParts, documentUri: string): CopiedFormat {
     const read = (keyword: 'COLOR' | 'DSPATR') => {
         const keywords = readKeywords(element, keyword);
         return parts.keepIndicators ? keywords : withoutIndicators(keywords);
@@ -189,14 +189,14 @@ export function readFormat(element: any, parts: FormatParts, documentUri: string
 };
 
 /** The field's editing keywords, and its size. */
-function readEditing(element: any, documentUri: string): CopiedEditing {
+function readEditing(element: DdsField | DdsConstant, documentUri: string): CopiedEditing {
     const shape = numericShape(element, documentUri);
     return { keywords: readEditingKeywords(element), length: shape.length, decimals: shape.decimals };
 };
 
 /** The field's EDTCDE, EDTWRD and EDTMSK keywords, as written. Option indicators aren't valid on
  * them, so they're never conditioned. */
-function readEditingKeywords(element: any): string[] {
+function readEditingKeywords(element: DdsField | DdsConstant): string[] {
     return ((element.attributes ?? []) as { value: string }[])
         .map(attr => attr.value)
         .filter(value => EDITING_KEYWORDS.some(keyword => value.startsWith(`${keyword}(`)));
@@ -231,7 +231,7 @@ function numericShape(field: any, documentUri: string): NumericShape {
  * The element's COLOR or DSPATR keywords. One on the element's own definition line is read as
  * unconditioned: that line's indicators condition the element, not the keyword.
  */
-function readKeywords(element: any, keyword: 'COLOR' | 'DSPATR'): CopiedKeyword[] {
+function readKeywords(element: DdsField | DdsConstant, keyword: 'COLOR' | 'DSPATR'): CopiedKeyword[] {
     const pattern = new RegExp(`^${keyword}\\(\\s*(.*?)\\s*\\)$`);
     return ((element.attributes ?? []) as { value: string; lineIndex: number; indicators?: DdsIndicator[]; displayFormat?: string }[])
         .flatMap(attr => {
@@ -469,7 +469,7 @@ function fitEditing(editing: CopiedEditing, target: any, documentUri: string, sk
  * it, so the lines go in above them.
  * @param workspaceEdit - Other edits to apply along with the insertion, if any
  */
-async function insertLinesBelowElement(editor: vscode.TextEditor, element: any, lines: string[], workspaceEdit = new vscode.WorkspaceEdit()): Promise<boolean> {
+async function insertLinesBelowElement(editor: vscode.TextEditor, element: DdsField | DdsConstant, lines: string[], workspaceEdit = new vscode.WorkspaceEdit()): Promise<boolean> {
     const document = editor.document;
     let insertionPoint = findElementInsertionPoint(editor, element);
     while (insertionPoint - 1 > element.lineIndex && insertionPoint < document.lineCount

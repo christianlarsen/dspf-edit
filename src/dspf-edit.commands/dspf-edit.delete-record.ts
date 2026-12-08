@@ -9,6 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { isRecordDefinitionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { DdsRecord } from '../dspf-edit.model/dspf-edit.model';
 
 // COMMAND REGISTRATION
 
@@ -87,7 +88,7 @@ interface RecordBoundaries {
  * @param element - The record element to find boundaries for
  * @returns Record boundaries or null if not found
  */
-function findRecordBoundaries(editor: vscode.TextEditor, element: any): RecordBoundaries | null {
+function findRecordBoundaries(editor: vscode.TextEditor, element: DdsRecord): RecordBoundaries | null {
     const document = editor.document;
     const startLine = element.lineIndex;
     
