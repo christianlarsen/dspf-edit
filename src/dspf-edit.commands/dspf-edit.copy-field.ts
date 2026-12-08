@@ -9,7 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { FieldInfo, DdsField, fieldExistsInRecord } from '../dspf-edit.model/dspf-edit.model';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { DDS_COL, replaceAt, formatPositionNumber } from '../dspf-edit.utils/dspf-edit.dds-line';
-import { FIELD_COPY, CopyPosition, validateNodeForCopy, findRecordContainingLine, promptForTargetRecord, collectTargetPosition, isPositionAvailable, insertCopiedLines } from './dspf-edit.copy-element';
+import { CopyPosition, validateNodeForCopy, findRecordContainingLine, promptForTargetRecord, collectTargetPosition, isPositionAvailable, insertCopiedLines } from './dspf-edit.copy-element';
 
 /**
  * Interface for field copy configuration
@@ -71,7 +71,7 @@ async function handleCopyFieldCommand(node: DdsNode): Promise<void> {
         };
 
         // Validate the selected node
-        const validationResult = validateNodeForCopy(node, FIELD_COPY);
+        const validationResult = validateNodeForCopy(node, 'field');
         if (!validationResult.isValid) {
             vscode.window.showWarningMessage(validationResult.errorMessage!);
             return;
@@ -106,7 +106,7 @@ async function handleCopyFieldCommand(node: DdsNode): Promise<void> {
         const copiedFieldLines = await generateCopiedFieldLines(editor, copyConfig, isHidden);
 
         // Insert the copied field into the target record
-        await insertCopiedLines(editor, FIELD_COPY, copyConfig.targetRecord, copiedFieldLines);
+        await insertCopiedLines(editor, 'field', copyConfig.targetRecord, copiedFieldLines);
         await vscode.commands.executeCommand('cursorRight');
         await vscode.commands.executeCommand('cursorLeft');
 
@@ -149,7 +149,7 @@ export async function copyFieldToPosition(
     };
     const sourceField = toFieldInfo(sourceNode.ddsElement as DdsField);
 
-    if (!isPositionAvailable(FIELD_COPY, targetRecord, targetRow, targetCol, sourceField.length)) {
+    if (!isPositionAvailable(targetRecord, targetRow, targetCol, sourceField.length)) {
         vscode.window.showWarningMessage('That position is already occupied in this record.');
         return;
     };
@@ -164,7 +164,7 @@ export async function copyFieldToPosition(
     };
 
     const copiedFieldLines = await generateCopiedFieldLines(editor, copyConfig, false);
-    await insertCopiedLines(editor, FIELD_COPY, targetRecord, copiedFieldLines);
+    await insertCopiedLines(editor, 'field', targetRecord, copiedFieldLines);
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -263,7 +263,7 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceField: 
     let targetPosition : CopyPosition | null = null;
 
     if (!isHidden) {
-        targetPosition = await collectTargetPosition(FIELD_COPY, sourceField, targetRecord, newName,
+        targetPosition = await collectTargetPosition('field', sourceField, targetRecord, newName,
             `Choose position for copied field '${newName}' in record '${targetRecord}'`);
         if (!targetPosition) {
             return null;

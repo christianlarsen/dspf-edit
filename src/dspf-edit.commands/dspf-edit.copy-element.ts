@@ -10,23 +10,12 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { fieldsPerRecords, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { fieldsPerRecords, findRecord, getPositionBounds } from '../dspf-edit.model/dspf-edit.model';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 
-/** What is being copied, and the one place where copying a field and a constant differ. */
-export interface CopyKind {
-    /** The element kind, as it reads in messages ("Only fields can be copied", ...). */
-    name: 'field' | 'constant';
-    /**
-     * Whether hidden fields (they have no position) are listed as existing elements of the
-     * target record, as candidates to place the copy next to.
-     */
-    includeHiddenFields: boolean;
-};
-
-export const FIELD_COPY: CopyKind = { name: 'field', includeHiddenFields: false };
-export const CONSTANT_COPY: CopyKind = { name: 'constant', includeHiddenFields: true };
+/** What is being copied, as it reads in messages ("Only fields can be copied", ...). */
+export type CopyKind = 'field' | 'constant';
 
 /** Where the copy goes on the screen. */
 export interface CopyPosition {
@@ -74,10 +63,10 @@ export function validateNodeForCopy(node: DdsNode, kind: CopyKind): ValidationRe
         };
     };
 
-    if (node.ddsElement.kind !== kind.name) {
+    if (node.ddsElement.kind !== kind) {
         return {
             isValid: false,
-            errorMessage: `Only ${kind.name}s can be copied. Please select a ${kind.name} element.`
+            errorMessage: `Only ${kind}s can be copied. Please select a ${kind} element.`
         };
     };
 
@@ -188,8 +177,12 @@ export async function collectTargetPosition(kind: CopyKind, source: CopySource, 
 
     switch (positioningType.value) {
         case "same":
-            // Verify the position is available
-            if (isPositionAvailable(kind, targetRecord, source.row, source.col, source.length)) {
+            // Verify the position fits the target record's screen area and is free
+            if (!isWithinBounds(targetRecord, source.row, source.col, source.length)) {
+                vscode.window.showWarningMessage('Source position is outside the screen area of the target record. Please choose a different position.');
+                return await collectTargetPosition(kind, source, targetRecord, displayName, title);
+            };
+            if (isPositionAvailable(targetRecord, source.row, source.col, source.length)) {
                 return { row: source.row, column: source.col };
             } else {
                 vscode.window.showWarningMessage('Source position is occupied in target record. Please choose a different position.');
@@ -197,7 +190,7 @@ export async function collectTargetPosition(kind: CopyKind, source: CopySource, 
             };
 
         case "absolute":
-            return await getAbsolutePosition(kind, displayName);
+            return await getAbsolutePosition(kind, displayName, targetRecord);
 
         case "relative":
             return await getRelativePosition(kind, targetRecord, source.length);
@@ -208,18 +201,24 @@ export async function collectTargetPosition(kind: CopyKind, source: CopySource, 
 };
 
 /**
- * Asks for a row and a column.
+ * Asks for a row and a column, within the target record's screen area (a window's own area for
+ * a window record; below the subfile header for a subfile record).
  * @param kind - What is being copied
  * @param displayName - Name shown in the prompts' titles
+ * @param targetRecord - Name of the target record
  * @returns Absolute position or null if cancelled
  */
-async function getAbsolutePosition(kind: CopyKind, displayName: string): Promise<CopyPosition | null> {
+async function getAbsolutePosition(kind: CopyKind, displayName: string, targetRecord: string): Promise<CopyPosition | null> {
+    const { minRow, maxRows, maxCols } = getPositionBounds(targetRecord);
+
     // Get row position
     const row = await vscode.window.showInputBox({
-        title: `Position for ${kind.name} '${displayName}' - Row`,
-        prompt: "Enter row position (1-24)",
+        title: `Position for ${kind} '${displayName}' - Row`,
+        prompt: minRow > 1
+            ? `Enter row position (${minRow}-${maxRows}) — rows above ${minRow} are occupied by the subfile header`
+            : `Enter row position (1-${maxRows})`,
         placeHolder: "10",
-        validateInput: (value) => validateNumericRange(value, 1, 24, "Row")
+        validateInput: (value) => validateNumericRange(value, minRow, maxRows, "Row")
     });
     if (!row) {
         return null;
@@ -227,10 +226,10 @@ async function getAbsolutePosition(kind: CopyKind, displayName: string): Promise
 
     // Get column position
     const column = await vscode.window.showInputBox({
-        title: `Position for ${kind.name} '${displayName}' - Column`,
-        prompt: "Enter column position (1-80)",
+        title: `Position for ${kind} '${displayName}' - Column`,
+        prompt: `Enter column position (1-${maxCols})`,
         placeHolder: "20",
-        validateInput: (value) => validateNumericRange(value, 1, 80, "Column")
+        validateInput: (value) => validateNumericRange(value, 1, maxCols, "Column")
     });
     if (!column) {
         return null;
@@ -252,11 +251,11 @@ async function getAbsolutePosition(kind: CopyKind, displayName: string): Promise
  */
 async function getRelativePosition(kind: CopyKind, targetRecord: string, length: number): Promise<CopyPosition | null> {
     // Get existing elements in the target record
-    const existingElements = getExistingElementsInRecord(kind, targetRecord);
+    const existingElements = getExistingElementsInRecord(targetRecord);
 
     if (existingElements.length === 0) {
         vscode.window.showInformationMessage("No existing fields or constants found in target record. Using absolute positioning.");
-        return await getAbsolutePosition(kind, kind.name);
+        return await getAbsolutePosition(kind, kind, targetRecord);
     };
 
     // Show elements for selection
@@ -298,7 +297,7 @@ async function getRelativePosition(kind: CopyKind, targetRecord: string, length:
         ],
         {
             title: "Relative position",
-            placeHolder: `Where should the ${kind.name} be positioned?`
+            placeHolder: `Where should the ${kind} be positioned?`
         }
     );
 
@@ -329,14 +328,19 @@ async function getRelativePosition(kind: CopyKind, targetRecord: string, length:
     };
 
     // Validate position bounds
-    if (newRow < 1 || newRow > 24) {
-        vscode.window.showErrorMessage(`Invalid row position: ${newRow}. Must be between 1 and 24.`);
+    const { minRow, maxRows, maxCols } = getPositionBounds(targetRecord);
+    if (newRow < minRow || newRow > maxRows) {
+        vscode.window.showErrorMessage(
+            minRow > 1
+                ? `Invalid row position: ${newRow}. It's occupied by the subfile header. Must be between ${minRow} and ${maxRows}.`
+                : `Invalid row position: ${newRow}. Must be between 1 and ${maxRows}.`
+        );
         return null;
     };
 
-    if (newColumn < 1 || newColumn + length - 1 > 80) {
-        const kindLabel = kind.name.charAt(0).toUpperCase() + kind.name.slice(1);
-        vscode.window.showErrorMessage(`Invalid column position: ${newColumn}. ${kindLabel} would extend beyond screen width.`);
+    if (newColumn < 1 || newColumn + length - 1 > maxCols) {
+        const kindLabel = kind.charAt(0).toUpperCase() + kind.slice(1);
+        vscode.window.showErrorMessage(`Invalid column position: ${newColumn}. ${kindLabel} would extend beyond screen width (maximum column ${maxCols}).`);
         return null;
     };
 
@@ -347,15 +351,23 @@ async function getRelativePosition(kind: CopyKind, targetRecord: string, length:
 };
 
 /**
+ * Whether an element of the given width at this row and column fits the record's screen area (a
+ * window's own area for a window record; below the subfile header for a subfile record).
+ */
+function isWithinBounds(recordName: string, row: number, col: number, length: number): boolean {
+    const { minRow, maxRows, maxCols } = getPositionBounds(recordName);
+    return row >= minRow && row <= maxRows && col >= 1 && col + length - 1 <= maxCols;
+};
+
+/**
  * Whether a position is free: no existing field or constant of the record overlaps it.
- * @param kind - What is being copied
  * @param recordName - Name of the record to check
  * @param row - Row position to check
  * @param col - Column position to check
  * @param length - Width of the element to place
  */
-export function isPositionAvailable(kind: CopyKind, recordName: string, row: number, col: number, length: number): boolean {
-    const existingElements = getExistingElementsInRecord(kind, recordName);
+export function isPositionAvailable(recordName: string, row: number, col: number, length: number): boolean {
+    const existingElements = getExistingElementsInRecord(recordName);
 
     // Check if any existing element overlaps with the proposed position
     for (const element of existingElements) {
@@ -377,12 +389,11 @@ export function isPositionAvailable(kind: CopyKind, recordName: string, row: num
 };
 
 /**
- * The fields and constants of a record, sorted by row and then column. Hidden fields are left
- * out unless `kind.includeHiddenFields` says otherwise.
- * @param kind - What is being copied
+ * The fields and constants of a record that are on the screen, sorted by row and then column.
+ * Hidden fields (they have no position) are left out.
  * @param recordName - Name of the record
  */
-function getExistingElementsInRecord(kind: CopyKind, recordName: string): ExistingElementInfo[] {
+function getExistingElementsInRecord(recordName: string): ExistingElementInfo[] {
     const record = findRecord(recordName);
     if (!record) {
         return [];
@@ -391,7 +402,7 @@ function getExistingElementsInRecord(kind: CopyKind, recordName: string): Existi
     const elements: ExistingElementInfo[] = [];
 
     for (const field of record.fields) {
-        if (kind.includeHiddenFields || (field.row > 0 && field.col > 0)) {
+        if (field.row > 0 && field.col > 0) {
             elements.push({
                 name: field.name,
                 text: field.name,
@@ -464,6 +475,6 @@ export async function insertCopiedLines(editor: vscode.TextEditor, kind: CopyKin
 
     const success = await vscode.workspace.applyEdit(workspaceEdit);
     if (!success) {
-        throw new Error(`Failed to insert copied ${kind.name} into the document.`);
+        throw new Error(`Failed to insert copied ${kind} into the document.`);
     };
 };

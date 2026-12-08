@@ -10,7 +10,7 @@ import { ConstantInfo, DdsConstant, AttributeWithIndicators } from '../dspf-edit
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
 import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine } from '../dspf-edit.utils/dspf-edit.dds-line';
-import { CONSTANT_COPY, CopyPosition, validateNodeForCopy, findRecordContainingLine, promptForTargetRecord, collectTargetPosition, isPositionAvailable, insertCopiedLines } from './dspf-edit.copy-element';
+import { CopyPosition, validateNodeForCopy, findRecordContainingLine, promptForTargetRecord, collectTargetPosition, isPositionAvailable, insertCopiedLines } from './dspf-edit.copy-element';
 
 /**
  * Interface for constant copy configuration
@@ -54,7 +54,7 @@ async function handleCopyConstantCommand(node: DdsNode): Promise<void> {
         };
 
         // Validate the selected node
-        const validationResult = validateNodeForCopy(node, CONSTANT_COPY);
+        const validationResult = validateNodeForCopy(node, 'constant');
         if (!validationResult.isValid) {
             vscode.window.showWarningMessage(validationResult.errorMessage!);
             return;
@@ -84,7 +84,7 @@ async function handleCopyConstantCommand(node: DdsNode): Promise<void> {
         const copiedConstantLines = await generateCopiedConstantLines(editor, copyConfig);
 
         // Insert the copied constant into the target record
-        await insertCopiedLines(editor, CONSTANT_COPY, copyConfig.targetRecord, copiedConstantLines);
+        await insertCopiedLines(editor, 'constant', copyConfig.targetRecord, copiedConstantLines);
         await vscode.commands.executeCommand('cursorRight');
         await vscode.commands.executeCommand('cursorLeft');
 
@@ -126,7 +126,7 @@ export async function copyConstantToPosition(
     };
     const sourceConstant = toConstantInfo(sourceNode.ddsElement as DdsConstant);
 
-    if (!isPositionAvailable(CONSTANT_COPY, targetRecord, targetRow, targetCol, sourceConstant.length)) {
+    if (!isPositionAvailable(targetRecord, targetRow, targetCol, sourceConstant.length)) {
         vscode.window.showWarningMessage('That position is already occupied in this record.');
         return;
     };
@@ -140,7 +140,7 @@ export async function copyConstantToPosition(
     };
 
     const copiedConstantLines = await generateCopiedConstantLines(editor, copyConfig);
-    await insertCopiedLines(editor, CONSTANT_COPY, targetRecord, copiedConstantLines);
+    await insertCopiedLines(editor, 'constant', targetRecord, copiedConstantLines);
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -211,7 +211,7 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceConstan
     };
 
     // Step 3: Get target position
-    const targetPosition = await collectTargetPosition(CONSTANT_COPY, sourceConstant, targetRecord, newName || 'constant',
+    const targetPosition = await collectTargetPosition('constant', sourceConstant, targetRecord, newName || 'constant',
         `Choose position for copied constant in record '${targetRecord}'`);
     if (!targetPosition) {
         return null;
