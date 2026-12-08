@@ -7,9 +7,10 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsAttribute } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, findElementInsertionPoint, replaceKeywordTextInLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, replaceKeywordTextInLines, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators, reparseElement, nudgeCursor } from './dspf-edit.conditioned-keywords';
 import { addConditionedKeywordLine } from './dspf-edit.add-indicators';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -90,12 +91,7 @@ export function addErrorMessage(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record
  */
 async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing subfile messages', async ({ editor }) => {
         const record: any = node.ddsElement;
         if (record.kind !== 'record' || !(record.attributes ?? []).some((attr: DdsAttribute) => /^SFLCTL\(/i.test(attr.value))) {
             vscode.window.showWarningMessage('Subfile messages can only be added to a subfile control record.');
@@ -103,11 +99,7 @@ async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
         };
 
         await manageErrorMessages(editor, record, SUBFILE_MESSAGES);
-
-    } catch (error) {
-        console.error('Error managing subfile messages:', error);
-        vscode.window.showErrorMessage('An error occurred while managing subfile messages.');
-    };
+    });
 };
 
 // COMMAND HANDLER
@@ -118,13 +110,7 @@ async function handleSubfileMessagesCommand(node: DdsNode): Promise<void> {
  * @param node - The DDS node containing the field
  */
 async function handleAddErrorMessageCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing error messages', async ({ editor }) => {
         // Validate element type - error messages can only be added to input-capable fields
         if (node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Error messages can only be added to fields.');
@@ -142,11 +128,7 @@ async function handleAddErrorMessageCommand(node: DdsNode): Promise<void> {
         };
 
         await manageErrorMessages(editor, field, FIELD_ERROR_MESSAGES);
-
-    } catch (error) {
-        console.error('Error managing error messages:', error);
-        vscode.window.showErrorMessage('An error occurred while managing error messages.');
-    };
+    });
 };
 
 // VALIDATION FUNCTIONS
@@ -186,7 +168,9 @@ async function manageErrorMessages(editor: vscode.TextEditor, field: any, setup:
         const items = buildErrorMessageItems(messages, setup);
         const outcome = await showErrorMessageWindow(items, messages.length > 0, field.name, setup,
             items.find(item => item.messageIndex >= 0 && messages[item.messageIndex].value.keywordText === focusKeyword));
-        if (!outcome) return;
+        if (!outcome) {
+            return;
+        };
 
         const message = 'messageIndex' in outcome ? messages[outcome.messageIndex] : undefined;
         focusKeyword = message?.value.keywordText;
@@ -206,17 +190,25 @@ async function manageErrorMessages(editor: vscode.TextEditor, field: any, setup:
                 break;
             case 'remove':
                 done = await removeWholeKeyword(editor, field, message!.value);
-                if (done) vscode.window.showInformationMessage(`Removed ${setup.noun} ${describeMessage(message!.content)} from ${field.name}.`);
+                if (done) {
+                    vscode.window.showInformationMessage(`Removed ${setup.noun} ${describeMessage(message!.content)} from ${field.name}.`);
+                };
                 break;
             case 'removeAll':
                 done = await removeAllErrorMessages(editor, field, messages, setup);
-                if (done) vscode.window.showInformationMessage(`Removed all ${setup.noun}s from ${field.name}.`);
+                if (done) {
+                    vscode.window.showInformationMessage(`Removed all ${setup.noun}s from ${field.name}.`);
+                };
                 break;
         };
 
-        if (done) await nudgeCursor();
+        if (done) {
+            await nudgeCursor();
+        };
         field = reparseElement(editor, field);
-        if (!field) return;
+        if (!field) {
+            return;
+        };
     };
 };
 
@@ -265,7 +257,9 @@ function showErrorMessageWindow(
     return new Promise(resolve => {
         const quickPick = vscode.window.createQuickPick<ErrorMessageItem>();
         quickPick.items = items;
-        if (focus) quickPick.activeItems = [focus];
+        if (focus) {
+            quickPick.activeItems = [focus];
+        };
         quickPick.title = `${setup.noun.charAt(0).toUpperCase()}${setup.noun.slice(1)}s for ${fieldName}`;
         quickPick.placeholder = 'Select a message to change it — its buttons set indicators or remove it';
         quickPick.buttons = canRemoveAll ? [removeAllButton] : [];
@@ -273,7 +267,9 @@ function showErrorMessageWindow(
 
         let settled = false;
         const finish = (result: ErrorMessageWindowOutcome | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -286,7 +282,9 @@ function showErrorMessageWindow(
         });
         quickPick.onDidAccept(() => {
             const picked = quickPick.selectedItems[0];
-            if (!picked) return;
+            if (!picked) {
+                return;
+            };
             finish(picked.add ? { action: 'add', kind: picked.add } : { action: 'edit', messageIndex: picked.messageIndex });
         });
         quickPick.onDidHide(() => {
@@ -339,7 +337,9 @@ function parseErrorMessage(keywordText: string, setup: MessageSetup): ErrorMessa
     const errmsgid = setup.fileKeyword ? keywordText.match(new RegExp(`^${setup.fileKeyword}\\(\\s*(.*?)\\s*\\)$`, 'i')) : null;
     if (errmsgid) {
         const [messageId, messageFile, ...rest] = errmsgid[1].split(/\s+/);
-        if (!messageId || !messageFile) return undefined;
+        if (!messageId || !messageFile) {
+            return undefined;
+        };
         return {
             kind: 'file',
             messageId,
@@ -381,7 +381,9 @@ export function readSubfileMessages(record: any): { text: string; responseIndica
  */
 async function addOneErrorMessage(editor: vscode.TextEditor, field: any, kind: ErrorMessageContent['kind'], setup: MessageSetup): Promise<boolean> {
     const content = kind === 'text' ? await collectTextMessage(setup) : await collectFileMessage();
-    if (!content) return false;
+    if (!content) {
+        return false;
+    };
 
     // For a record, the insertion point is after its own keyword lines, before its first field.
     const added = await addConditionedKeywordLine(editor, findElementInsertionPoint(editor, field), errorMessageKeyword(content, setup));
@@ -399,10 +401,14 @@ async function addOneErrorMessage(editor: vscode.TextEditor, field: any, kind: E
  */
 async function editErrorMessage(editor: vscode.TextEditor, message: ErrorMessage, setup: MessageSetup): Promise<boolean> {
     const content = message.content.kind === 'text' ? await collectTextMessage(setup, message.content) : await collectFileMessage(message.content);
-    if (!content) return false;
+    if (!content) {
+        return false;
+    };
 
     const newKeywordText = errorMessageKeyword(content, setup);
-    if (newKeywordText === message.value.keywordText) return false;
+    if (newKeywordText === message.value.keywordText) {
+        return false;
+    };
 
     const { lineIndex, lastLineIndex, keywordText } = message.value;
     return replaceKeywordTextInLines(editor, lineIndex, lastLineIndex, keywordText, newKeywordText);
@@ -416,10 +422,16 @@ async function removeAllErrorMessages(editor: vscode.TextEditor, field: any, mes
     for (const target of [...messages].sort((a, b) => b.value.lineIndex - a.value.lineIndex)) {
         const current = readErrorMessages(field, setup).find(message =>
             message.value.keywordText === target.value.keywordText && message.value.lineIndex === target.value.lineIndex);
-        if (!current) continue;
-        if (!(await removeWholeKeyword(editor, field, current.value))) return false;
+        if (!current) {
+            continue;
+        };
+        if (!(await removeWholeKeyword(editor, field, current.value))) {
+            return false;
+        };
         field = reparseElement(editor, field);
-        if (!field) return false;
+        if (!field) {
+            return false;
+        };
     };
     return true;
 };
@@ -438,16 +450,24 @@ async function collectTextMessage(setup: MessageSetup, current?: TextMessage): P
         placeHolder: 'No stock available',
         ignoreFocusOut: true,
         validateInput: value => {
-            if (!value.trim()) return 'The message text cannot be empty';
+            if (!value.trim()) {
+                return 'The message text cannot be empty';
+            };
             // Practical length limit (can be longer due to continuation lines)
-            if (value.trim().length > 200) return 'The message text should be 200 characters or fewer';
+            if (value.trim().length > 200) {
+                return 'The message text should be 200 characters or fewer';
+            };
             return null;
         }
     });
-    if (text === undefined) return undefined;
+    if (text === undefined) {
+        return undefined;
+    };
 
     const responseIndicator = await collectResponseIndicator(current?.responseIndicator);
-    if (responseIndicator === undefined) return undefined;
+    if (responseIndicator === undefined) {
+        return undefined;
+    };
 
     return { kind: 'text', text: text.trim(), responseIndicator: responseIndicator || undefined };
 };
@@ -465,7 +485,9 @@ async function collectFileMessage(current?: FileMessage): Promise<FileMessage | 
         ignoreFocusOut: true,
         validateInput: value => /^[A-Z][A-Z0-9]{2}[0-9A-F]{4}$/i.test(value.trim()) ? null : 'A message ID is three characters and four hexadecimal digits, e.g. CPF1234'
     });
-    if (messageId === undefined) return undefined;
+    if (messageId === undefined) {
+        return undefined;
+    };
 
     const objectName = '[A-Z$#@][A-Z0-9$#@_.]{0,9}';
     const messageFile = await vscode.window.showInputBox({
@@ -477,10 +499,14 @@ async function collectFileMessage(current?: FileMessage): Promise<FileMessage | 
         validateInput: value => new RegExp(`^((\\*LIBL|\\*CURLIB|${objectName})/)?${objectName}$`, 'i').test(value.trim())
             ? null : 'Enter a message file name, optionally qualified: MYMSGF or MYLIB/MYMSGF'
     });
-    if (messageFile === undefined) return undefined;
+    if (messageFile === undefined) {
+        return undefined;
+    };
 
     const responseIndicator = await collectResponseIndicator(current?.responseIndicator);
-    if (responseIndicator === undefined) return undefined;
+    if (responseIndicator === undefined) {
+        return undefined;
+    };
 
     const messageData = await vscode.window.showInputBox({
         title: 'Message Data',
@@ -490,7 +516,9 @@ async function collectFileMessage(current?: FileMessage): Promise<FileMessage | 
         ignoreFocusOut: true,
         validateInput: value => !value.trim() || /^&?[A-Z$#@][A-Z0-9$#@_]{0,9}$/i.test(value.trim()) ? null : 'Enter a field name'
     });
-    if (messageData === undefined) return undefined;
+    if (messageData === undefined) {
+        return undefined;
+    };
 
     return {
         kind: 'file',

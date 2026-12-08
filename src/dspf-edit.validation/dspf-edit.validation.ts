@@ -37,7 +37,9 @@ export function registerValidation(context: vscode.ExtensionContext): void {
     const timers = new Map<string, NodeJS.Timeout>();
 
     const validate = (document: vscode.TextDocument) => {
-        if (document.languageId !== DSPF_LANGUAGE_ID) return;
+        if (document.languageId !== DSPF_LANGUAGE_ID) {
+            return;
+        };
         collection.set(document.uri, buildDiagnostics(document));
     };
     const validateLater = (document: vscode.TextDocument) => {
@@ -132,12 +134,16 @@ class ConditionColumnsFix implements vscode.CodeActionProvider {
     provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
         const actions: vscode.CodeAction[] = [];
         for (const diagnostic of context.diagnostics) {
-            if (diagnostic.source !== DIAGNOSTIC_SOURCE || diagnostic.code === CPF_PAGE_EQUALS_SIZE) continue;
+            if (diagnostic.source !== DIAGNOSTIC_SOURCE || diagnostic.code === CPF_PAGE_EQUALS_SIZE) {
+                continue;
+            };
 
             const lineIndex = diagnostic.range.start.line;
             const line = document.lineAt(lineIndex).text;
             const fix = findConditionProblems(documentLines(document)).find(problem => problem.lineIndex === lineIndex)?.fix;
-            if (!fix) continue;
+            if (!fix) {
+                continue;
+            };
 
             const padded = line.padEnd(16, ' ');
             const newLine = (padded.substring(0, 6) + fix + padded.substring(16)).trimEnd();
@@ -160,11 +166,15 @@ class SubfileKeywordsFix implements vscode.CodeActionProvider {
     provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
         const actions: vscode.CodeAction[] = [];
         for (const diagnostic of context.diagnostics) {
-            if (diagnostic.source !== DIAGNOSTIC_SOURCE || diagnostic.code !== CPF_PAGE_EQUALS_SIZE) continue;
+            if (diagnostic.source !== DIAGNOSTIC_SOURCE || diagnostic.code !== CPF_PAGE_EQUALS_SIZE) {
+                continue;
+            };
 
             const problem = findSubfileKeywordProblems(documentLines(document))
                 .find(p => p.lineIndex === diagnostic.range.start.line && p.startCol === diagnostic.range.start.character);
-            if (!problem) continue;
+            if (!problem) {
+                continue;
+            };
 
             const raise = new vscode.CodeAction('Make SFLSIZ one more than SFLPAG', vscode.CodeActionKind.QuickFix);
             raise.edit = new vscode.WorkspaceEdit();

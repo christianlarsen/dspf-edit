@@ -280,18 +280,24 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceField: 
     
     // Step 1: Ask for target record (default to same record)
     const targetRecord = await promptForTargetRecord(sourceRecord);
-    if (!targetRecord) return null;
+    if (!targetRecord) {
+        return null;
+    };
 
     // Step 2: Get new field name
     const newName = await promptForCopiedFieldName(sourceField, targetRecord);
-    if (!newName) return null;
+    if (!newName) {
+        return null;
+    };
 
     // Step 3: Get target position (only if field is not hidden)
     let targetPosition : FieldPosition | null = null;
 
     if (!isHidden) {
         targetPosition = await collectTargetPosition(editor, sourceField, targetRecord, newName);
-        if (!targetPosition) return null;
+        if (!targetPosition) {
+            return null;
+        };
     };
 
     return {
@@ -506,7 +512,9 @@ async function collectTargetPosition(editor: vscode.TextEditor, sourceField: Fie
         }
     );
 
-    if (!positioningType) return null;
+    if (!positioningType) {
+        return null;
+    };
 
     switch (positioningType.value) {
         case "same":
@@ -546,7 +554,9 @@ async function getAbsolutePosition(fieldName: string): Promise<FieldPosition | n
         placeHolder: "10",
         validateInput: (value) => validateNumericRange(value, 1, 24, "Row")
     });
-    if (!row) return null;
+    if (!row) {
+        return null;
+    };
 
     // Get column position
     const column = await vscode.window.showInputBox({
@@ -555,7 +565,9 @@ async function getAbsolutePosition(fieldName: string): Promise<FieldPosition | n
         placeHolder: "20",
         validateInput: (value) => validateNumericRange(value, 1, 80, "Column")
     });
-    if (!column) return null;
+    if (!column) {
+        return null;
+    };
 
     return {
         row: Number(row),
@@ -597,7 +609,9 @@ async function getRelativePosition(editor: vscode.TextEditor, targetRecord: stri
         }
     );
 
-    if (!selectedElement) return null;
+    if (!selectedElement) {
+        return null;
+    };
 
     // Ask for relative position
     const relativePosition = await vscode.window.showQuickPick(
@@ -624,7 +638,9 @@ async function getRelativePosition(editor: vscode.TextEditor, targetRecord: stri
         }
     );
 
-    if (!relativePosition) return null;
+    if (!relativePosition) {
+        return null;
+    };
 
     // Calculate new position based on reference element
     const referenceElement = selectedElement.element;
@@ -695,7 +711,9 @@ async function generateCopiedFieldLines(editor: vscode.TextEditor, config: CopyF
 
     // Copy all lines from source field
     for (let lineIndex = startLine; lineIndex <= endLine; lineIndex++) {
-        if (lineIndex >= document.lineCount) break;
+        if (lineIndex >= document.lineCount) {
+            break;
+        };
 
         const originalLine = document.lineAt(lineIndex).text;
         let copiedLine = originalLine;
@@ -850,7 +868,9 @@ function fieldExistsInRecord(fieldName: string, recordName: string): boolean {
         r.record.toUpperCase() === recordName.toUpperCase()
     );
     
-    if (!record) return false;
+    if (!record) {
+        return false;
+    };
     
     return record.fields.some(field => 
         field.name.toUpperCase() === fieldName.toUpperCase()
@@ -904,7 +924,9 @@ async function isPositionAvailable(editor: vscode.TextEditor, recordName: string
  */
 async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
     const record = findRecord(recordName);
-    if (!record) return [];
+    if (!record) {
+        return [];
+    };
 
     const elements: ExistingElementInfo[] = [];
 
@@ -938,7 +960,9 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
 
     // Sort by row first, then column
     elements.sort((a, b) => {
-        if (a.row !== b.row) return a.row - b.row;
+        if (a.row !== b.row) {
+            return a.row - b.row;
+        };
         return a.column - b.column;
     });
 
@@ -956,7 +980,9 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
  */
 function findFieldInsertionPoint(recordName: string): number {
     const record = findRecord(recordName);
-    if (!record) return 0;
+    if (!record) {
+        return 0;
+    };
     
     // Insert at the end of the record
     return record.endIndex + 1;

@@ -8,9 +8,10 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
 import {
-    checkForEditorAndDocument, applyWorkspaceEdit,
+    applyWorkspaceEdit,
     DisplaySize, STANDARD_DISPLAY_SIZES, collectDspsizConfiguration, updateDspsizLines
 } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION
 
@@ -39,12 +40,7 @@ export function addDisplaySize(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked on (must be the file-level node)
  */
 async function handleAddDisplaySizeCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('adding the display size', async ({ editor }) => {
         if (node.ddsElement.kind !== 'file') {
             vscode.window.showWarningMessage('Display sizes can only be added at file level.');
             return;
@@ -94,9 +90,5 @@ async function handleAddDisplaySizeCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Added display size ${addedText}. Existing windows/subfiles now apply to it unchanged — adjust any of them per size from the preview if needed.`
         );
-
-    } catch (error) {
-        console.error('Error adding display size:', error);
-        vscode.window.showErrorMessage('An error occurred while adding the display size.');
-    };
+    });
 };

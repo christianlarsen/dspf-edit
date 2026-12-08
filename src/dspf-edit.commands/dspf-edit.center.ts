@@ -8,8 +8,9 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { getRecordSize, getAvailableDisplayFormats, SYSTEM_FIELD_PLACEHOLDER } from '../dspf-edit.model/dspf-edit.model';
 import { resolveRecordSizeForFormat } from '../dspf-edit.parser/dspf-edit.parser';
-import { checkForEditorAndDocument, applyWorkspaceEdit, pickDisplayFormat } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit, pickDisplayFormat } from '../dspf-edit.utils/dspf-edit.helper';
 import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // POSITION CENTERING FUNCTIONALITY
 
@@ -36,13 +37,7 @@ export function centerPosition(context: vscode.ExtensionContext): void {
  * the preview panel; when omitted on a file with more than one declared format, the user is asked.
  */
 async function handleCenterCommand(node: DdsNode, activeFormat?: string): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('centering the element', async ({ editor }) => {
         const element = node.ddsElement;
         // Validate element type and properties
         const validationResult = validateElementForCentering(element);
@@ -93,11 +88,7 @@ async function handleCenterCommand(node: DdsNode, activeFormat?: string): Promis
         vscode.window.showInformationMessage(
             `${element.name} centered in ${windowSize.cols} columns`
         );
-
-    } catch (error) {
-        console.error('Error centering element:', error);
-        vscode.window.showErrorMessage('An error occurred while centering the element.');
-    };
+    });
 };
 
 // VALIDATION FUNCTIONS

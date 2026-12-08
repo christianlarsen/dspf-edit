@@ -60,13 +60,19 @@ export interface DdsIndicator {
  * @param indicators - The element's indicators, possibly spanning several OR'd AND-groups
  */
 export function groupIndicatorsByCondition(indicators?: DdsIndicator[]): DdsIndicator[][] {
-  if (!indicators || indicators.length === 0) return [];
+  if (!indicators || indicators.length === 0) {
+      return [];
+  };
 
   const groups = new Map<number, DdsIndicator[]>();
   for (const ind of indicators) {
     const key = ind.group ?? 0;
     const group = groups.get(key);
-    if (group) group.push(ind); else groups.set(key, [ind]);
+    if (group) {
+        group.push(ind);
+    } else {
+        groups.set(key, [ind]);
+    };
   };
 
   return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, group]) => group);

@@ -6,7 +6,8 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, recordExists, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { recordExists, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -52,13 +53,7 @@ export function copyRecord(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record to copy
  */
 async function handleCopyRecordCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('copying the record', async ({ editor, document }) => {
         const element = node.ddsElement;
 
         // Validate element type
@@ -104,11 +99,7 @@ async function handleCopyRecordCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Successfully copied record '${element.name}' to '${newRecordName}' (${recordBoundary.totalLines} lines copied).`
         );
-
-    } catch (error) {
-        console.error('Error copying record:', error);
-        vscode.window.showErrorMessage('An error occurred while copying the record.');
-    };
+    });
 };
 
 // USER INPUT COLLECTION FUNCTIONS

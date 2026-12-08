@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsConstant, SYSTEM_FIELD_PLACEHOLDER, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { updateExistingConstant } from './dspf-edit.edit-constant';
-import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -66,13 +66,7 @@ export function fillConstant(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleFillConstantCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('filling constant', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant') {
             vscode.window.showWarningMessage('Only constants can be filled.');
@@ -97,11 +91,7 @@ async function handleFillConstantCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `${node.ddsElement.name} filled.`
         );
-
-    } catch (error) {
-        console.error('Error filling constant:', error);
-        vscode.window.showErrorMessage('An error occurred while filling constant.');
-    };
+    });
 };
 
 // USER INTERACTION FUNCTIONS
@@ -114,11 +104,15 @@ async function collectFillInformationFromUser(constant: DdsConstant): Promise<Fi
         prompt: `Enter character(s) to repeat after the constant (e.g., '.', '. ', ...)`,
         placeHolder: '.',
         validateInput: (value: string) => {
-            if (!value.trim()) return 'Please enter at least one character';
+            if (!value.trim()) {
+                return 'Please enter at least one character';
+            };
             return undefined;
         }
     });
-    if (!fillChar) return undefined;
+    if (!fillChar) {
+        return undefined;
+    };
 
     // Step 2: final character.
     const endChar = await vscode.window.showInputBox({
@@ -126,18 +120,26 @@ async function collectFillInformationFromUser(constant: DdsConstant): Promise<Fi
         prompt: `Enter final character (e.g., ':', '-', ...)`,
         placeHolder: ':',
         validateInput: (value: string) => {
-            if (!value.trim()) return 'Please enter a final character';
-            if (value.length > 1) return 'Only one character is allowed here';
+            if (!value.trim()) {
+                return 'Please enter a final character';
+            };
+            if (value.length > 1) {
+                return 'Only one character is allowed here';
+            };
             return undefined;
         }
     });
-    if (!endChar) return undefined;
+    if (!endChar) {
+        return undefined;
+    };
 
     // Step 3: total size of the final constant — typed directly, or aligned to another field/
     // constant already on the same row, so the fill ends exactly where that one begins.
     const trimmedConstant = constant.name.slice(1, -1);
     const totalSize = await collectTotalSize(constant, trimmedConstant);
-    if (totalSize === undefined) return undefined;
+    if (totalSize === undefined) {
+        return undefined;
+    };
 
     return {
         fillCharacter: fillChar,
@@ -160,14 +162,18 @@ async function collectFillInformationFromUser(constant: DdsConstant): Promise<Fi
  */
 function collectFillTargets(constant: DdsConstant, trimmedLength: number): FillTarget[] {
     const record = findRecord(constant.recordname);
-    if (!record) return [];
+    if (!record) {
+        return [];
+    };
 
     const ownTextEndCol = constant.column + trimmedLength;
     const sameRow: FillTarget[] = [];
     const otherRows: FillTarget[] = [];
 
     for (const f of record.fields ?? []) {
-        if (f.lineIndex === constant.lineIndex || f.referenced) continue;
+        if (f.lineIndex === constant.lineIndex || f.referenced) {
+            continue;
+        };
         if (f.row === constant.row) {
             if (f.col > ownTextEndCol) {
                 sameRow.push({ name: f.name, kind: 'field', row: f.row, col: f.col, mode: 'alignColumn', size: f.col - constant.column });
@@ -178,7 +184,9 @@ function collectFillTargets(constant: DdsConstant, trimmedLength: number): FillT
     };
 
     for (const c of record.constants ?? []) {
-        if (c.lineIndex === constant.lineIndex || SYSTEM_FIELD_PLACEHOLDER[c.name.trim().toUpperCase()]) continue;
+        if (c.lineIndex === constant.lineIndex || SYSTEM_FIELD_PLACEHOLDER[c.name.trim().toUpperCase()]) {
+            continue;
+        };
         if (c.row === constant.row) {
             if (c.col > ownTextEndCol) {
                 sameRow.push({ name: c.name, kind: 'constant', row: c.row, col: c.col, mode: 'alignColumn', size: c.col - constant.column });
@@ -223,7 +231,9 @@ async function collectTotalSize(constant: DdsConstant, trimmedConstant: string):
                 placeHolder: 'Align the fill to another field/constant, or enter a size manually'
             }
         );
-        if (!picked) return undefined;
+        if (!picked) {
+            return undefined;
+        };
         if (picked.target) {
             return picked.target.size;
         };
@@ -236,14 +246,18 @@ async function collectTotalSize(constant: DdsConstant, trimmedConstant: string):
         placeHolder: (trimmedConstant.length + 1).toString(),
         validateInput: (value: string) => {
             const num = parseInt(value.trim(), 10);
-            if (isNaN(num)) return 'Please enter a valid number';
+            if (isNaN(num)) {
+                return 'Please enter a valid number';
+            };
             if (num <= trimmedConstant.length) {
                 return `Total size must be greater than ${trimmedConstant.length}`;
             };
             return undefined;
         }
     });
-    if (!totalSizeStr) return undefined;
+    if (!totalSizeStr) {
+        return undefined;
+    };
 
     return parseInt(totalSizeStr, 10);
 };

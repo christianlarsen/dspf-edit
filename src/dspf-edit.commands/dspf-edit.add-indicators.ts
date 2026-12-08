@@ -6,9 +6,10 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, applyWorkspaceEdit, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit, insertKeywordLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { DdsIndicator, groupIndicatorsByCondition } from '../dspf-edit.model/dspf-edit.model';
 import { DDS_COL, KEYWORD_LINE_PREFIX, getSpecArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -85,13 +86,7 @@ export function addIndicators(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleAddIndicatorsCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing indicators', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant' && node.ddsElement.kind !== 'field' &&
             node.ddsElement.kind !== 'constantAttribute' && node.ddsElement.kind !== 'fieldAttribute') {
@@ -109,11 +104,7 @@ async function handleAddIndicatorsCommand(node: DdsNode): Promise<void> {
         };
 
         await manageLineCondition(editor, node.ddsElement, elementDisplayName(node.ddsElement));
-
-    } catch (error) {
-        console.error('Error managing indicators:', error);
-        vscode.window.showErrorMessage('An error occurred while managing indicators.');
-    };
+    });
 };
 
 /**
@@ -156,7 +147,9 @@ export async function manageLineCondition(
     // all/Remove all" 6-choice picker.
     if (groups.length > 0) {
         const choice = await showIndicatorMenu(buildIndicatorMenuItems(groups, requireCondition), elementName);
-        if (!choice) return;
+        if (!choice) {
+            return;
+        };
 
         if (choice.action === 'removeAll') {
             if (!(await applyGroups([]))) {
@@ -373,7 +366,9 @@ function showIndicatorMenu(
 
         let settled = false;
         const finish = (result: { action: 'edit' | 'remove' | 'addOr' | 'removeAll'; groupIndex: number } | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -452,7 +447,9 @@ async function handleInlineAttributeIndicators(
         'Continue', 'Cancel'
     );
 
-    if (proceed !== 'Continue') return;
+    if (proceed !== 'Continue') {
+        return;
+    };
 
     // Get indicators to add
     const indicators = await collectIndicatorsFromUser(MAX_AND_INDICATORS);
@@ -586,8 +583,12 @@ function createIndicatorContinuationLine(indicators: IndicatorAssignment[], mark
 export function isPureIndicatorContinuationLine(lineText: string): boolean {
     // A short/blank line's substring(16) is just '', same as a longer line with nothing but
     // trailing blanks past column 16 — no separate length check needed (see parseIndicatorsFromLine).
-    if (lineText[6] === '*') return false;
-    if (parseIndicatorsFromLine(lineText).length === 0) return false;
+    if (lineText[6] === '*') {
+        return false;
+    };
+    if (parseIndicatorsFromLine(lineText).length === 0) {
+        return false;
+    };
     return lineText.substring(16).trim() === '';
 };
 
@@ -611,7 +612,9 @@ function findIndicatorConditionBlock(
 
     for (let i = elementLineIndex - 1; i >= 0; i--) {
         const lineText = editor.document.lineAt(i).text;
-        if (!isPureIndicatorContinuationLine(lineText)) break;
+        if (!isPureIndicatorContinuationLine(lineText)) {
+            break;
+        };
 
         entries.unshift({ marker: lineText[6], indicators: parseIndicatorsFromLine(lineText) });
         startLine = i;
@@ -628,7 +631,9 @@ function findIndicatorConditionBlock(
         if (entry.marker === 'O' && groups.length > 0) {
             groups.push([...entry.indicators]);
         } else {
-            if (groups.length === 0) groups.push([]);
+            if (groups.length === 0) {
+                groups.push([]);
+            };
             groups[groups.length - 1].push(...entry.indicators);
         };
     };
@@ -642,7 +647,9 @@ function findIndicatorConditionBlock(
  * @returns Formatted summary string
  */
 function formatIndicatorsSummary(indicators: IndicatorAssignment[]): string {
-    if (indicators.length === 0) return 'None';
+    if (indicators.length === 0) {
+        return 'None';
+    };
 
     return indicators.map(ind => `${ind.isNegated ? 'N' : ''}${ind.value}`).join(', ');
 };
@@ -657,9 +664,13 @@ function formatIndicatorsSummary(indicators: IndicatorAssignment[]): string {
  */
 export function parseIndicatorInput(input: string, position: number): IndicatorAssignment | undefined {
     const match = /^(N?)([0-9]{1,2})$/.exec(input.trim().toUpperCase());
-    if (!match) return undefined;
+    if (!match) {
+        return undefined;
+    };
     const num = parseInt(match[2], 10);
-    if (num < 1 || num > 99) return undefined;
+    if (num < 1 || num > 99) {
+        return undefined;
+    };
     const value = num.toString().padStart(2, '0');
     const isNegated = match[1] === 'N';
     return { position, indicator: (isNegated ? 'N' : '') + value, isNegated, value };
@@ -672,7 +683,9 @@ export function parseIndicatorInput(input: string, position: number): IndicatorA
  * @param taken - Indicators the condition already has, as 'N50'/'05', which can't be repeated
  */
 function validateIndicatorInput(input: string, taken: string[]): string | null {
-    if (!input.trim()) return null;
+    if (!input.trim()) {
+        return null;
+    };
     if (!/^N?[0-9]{1,2}$/i.test(input.trim())) {
         return 'Invalid indicator format. Use format like: 50, N50, 01, N99';
     };
@@ -709,11 +722,15 @@ async function collectIndicatorsFromUser(maxIndicators: number = MAX_AND_INDICAT
         });
 
         // Escape: cancels on the first box, finishes (keeping what was entered) on the rest.
-        if (indicatorInput === undefined) break;
+        if (indicatorInput === undefined) {
+            break;
+        };
 
         // Empty: finished entering indicators
         const indicator = parseIndicatorInput(indicatorInput, indicators.length + 1);
-        if (!indicator) break;
+        if (!indicator) {
+            break;
+        };
 
         indicators.push(indicator);
     };
@@ -747,7 +764,9 @@ async function modifyGroup(
         }
     );
 
-    if (!selectedIndicator) return true;
+    if (!selectedIndicator) {
+        return true;
+    };
 
     // Applies a new indicator list for just this one OR'd group. Emptying a group removes the
     // whole OR condition, rather than leaving a dangling AND group with nothing in it.

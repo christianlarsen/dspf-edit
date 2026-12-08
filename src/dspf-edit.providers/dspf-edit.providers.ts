@@ -231,8 +231,12 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 	 * If all elements are visible, the status bar is hidden.
 	 */
 	private updateStatusBar() {
-		if (!this.statusBarItem) this.initStatusBar();
-		if (!this.statusBarItem) return;
+		if (!this.statusBarItem) {
+		    this.initStatusBar();
+		};
+		if (!this.statusBarItem) {
+		    return;
+		};
 
 		const filter = this.getCurrentFilter();
 		const allRecords = this.elements.filter(e => e.kind === 'record').map(r => r.name);
@@ -255,8 +259,12 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 			path.basename(ExtensionState.lastDdsDocument.uri.fsPath) : '';
 
 		let statusText = docName ? `${docName} ` : '';
-		if (recordsFiltered) statusText += `Records: ${[...filter.recordFilter].join(', ')} `;
-		if (typesFiltered) statusText += `Types: ${[...filter.visibilityFilter].join(', ')}`;
+		if (recordsFiltered) {
+		    statusText += `Records: ${[...filter.recordFilter].join(', ')} `;
+		};
+		if (typesFiltered) {
+		    statusText += `Types: ${[...filter.visibilityFilter].join(', ')}`;
+		};
 
 		this.statusBarItem.text = `$(filter) ${statusText}`;
 		this.statusBarItem.show();
@@ -278,8 +286,12 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 	 * there are none (nothing pending, or no document loaded).
 	 */
 	private updatePendingRefStatusBar() {
-		if (!this.pendingRefStatusBarItem) this.initPendingRefStatusBar();
-		if (!this.pendingRefStatusBarItem) return;
+		if (!this.pendingRefStatusBarItem) {
+		    this.initPendingRefStatusBar();
+		};
+		if (!this.pendingRefStatusBarItem) {
+		    return;
+		};
 
 		const documentUri = this.getCurrentDocumentUri();
 		const pending = documentUri ? getPendingReferencedFields(documentUri, this.elements) : [];
@@ -540,7 +552,9 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 	}
 
 	getChildren(element?: DdsNode): Thenable<DdsNode[]> {
-		if (!element) return this.getRootChildren(this.elements);
+		if (!element) {
+		    return this.getRootChildren(this.elements);
+		};
 
 		switch (element.ddsElement.kind) {
 			case 'file': return this.getFileChildren(element);

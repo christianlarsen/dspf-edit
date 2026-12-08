@@ -14,6 +14,7 @@ import {
     replaceKeywordTextInLines
 } from '../dspf-edit.utils/dspf-edit.helper';
 import { removeWholeKeyword } from './dspf-edit.conditioned-keywords';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * SFLLIN(spaces), a record-level keyword of the subfile control record: the subfile is shown in
@@ -52,12 +53,7 @@ export function subfileColumns(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleSubfileColumnsCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing the subfile columns', async ({ editor }) => {
         const record = node.ddsElement;
         const sflctlAttr = record.kind === 'record'
             ? record.attributes?.find(attr => /^SFLCTL\(/i.test(attr.value))
@@ -128,10 +124,7 @@ async function handleSubfileColumnsCommand(node: DdsNode): Promise<void> {
         };
         await nudgeCursor();
         vscode.window.showInformationMessage(`Subfile columns of record ${record.name} are now ${spaces} spaces apart.`);
-    } catch (error) {
-        console.error('Error managing SFLLIN:', error);
-        vscode.window.showErrorMessage('An error occurred while managing the subfile columns.');
-    };
+    });
 };
 
 // CHECKS

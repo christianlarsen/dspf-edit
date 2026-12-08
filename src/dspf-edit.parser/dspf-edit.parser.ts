@@ -118,7 +118,9 @@ function resetPendingIndicatorGroups(): void {
  * @param indicators - This line's own indicators, already parsed from columns 8-16
  */
 function isIndicatorOnlyLine(trimmedLine: string, indicators: DdsIndicator[]): boolean {
-    if (indicators.length === 0) return false;
+    if (indicators.length === 0) {
+        return false;
+    };
     return trimmedLine.substring(39, 75).trim() === '';
 };
 
@@ -132,7 +134,9 @@ function accumulatePendingIndicators(marker: string, indicators: DdsIndicator[])
     if (marker === 'O' && pendingIndicatorGroups.length > 0) {
         pendingIndicatorGroups.push([...indicators]);
     } else {
-        if (pendingIndicatorGroups.length === 0) pendingIndicatorGroups.push([]);
+        if (pendingIndicatorGroups.length === 0) {
+            pendingIndicatorGroups.push([]);
+        };
         pendingIndicatorGroups[pendingIndicatorGroups.length - 1].push(...indicators);
     };
 };
@@ -471,7 +475,9 @@ function parseRecordElement(
  * @returns True if the record has SFL attribute
  */
 function isSubfileRecord(attributes?: DdsAttribute[]): boolean {
-    if (!attributes) return false;
+    if (!attributes) {
+        return false;
+    };
     
     return attributes.some(attr => 
         attr.value.toUpperCase() === 'SFL'
@@ -541,8 +547,12 @@ function parseRefOverrides(trimmedLine: string): RefOverrides | undefined {
     const overrides: RefOverrides = {};
     const readSpec = (raw: string): { value?: number; delta?: number } => {
         const spec = raw.trim();
-        if (/^[+-]\d+$/.test(spec)) return { delta: Number(spec) };
-        if (/^\d+$/.test(spec)) return { value: Number(spec) };
+        if (/^[+-]\d+$/.test(spec)) {
+            return { delta: Number(spec) };
+        };
+        if (/^\d+$/.test(spec)) {
+            return { value: Number(spec) };
+        };
         return {};
     };
 
@@ -550,11 +560,21 @@ function parseRefOverrides(trimmedLine: string): RefOverrides | undefined {
     const decimals = readSpec(trimmedLine.substring(30, 32));
     const type = (trimmedLine[29] ?? ' ').trim();
 
-    if (length.value !== undefined) overrides.length = length.value;
-    if (length.delta !== undefined) overrides.lengthDelta = length.delta;
-    if (decimals.value !== undefined) overrides.decimals = decimals.value;
-    if (decimals.delta !== undefined) overrides.decimalsDelta = decimals.delta;
-    if (type) overrides.type = type;
+    if (length.value !== undefined) {
+        overrides.length = length.value;
+    };
+    if (length.delta !== undefined) {
+        overrides.lengthDelta = length.delta;
+    };
+    if (decimals.value !== undefined) {
+        overrides.decimals = decimals.value;
+    };
+    if (decimals.delta !== undefined) {
+        overrides.decimalsDelta = decimals.delta;
+    };
+    if (type) {
+        overrides.type = type;
+    };
 
     return Object.keys(overrides).length > 0 ? overrides : undefined;
 };
@@ -745,7 +765,9 @@ export function extractMultiLineConstant(
     // Follow continuation lines (marked with a trailing '-' or '+', wherever it falls before column 80)
     while (getContinuationChar(parts[parts.length - 1])) {
         const nextLine = lines[continuationIndex + 1];
-        if (nextLine === undefined) break;
+        if (nextLine === undefined) {
+            break;
+        };
 
         continuationIndex++;
         parts.push(nextLine.substring(5).substring(39, 75));
@@ -851,11 +873,15 @@ function tokenizeKeywordText(text: string): string[] {
             for (; i < text.length; i++) {
                 const ch = text[i];
                 if (inQuote) {
-                    if (ch === "'") inQuote = false;
+                    if (ch === "'") {
+                        inQuote = false;
+                    };
                     continue;
                 };
                 if (ch === "'") { inQuote = true; continue; };
-                if (ch === '(') depth++;
+                if (ch === '(') {
+                    depth++;
+                }
                 else if (ch === ')') {
                     depth--;
                     if (depth === 0) { i++; break; };
@@ -951,7 +977,9 @@ export function parseDdsIndicators(input: string): DdsIndicator[] {
         const activeChar = segment[0] || ' ';
         const numberStr = segment.slice(1).trim();
 
-        if (numberStr === '') continue;
+        if (numberStr === '') {
+            continue;
+        };
 
         indicators.push({
             active: activeChar !== 'N',
@@ -1005,7 +1033,9 @@ function extractAttributes(
         attributeParts.push(attributePart);
 
         // Stop if no continuation character found
-        if (!getContinuationChar(attributePart)) break;
+        if (!getContinuationChar(attributePart)) {
+            break;
+        };
         currentIndex++;
     };
 
@@ -1250,7 +1280,9 @@ function addConstantToRecord(constant: any, recordEntry: any, seenLineIndexes: S
  * @param ddsElements - Array of all parsed elements
  */
 function processFileAttributes(file: DdsFile, ddsElements: DdsElement[]): void {
-    if (!file.attributes || file.attributes.length === 0) return;
+    if (!file.attributes || file.attributes.length === 0) {
+        return;
+    };
 
     // Add attributes group element for display
     ddsElements.push({
@@ -1436,7 +1468,9 @@ const WINDOW_DEFINITION_PATTERN = new RegExp(
  */
 export function parseWindowDefinition(text: string): WindowDefinition | undefined {
     const match = WINDOW_DEFINITION_PATTERN.exec(text);
-    if (!match) return undefined;
+    if (!match) {
+        return undefined;
+    };
 
     const [, dft, rowPart, colPart, rows, cols, options] = match;
     const runtime = (part: string | undefined) => part === undefined || part.startsWith('&');
@@ -1462,7 +1496,9 @@ export type WindowStart = { row: number; col: number } | 'cursor' | { fields: { 
  * a number (or for both, with *DFT or a fixed position).
  */
 export function windowPositionFieldNames(definition: WindowDefinition): { row?: string; col?: string } {
-    if (definition.placement !== 'fields') return {};
+    if (definition.placement !== 'fields') {
+        return {};
+    };
     const [row, col] = definition.positionText.split(' ');
     const fieldName = (part: string) => part.startsWith('&') ? part.substring(1) : undefined;
     return { row: fieldName(row), col: fieldName(col) };
@@ -1481,7 +1517,9 @@ export function rewriteWindowDefinition(
     change: { numRows?: number; numCols?: number; start?: WindowStart }
 ): string {
     const current = parseWindowDefinition(lineText);
-    if (!current) return lineText;
+    if (!current) {
+        return lineText;
+    };
 
     const position = change.start === undefined ? current.positionText
         : change.start === 'cursor' ? '*DFT'
@@ -1694,7 +1732,9 @@ function pickWindowAttribute(attributes: DdsAttribute[] | undefined, activeForma
  */
 function extractWindowSize(attributes?: DdsAttribute[], activeFormat?: string): { size?: DdsSize; referenceName?: string } | undefined {
     const windowAttribute = pickWindowAttribute(attributes, activeFormat);
-    if (!windowAttribute) return undefined;
+    if (!windowAttribute) {
+        return undefined;
+    };
 
     // WINDOW(startRow startCol numRows numCols [*NOMSGLIN ...]), with *DFT or P fields for the start
     const definition = parseWindowDefinition(windowAttribute.value);
@@ -1749,7 +1789,9 @@ function assignRecordEndIndices(ddsElements: DdsElement[], totalLines: number): 
         rec.endIndex = endIdx;
 
         const entry = findRecord(rec.name);
-        if (entry) entry.endIndex = endIdx;
+        if (entry) {
+            entry.endIndex = endIdx;
+        };
     };
 };
 

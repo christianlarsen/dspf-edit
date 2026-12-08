@@ -14,6 +14,7 @@ import {
 } from '../dspf-edit.utils/dspf-edit.helper';
 import { validateLibraryFileName } from './dspf-edit.edit-field';
 import { RefKeywordTarget, parseRefKeyword, clearResolvedRef } from '../dspf-edit.ibmi/dspf-edit.ibmi-integration';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /** Column (0-based) where a keyword starts: position 45. */
 const KEYWORD_COLUMN = 44;
@@ -44,12 +45,7 @@ export function setReferenceFile(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleSetReferenceFileCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing REF', async ({ editor, document }) => {
         if (node?.ddsElement.kind !== 'file') {
             vscode.window.showWarningMessage('REF can only be set at file level.');
             return;
@@ -101,10 +97,7 @@ async function handleSetReferenceFileCommand(node: DdsNode): Promise<void> {
         // definitions — dropping the document's cache makes them pending again.
         clearResolvedRef(document.uri.toString());
         vscode.window.showInformationMessage(`${formatRefKeyword(target)} set on the file.`);
-    } catch (error) {
-        console.error('Error managing REF:', error);
-        vscode.window.showErrorMessage('An error occurred while managing REF.');
-    };
+    });
 };
 
 // USER INTERACTION

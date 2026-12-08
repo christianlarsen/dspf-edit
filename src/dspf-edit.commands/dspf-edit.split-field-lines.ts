@@ -7,8 +7,9 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { FieldInfo, getAvailableDisplayFormats, getRecordSize, getSizeForFormat, fileSizeAttributes, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, insertKeywordLines, replaceKeywordTextInLines } from '../dspf-edit.utils/dspf-edit.helper';
 import { removeWholeKeyword, nudgeCursor } from './dspf-edit.conditioned-keywords';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * Splits an input field across several lines with CNTFLD(width) — a continued-entry field: the
@@ -37,12 +38,7 @@ export function splitFieldLines(context: vscode.ExtensionContext): void {
 // COMMAND HANDLER
 
 async function handleSplitFieldLinesCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('splitting the field into lines', async ({ editor }) => {
         const element = node.ddsElement as any;
         const problem = whyCannotSplit(element);
         if (problem) {
@@ -62,10 +58,14 @@ async function handleSplitFieldLinesCommand(node: DdsNode): Promise<void> {
                 placeHolder: describeSplit(fieldInfo?.length, current.width),
                 ignoreFocusOut: true
             });
-            if (!choice) return;
+            if (!choice) {
+                return;
+            };
 
             if (choice.action === 'remove') {
-                if (!(await removeWholeKeyword(editor, element, current))) return;
+                if (!(await removeWholeKeyword(editor, element, current))) {
+                    return;
+                };
                 await nudgeCursor();
                 vscode.window.showInformationMessage(`${element.name} is back on one line.`);
                 return;
@@ -73,23 +73,25 @@ async function handleSplitFieldLinesCommand(node: DdsNode): Promise<void> {
         };
 
         const width = await askWidth(element, fieldInfo, current?.width);
-        if (width === undefined) return;
+        if (width === undefined) {
+            return;
+        };
 
-        if (fieldInfo && !(await confirmNoOverlap(element, fieldInfo, width))) return;
+        if (fieldInfo && !(await confirmNoOverlap(element, fieldInfo, width))) {
+            return;
+        };
 
         const keywordText = `CNTFLD(${width})`;
         const done = current
             ? await replaceKeywordTextInLines(editor, current.lineIndex, current.lastLineIndex, current.keywordText, keywordText)
             : await insertKeywordLines(editor, findElementInsertionPoint(editor, element), keywordText);
-        if (!done) return;
+        if (!done) {
+            return;
+        };
 
         await nudgeCursor();
         vscode.window.showInformationMessage(`${element.name} split into lines: ${describeSplit(fieldInfo?.length, width)}.`);
-
-    } catch (error) {
-        console.error('Error splitting the field into lines:', error);
-        vscode.window.showErrorMessage('An error occurred while splitting the field into lines.');
-    };
+    });
 };
 
 // CHECKS
@@ -137,7 +139,9 @@ function whyCannotSplit(element: any): string | undefined {
 function findCntfld(element: any): { width: number; keywordText: string; lineIndex: number; lastLineIndex: number } | undefined {
     const attr = ((element.attributes || []) as { value: string; lineIndex: number; lastLineIndex?: number }[])
         .find(a => /^CNTFLD\(/i.test(a.value));
-    if (!attr) return undefined;
+    if (!attr) {
+        return undefined;
+    };
 
     const width = Number(attr.value.match(/^CNTFLD\(\s*(\d+)\s*\)$/i)?.[1] ?? 0);
     return { width, keywordText: attr.value, lineIndex: attr.lineIndex, lastLineIndex: attr.lastLineIndex ?? attr.lineIndex };
@@ -161,7 +165,9 @@ function getAvailableArea(element: any): { rows: number; cols: number } {
 
     if (element.displayFormat) {
         const formatSize = getSizeForFormat(element.displayFormat);
-        if (formatSize) return { rows: formatSize.rows, cols: formatSize.cols };
+        if (formatSize) {
+            return { rows: formatSize.rows, cols: formatSize.cols };
+        };
     };
 
     const formats = getAvailableDisplayFormats();
@@ -200,10 +206,16 @@ async function askWidth(element: any, fieldInfo: FieldInfo | undefined, currentW
         ignoreFocusOut: true,
         validateInput: input => {
             const text = input.trim();
-            if (!/^\d+$/.test(text)) return 'Enter a whole number of columns.';
+            if (!/^\d+$/.test(text)) {
+                return 'Enter a whole number of columns.';
+            };
             const width = Number(text);
-            if (width < 1) return 'The width must be at least 1 column.';
-            if (length > 0 && width >= length) return `The width must be less than the field's length (${length}).`;
+            if (width < 1) {
+                return 'The width must be at least 1 column.';
+            };
+            if (length > 0 && width >= length) {
+                return `The width must be less than the field's length (${length}).`;
+            };
             if (col > 0 && col + width - 1 > area.cols) {
                 return `${width} columns starting at column ${col} go past column ${area.cols}, the right edge of the ${getRecordSize(element.recordname)?.source === 'window' ? 'window' : 'display'}. Use ${area.cols - col + 1} or less.`;
             };
@@ -222,7 +234,9 @@ async function askWidth(element: any, fieldInfo: FieldInfo | undefined, currentW
 
 /** A starting width: about half the field, or as wide as fits — whichever is smaller. */
 function suggestWidth(length: number, maxWidth: number): string {
-    if (length <= 1 || maxWidth < 1) return '';
+    if (length <= 1 || maxWidth < 1) {
+        return '';
+    };
     return String(Math.max(1, Math.min(maxWidth, Math.ceil(length / 2))));
 };
 
@@ -233,7 +247,9 @@ function suggestWidth(length: number, maxWidth: number): string {
  */
 async function confirmNoOverlap(element: any, fieldInfo: FieldInfo, width: number): Promise<boolean> {
     const record = findRecord(element.recordname);
-    if (!record || fieldInfo.row <= 0 || fieldInfo.col <= 0 || !fieldInfo.length) return true;
+    if (!record || fieldInfo.row <= 0 || fieldInfo.col <= 0 || !fieldInfo.length) {
+        return true;
+    };
 
     const firstRow = fieldInfo.row;
     const lastRow = firstRow + Math.ceil(fieldInfo.length / width) - 1;
@@ -248,7 +264,9 @@ async function confirmNoOverlap(element: any, fieldInfo: FieldInfo, width: numbe
         other.col <= lastCol && other.col + Math.max(other.length, 1) - 1 >= firstCol &&
         (!other.displayFormat || !element.displayFormat || other.displayFormat === element.displayFormat)
     );
-    if (inside.length === 0) return true;
+    if (inside.length === 0) {
+        return true;
+    };
 
     const names = inside.map(other => other.name).join(', ');
     const answer = await vscode.window.showWarningMessage(

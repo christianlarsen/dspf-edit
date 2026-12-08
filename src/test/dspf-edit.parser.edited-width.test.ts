@@ -10,7 +10,9 @@ function srcLine(parts: Record<number, string>): string {
     const chars = new Array(80).fill(' ');
     chars[5] = 'A';
     for (const [position, text] of Object.entries(parts)) {
-        for (let i = 0; i < text.length; i++) chars[Number(position) - 1 + i] = text[i];
+        for (let i = 0; i < text.length; i++) {
+            chars[Number(position) - 1 + i] = text[i];
+        };
     };
     return chars.join('').trimEnd();
 }
@@ -18,8 +20,12 @@ function srcLine(parts: Record<number, string>): string {
 function columns(elements: DdsElement[], names: string[]): (number | undefined)[] {
     const fields: DdsField[] = [];
     const collect = (list: DdsElement[]) => list.forEach(element => {
-        if (element.kind === 'field') fields.push(element);
-        if (element.children) collect(element.children);
+        if (element.kind === 'field') {
+            fields.push(element);
+        };
+        if (element.children) {
+            collect(element.children);
+        };
     });
     collect(elements);
     return names.map(name => fields.find(field => field.name === name)?.column);

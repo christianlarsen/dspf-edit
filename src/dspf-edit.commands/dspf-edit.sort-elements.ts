@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fieldsPerRecords, FieldInfo, ConstantInfo, DdsRecord, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -51,13 +52,7 @@ export function sortElements(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record
  */
 async function handleSortElementsCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('sorting elements', async ({ editor, document }) => {
         // Validate that we're working with a record
         if (node.ddsElement.kind !== 'record') {
             vscode.window.showWarningMessage('Elements can only be sorted within a record.');
@@ -79,7 +74,9 @@ async function handleSortElementsCommand(node: DdsNode): Promise<void> {
 
         // Get sort criteria from user
         const sortCriteria = await getSortCriteriaFromUser(elementsSummary);
-        if (!sortCriteria) return;
+        if (!sortCriteria) {
+            return;
+        };
 
         // Sort elements according to criteria
         const sortedElements = sortElementsByCriteria(elementsWithAttributes, sortCriteria);
@@ -95,11 +92,7 @@ async function handleSortElementsCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Elements sorted by ${sortDescription} in record ${node.ddsElement.name}.`
         );
-
-    } catch (error) {
-        console.error('Error sorting elements:', error);
-        vscode.window.showErrorMessage('An error occurred while sorting elements.');
-    };
+    });
 };
 
 // ELEMENT EXTRACTION FUNCTIONS
@@ -258,7 +251,9 @@ async function getSortCriteriaFromUser(elementsSummary: string): Promise<SortCri
         }
     );
 
-    if (!sortBy) return null;
+    if (!sortBy) {
+        return null;
+    };
 
     // Then, choose sort direction
     const direction = await vscode.window.showQuickPick(
@@ -272,7 +267,9 @@ async function getSortCriteriaFromUser(elementsSummary: string): Promise<SortCri
         }
     );
 
-    if (!direction) return null;
+    if (!direction) {
+        return null;
+    };
 
     return {
         sortBy: sortBy.value as 'row' | 'column' | 'rowColumn',
@@ -359,7 +356,9 @@ function sortElementsByCriteria(elements: ElementWithAttributes[], criteria: Sor
  * @param sortedElements - Array of elements in the desired order
  */
 async function applySortToDocument(editor: vscode.TextEditor, sortedElements: ElementWithAttributes[]): Promise<boolean> {
-    if (sortedElements.length === 0) return true;
+    if (sortedElements.length === 0) {
+        return true;
+    };
 
     const document = editor.document;
     const workspaceEdit = new vscode.WorkspaceEdit();

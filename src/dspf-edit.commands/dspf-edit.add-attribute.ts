@@ -6,10 +6,11 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from './../dspf-edit.providers/dspf-edit.providers';
-import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, formatIndicatorCondition } from './../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, applyWorkspaceEdit, formatIndicatorCondition } from './../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { DdsIndicator, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -50,13 +51,7 @@ export function addAttribute(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleAddAttributeCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing attributes', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant' && node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Attributes can only be added to constants and fields.');
@@ -66,11 +61,7 @@ async function handleAddAttributeCommand(node: DdsNode): Promise<void> {
         // One window for everything: check/uncheck attributes, set each one's indicators, remove
         // them (see dspf-edit.conditioned-keywords.ts).
         await manageKeywordValues(editor, node.ddsElement, ATTRIBUTE_SPEC);
-
-    } catch (error) {
-        console.error('Error managing attributes:', error);
-        vscode.window.showErrorMessage('An error occurred while managing attributes.');
-    };
+    });
 };
 
 // ATTRIBUTES WINDOW
@@ -339,7 +330,9 @@ function buildAttributeEdits(
  */
 export async function addAttributeToMultipleElements(editor: vscode.TextEditor, nodes: DdsNode[]): Promise<void> {
     const targets = nodes.filter(n => n.ddsElement.kind === 'field' || n.ddsElement.kind === 'constant');
-    if (targets.length === 0) return;
+    if (targets.length === 0) {
+        return;
+    };
 
     const selectedAttributes = await vscode.window.showQuickPick(getAvailableAttributes([]), {
         title: `Add Attribute to ${targets.length} elements`,
@@ -360,7 +353,9 @@ export async function addAttributeToMultipleElements(editor: vscode.TextEditor, 
         buildAttributeEdits(workspaceEdit, editor, node.ddsElement, attrToAdd);
     };
 
-    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the attributes'))) return;
+    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the attributes'))) {
+        return;
+    };
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -412,7 +407,9 @@ function createAttributeLineWithIndicators(attributeWithIndicators: AttributeWit
  */
 async function removeAttributesFromElement(editor: vscode.TextEditor, element: any): Promise<boolean> {
     const currentAttributes = getCurrentAttributesForElement(element);
-    if (currentAttributes.length === 0) return true;
+    if (currentAttributes.length === 0) {
+        return true;
+    };
 
     // Remove from the last line to the first: DDS allows other keywords (and, for a constant, its
     // own quoted value) to share a DSPATR's line(s), so removeKeywordTextFromLines strips just this

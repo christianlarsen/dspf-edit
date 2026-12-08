@@ -7,9 +7,10 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fileSizeAttributes, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -69,13 +70,7 @@ export function changePosition(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleChangePositionCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('changing the element position', async ({ editor, document }) => {
         const element = node.ddsElement;
 
         // Validate element type
@@ -123,11 +118,7 @@ async function handleChangePositionCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Successfully moved ${element.name} from row ${currentPosition.row}, column ${currentPosition.column} to row ${newPosition.row}, column ${newPosition.column}.`
         );
-
-    } catch (error) {
-        console.error('Error changing element position:', error);
-        vscode.window.showErrorMessage('An error occurred while changing the element position.');
-    };
+    });
 };
 
 // USER INPUT COLLECTION FUNCTIONS
@@ -141,11 +132,15 @@ async function handleChangePositionCommand(node: DdsNode): Promise<void> {
 async function collectNewPosition(elementName: string, currentPosition: ElementPosition): Promise<ElementPosition | null> {
     // Step 1: Get new row
     const newRow = await collectRowPosition(elementName, currentPosition.row);
-    if (newRow === null) return null;
+    if (newRow === null) {
+        return null;
+    };
 
     // Step 2: Get new column
     const newColumn = await collectColumnPosition(elementName, currentPosition.column);
-    if (newColumn === null) return null;
+    if (newColumn === null) {
+        return null;
+    };
 
     return {
         row: newRow,
@@ -168,7 +163,9 @@ async function collectRowPosition(elementName: string, currentRow: number): Prom
         validateInput: (value: string) => validateRowPosition(value)
     });
 
-    if (rowInput === undefined) return null; // User cancelled
+    if (rowInput === undefined) {
+        return null; // User cancelled
+    };
     return Number(rowInput);
 };
 
@@ -187,7 +184,9 @@ async function collectColumnPosition(elementName: string, currentColumn: number)
         validateInput: (value: string) => validateColumnPosition(value)
     });
 
-    if (columnInput === undefined) return null; // User cancelled
+    if (columnInput === undefined) {
+        return null; // User cancelled
+    };
     return Number(columnInput);
 };
 

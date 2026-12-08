@@ -228,15 +228,21 @@ async function collectCopyConfiguration(editor: vscode.TextEditor, sourceConstan
     
     // Step 1: Ask for target record (default to same record)
     const targetRecord = await promptForTargetRecord(sourceRecord);
-    if (!targetRecord) return null;
+    if (!targetRecord) {
+        return null;
+    };
 
     // Step 2: Get constant content
     const newName = await promptForCopiedConstantContent(sourceConstant, targetRecord);
-    if (newName === null) return null; // User cancelled
+    if (newName === null) {
+        return null; // User cancelled
+    };
 
     // Step 3: Get target position
     const targetPosition = await collectTargetPosition(editor, sourceConstant, targetRecord, newName || 'constant');
-    if (!targetPosition) return null;
+    if (!targetPosition) {
+        return null;
+    };
 
     // On a menu, nothing goes on the rows the created menu keeps for itself
     const menuRefusal = menuPlacementRefusal(editor.document, undefined, targetPosition.row, targetPosition.column);
@@ -371,7 +377,9 @@ async function collectTargetPosition(editor: vscode.TextEditor, sourceConstant: 
         }
     );
 
-    if (!positioningType) return null;
+    if (!positioningType) {
+        return null;
+    };
 
     switch (positioningType.value) {
         case "same":
@@ -408,7 +416,9 @@ async function getAbsolutePosition(constantName: string): Promise<ConstantPositi
         placeHolder: "10",
         validateInput: (value) => validateNumericRange(value, 1, 24, "Row")
     });
-    if (!row) return null;
+    if (!row) {
+        return null;
+    };
 
     // Get column position
     const column = await vscode.window.showInputBox({
@@ -417,7 +427,9 @@ async function getAbsolutePosition(constantName: string): Promise<ConstantPositi
         placeHolder: "20",
         validateInput: (value) => validateNumericRange(value, 1, 80, "Column")
     });
-    if (!column) return null;
+    if (!column) {
+        return null;
+    };
 
     return {
         row: Number(row),
@@ -456,7 +468,9 @@ async function getRelativePosition(editor: vscode.TextEditor, targetRecord: stri
         }
     );
 
-    if (!selectedElement) return null;
+    if (!selectedElement) {
+        return null;
+    };
 
     // Ask for relative position
     const relativePosition = await vscode.window.showQuickPick(
@@ -483,7 +497,9 @@ async function getRelativePosition(editor: vscode.TextEditor, targetRecord: stri
         }
     );
 
-    if (!relativePosition) return null;
+    if (!relativePosition) {
+        return null;
+    };
 
     // Calculate new position
     const referenceElement = selectedElement.element;
@@ -640,7 +656,9 @@ function extractAttributeValue(editor: vscode.TextEditor, attribute: AttributeWi
     
     try {
         for (let lineIndex = attribute.lineIndex; lineIndex <= attribute.lastLineIndex; lineIndex++) {
-            if (lineIndex >= document.lineCount) break;
+            if (lineIndex >= document.lineCount) {
+                break;
+            };
             
             const line = document.lineAt(lineIndex).text;
             
@@ -732,7 +750,9 @@ function copyOriginalAttributeLines(editor: vscode.TextEditor, attribute: Attrib
 
     // Get the original attribute lines from the document
     for (let lineIndex = attribute.lineIndex; lineIndex <= attribute.lastLineIndex; lineIndex++) {
-        if (lineIndex >= document.lineCount) break;
+        if (lineIndex >= document.lineCount) {
+            break;
+        };
         
         const originalLine = document.lineAt(lineIndex).text;
         lines.push(originalLine);
@@ -863,7 +883,9 @@ async function isPositionAvailable(editor: vscode.TextEditor, recordName: string
  */
 async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName: string): Promise<ExistingElementInfo[]> {
     const record = findRecord(recordName);
-    if (!record) return [];
+    if (!record) {
+        return [];
+    };
 
     const elements: ExistingElementInfo[] = [];
 
@@ -895,7 +917,9 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
 
     // Sort by row/col
     elements.sort((a, b) => {
-        if (a.row !== b.row) return a.row - b.row;
+        if (a.row !== b.row) {
+            return a.row - b.row;
+        };
         return a.column - b.column;
     });
 
@@ -910,7 +934,9 @@ async function getExistingElementsInRecord(editor: vscode.TextEditor, recordName
  */
 function findConstantInsertionPoint(recordName: string): number {
     const record = findRecord(recordName);
-    if (!record) return 0;
+    if (!record) {
+        return 0;
+    };
     
     // Constants are typically placed after fields, so insert at record end
     return record.endIndex + 1;

@@ -16,6 +16,7 @@ import {
 } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, removeWholeKeyword, changeKeywordValueIndicators } from './dspf-edit.conditioned-keywords';
 import { addConditionedKeywordLine } from './dspf-edit.add-indicators';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 /**
  * Two record-level keywords conditioned by option indicators: OVERLAY (on any record but a subfile
@@ -59,12 +60,7 @@ export function addOverlaySflEnd(context: vscode.ExtensionContext): void {
  * @param node - The DDS node the command was invoked from
  */
 async function handleOverlayCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing OVERLAY', async ({ editor }) => {
         const record = node.ddsElement;
         if (record.kind !== 'record' || hasRecordKeyword(record.attributes, 'SFL')) {
             vscode.window.showWarningMessage('OVERLAY can only be set on a record that is not a subfile record (SFL).');
@@ -96,24 +92,27 @@ async function handleOverlayCommand(node: DdsNode): Promise<void> {
         const insertionPoint = findElementInsertionPoint(editor, record);
         switch (choice.action) {
             case 'add':
-                if (!(await insertKeywordLines(editor, insertionPoint, 'OVERLAY'))) return;
+                if (!(await insertKeywordLines(editor, insertionPoint, 'OVERLAY'))) {
+                    return;
+                };
                 break;
             case 'addWithIndicators':
-                if (!(await addConditionedKeywordLine(editor, insertionPoint, 'OVERLAY'))) return;
+                if (!(await addConditionedKeywordLine(editor, insertionPoint, 'OVERLAY'))) {
+                    return;
+                };
                 break;
             case 'changeIndicators':
                 await changeKeywordValueIndicators(editor, record, toKeywordValue(attr!));
                 return;
             case 'remove':
-                if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr!)))) return;
+                if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr!)))) {
+                    return;
+                };
                 vscode.window.showInformationMessage(`OVERLAY removed from record ${record.name}.`);
                 break;
         };
         await nudgeCursor();
-    } catch (error) {
-        console.error('Error managing OVERLAY:', error);
-        vscode.window.showErrorMessage('An error occurred while managing OVERLAY.');
-    };
+    });
 };
 
 /**
@@ -123,12 +122,7 @@ async function handleOverlayCommand(node: DdsNode): Promise<void> {
  * @param node - The DDS node the command was invoked from
  */
 async function handleSubfileEndCommand(node: DdsNode): Promise<void> {
-    try {
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing SFLEND', async ({ editor }) => {
         const record = node.ddsElement;
         if (record.kind !== 'record' || !record.attributes?.some(attr => /^SFLCTL\(/i.test(attr.value))) {
             vscode.window.showWarningMessage('SFLEND can only be set on a subfile control (SFLCTL) record.');
@@ -170,7 +164,9 @@ async function handleSubfileEndCommand(node: DdsNode): Promise<void> {
         };
 
         if (choice.action === 'remove') {
-            if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr)))) return;
+            if (!(await removeWholeKeyword(editor, record, toKeywordValue(attr)))) {
+                return;
+            };
             await nudgeCursor();
             vscode.window.showInformationMessage(`SFLEND removed from record ${record.name}.`);
             return;
@@ -185,10 +181,7 @@ async function handleSubfileEndCommand(node: DdsNode): Promise<void> {
         };
         await nudgeCursor();
         vscode.window.showInformationMessage(`SFLEND(${type}) set on record ${record.name}.`);
-    } catch (error) {
-        console.error('Error managing SFLEND:', error);
-        vscode.window.showErrorMessage('An error occurred while managing SFLEND.');
-    };
+    });
 };
 
 // SFLEND TYPE

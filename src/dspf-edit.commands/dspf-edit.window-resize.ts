@@ -10,6 +10,7 @@ import { fileSizeAttributes, fieldsPerRecords, getAvailableDisplayFormats, getSi
 import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
 import { parseWindowDefinition, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, RUNTIME_WINDOW_ORIGIN, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, createMissingWindowPositionFields, deleteUnusedWindowPositionFields, windowStartFieldNames, windowStartText } from './dspf-edit.window-position-fields';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -101,13 +102,7 @@ export function windowResize(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the window record
  */
 async function handleWindowResizeCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('resizing the window', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate element type - only records can have windows
@@ -181,11 +176,7 @@ async function handleWindowResizeCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Successfully ${operationLabel} window '${element.name}' — ${dimensionsSummary}${created.length > 0 ? `; created ${created.join(', ')}` : ''}.`
         );
-
-    } catch (error) {
-        console.error('Error resizing window:', error);
-        vscode.window.showErrorMessage('An error occurred while resizing the window.');
-    };
+    });
 };
 
 /**
@@ -375,15 +366,21 @@ async function updateWindowPositionFields(
 async function collectWindowResizeConfiguration(currentInfo: string, element: any, runtimePlacement?: string, currentSize?: { numRows: number; numCols: number }): Promise<WindowResizeConfig | null> {
     // Step 1: Choose resize operation
     const operation = await collectResizeOperation(currentInfo);
-    if (!operation) return null;
+    if (!operation) {
+        return null;
+    };
 
     if (operation === 'CHANGE_SIZE') {
         // Step 2a: Collect new size and position
         const newSize = await collectNewWindowSize(currentSize);
-        if (!newSize) return null;
+        if (!newSize) {
+            return null;
+        };
 
         const position = await collectWindowPosition(runtimePlacement);
-        if (!position) return null;
+        if (!position) {
+            return null;
+        };
 
         return {
             operation: 'CHANGE_SIZE',
@@ -396,7 +393,9 @@ async function collectWindowResizeConfiguration(currentInfo: string, element: an
     } else {
         // Step 2b: Collect position for auto-adjust
         const position = await collectWindowPosition(runtimePlacement);
-        if (!position) return null;
+        if (!position) {
+            return null;
+        };
 
         return {
             operation: 'AUTO_ADJUST',
@@ -460,7 +459,9 @@ async function collectNewWindowSize(current?: { numRows: number; numCols: number
         ignoreFocusOut: true,
         validateInput: (value) => validateNumericRange(value, 1, maxRows, "Number of rows")
     });
-    if (!numRows) return null;
+    if (!numRows) {
+        return null;
+    };
 
     const numCols = await vscode.window.showInputBox({
         title: 'Window Resize - New Size',
@@ -470,7 +471,9 @@ async function collectNewWindowSize(current?: { numRows: number; numCols: number
         ignoreFocusOut: true,
         validateInput: (value) => validateNumericRange(value, 1, maxCols, "Number of columns")
     });
-    if (!numCols) return null;
+    if (!numCols) {
+        return null;
+    };
 
     return {
         numRows: Number(numRows),

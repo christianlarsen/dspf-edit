@@ -667,7 +667,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src",
+    "lint": "eslint src --max-warnings 0",
     "test": "vscode-test",
     "docs:generate": "node scripts/generate-docs.js"
   },

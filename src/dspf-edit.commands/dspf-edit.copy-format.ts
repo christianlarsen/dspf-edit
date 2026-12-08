@@ -142,7 +142,9 @@ export async function copyFormat(element: any): Promise<boolean> {
         canPickMany: true,
         ignoreFocusOut: true
     });
-    if (!picked) return false;
+    if (!picked) {
+        return false;
+    };
 
     const has = (part: FormatPartItem['part']) => picked.some(item => item.part === part);
     if (!has('colors') && !has('attributes') && !has('elementIndicators') && !has('editing')) {
@@ -231,7 +233,9 @@ function readKeywords(element: any, keyword: 'COLOR' | 'DSPATR'): CopiedKeyword[
     return ((element.attributes ?? []) as { value: string; lineIndex: number; indicators?: DdsIndicator[]; displayFormat?: string }[])
         .flatMap(attr => {
             const match = attr.value.match(pattern);
-            if (!match || attr.displayFormat) return [];
+            if (!match || attr.displayFormat) {
+                return [];
+            };
             const indicators = attr.lineIndex === element.lineIndex ? [] : (attr.indicators ?? []);
             return [{ keyword, codes: match[1].split(/\s+/), indicators }];
         });
@@ -239,7 +243,9 @@ function readKeywords(element: any, keyword: 'COLOR' | 'DSPATR'): CopiedKeyword[
 
 /** 'RED when 30 · WHT' — what a part of the format holds, for the copy window. */
 function describeKeywords(keywords: CopiedKeyword[]): string {
-    if (keywords.length === 0) return 'none';
+    if (keywords.length === 0) {
+        return 'none';
+    };
     return keywords.map(kw => {
         const condition = formatIndicatorCondition(kw.indicators);
         return kw.codes.join(' ') + (condition ? ` when ${condition}` : '');
@@ -251,7 +257,9 @@ function describeKeywords(keywords: CopiedKeyword[]): string {
  * the first is kept; attributes are merged, each value once (DDS allows each only once per field).
  */
 function withoutIndicators(keywords: CopiedKeyword[]): CopiedKeyword[] {
-    if (keywords.length === 0) return [];
+    if (keywords.length === 0) {
+        return [];
+    };
     if (keywords[0].keyword === 'COLOR') {
         return [{ ...keywords[0], indicators: [] }];
     };
@@ -282,15 +290,21 @@ export async function pasteFormat(editor: vscode.TextEditor, targets: any[], for
         .filter(target => target.kind === 'field' || target.kind === 'constant')
         .filter(target => target.lineIndex !== format.sourceLineIndex || target.name !== format.sourceName)
         .sort((a, b) => b.lineIndex - a.lineIndex);
-    if (ordered.length === 0) return false;
+    if (ordered.length === 0) {
+        return false;
+    };
 
     const skipped: string[] = [];
     let pasted = 0;
     for (const target of ordered) {
-        if (!(await pasteFormatOnto(editor, target, format, skipped))) break;
+        if (!(await pasteFormatOnto(editor, target, format, skipped))) {
+            break;
+        };
         pasted++;
     };
-    if (pasted === 0) return false;
+    if (pasted === 0) {
+        return false;
+    };
 
     const onto = pasted === 1 ? ordered[0].name : `${pasted} elements`;
     const note = skipped.length > 0 ? ` Left out: ${[...new Set(skipped)].join('; ')}.` : '';
@@ -321,13 +335,17 @@ async function pasteFormatOnto(editor: vscode.TextEditor, target: any, format: C
                 lineIndex: attr.lineIndex,
                 lastLineIndex: attr.lastLineIndex ?? attr.lineIndex
             });
-            if (!removed) return false;
+            if (!removed) {
+                return false;
+            };
         };
     };
 
     const elements = parseDocument(editor.document.getText());
     target = elements.find(el => el.kind === target.kind && el.lineIndex === target.lineIndex);
-    if (!target) return false;
+    if (!target) {
+        return false;
+    };
 
     const keywords = [
         ...(format.colors ?? []),
@@ -343,7 +361,9 @@ async function pasteFormatOnto(editor: vscode.TextEditor, target: any, format: C
         if (editing?.some(keyword => keyword.startsWith('EDTCDE(') || keyword.startsWith('EDTWRD('))) {
             upgradeSignedTypeOnFieldLine(editor.document, workspaceEdit, editor.document.uri, target);
         };
-        if (!(await insertLinesBelowElement(editor, target, lines, workspaceEdit))) return false;
+        if (!(await insertLinesBelowElement(editor, target, lines, workspaceEdit))) {
+            return false;
+        };
     };
 
     if (format.elementIndicators) {
@@ -388,18 +408,26 @@ function fitAttributeKeyword(keyword: CopiedKeyword, target: any, elements: any[
  * character for character), and not with the CHECK values DDS forbids beside it.
  */
 function fitEditing(editing: CopiedEditing, target: any, documentUri: string, skipped: string[]): string[] | undefined {
-    if (target.kind !== 'field') return undefined;
-    if (editing.keywords.length === 0) return [];
+    if (target.kind !== 'field') {
+        return undefined;
+    };
+    if (editing.keywords.length === 0) {
+        return [];
+    };
 
     const leaveOut = (why: string) => {
         skipped.push(`number editing on ${target.name} (${why})`);
         return undefined;
     };
     const shape = numericShape(target, documentUri);
-    if (!shape.numeric) return leaveOut(shape.reason ?? 'not numeric');
+    if (!shape.numeric) {
+        return leaveOut(shape.reason ?? 'not numeric');
+    };
 
     const targetKeywords = ((target.attributes ?? []) as { value: string }[]).map(attr => attr.value);
-    if (targetKeywords.some(value => /^DFT(VAL)?\(/.test(value))) return leaveOut('it has a default value');
+    if (targetKeywords.some(value => /^DFT(VAL)?\(/.test(value))) {
+        return leaveOut('it has a default value');
+    };
 
     for (const keyword of editing.keywords) {
         const editCode = keyword.match(/^EDTCDE\(\s*(\S+)/)?.[1];
@@ -415,14 +443,18 @@ function fitEditing(editing: CopiedEditing, target: any, documentUri: string, sk
     };
 
     return editing.keywords.filter(keyword => {
-        if (!keyword.startsWith('EDTMSK(')) return true;
+        if (!keyword.startsWith('EDTMSK(')) {
+            return true;
+        };
         const inputCapable = target.usage === 'I' || target.usage === 'B';
         const sameSize = shape.length === editing.length && shape.decimals === editing.decimals;
         const forbiddenCheck = targetKeywords.some(value => {
             const checks = value.match(/^CHECK\((.*)\)$/)?.[1].trim().split(/\s+/) ?? [];
             return checks.some(check => CHECKS_NOT_WITH_EDIT_MASK.includes(check));
         });
-        if (inputCapable && sameSize && !forbiddenCheck) return true;
+        if (inputCapable && sameSize && !forbiddenCheck) {
+            return true;
+        };
         skipped.push(`edit mask on ${target.name}`);
         return false;
     });

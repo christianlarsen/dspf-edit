@@ -6,7 +6,8 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { checkForEditorAndDocument, applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // COMMAND REGISTRATION
 
@@ -31,13 +32,7 @@ export function deleteRecord(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the record to delete
  */
 async function handleDeleteRecordCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('deleting the record', async ({ editor }) => {
         const element = node.ddsElement;
 
         // Validate element type
@@ -71,11 +66,7 @@ async function handleDeleteRecordCommand(node: DdsNode): Promise<void> {
         vscode.window.showInformationMessage(
             `Record '${element.name}' has been successfully deleted.`
         );
-
-    } catch (error) {
-        console.error('Error deleting record:', error);
-        vscode.window.showErrorMessage('An error occurred while deleting the record.');
-    };
+    });
 };
 
 // BOUNDARY DETECTION FUNCTIONS
@@ -201,8 +192,12 @@ function getRecordDeletionInfo(editor: vscode.TextEditor, boundaries: RecordBoun
  */
 async function showDeleteConfirmation(recordName: string, info: RecordDeletionInfo): Promise<boolean> {
     const elements: string[] = [];
-    if (info.hasFields) elements.push("fields");
-    if (info.hasConstants) elements.push("constants");
+    if (info.hasFields) {
+        elements.push("fields");
+    };
+    if (info.hasConstants) {
+        elements.push("constants");
+    };
     
     const elementsText = elements.length > 0 ? ` and all its ${elements.join(" and ")}` : "";
     const linesText = info.lineCount === 1 ? "1 line" : `${info.lineCount} lines`;

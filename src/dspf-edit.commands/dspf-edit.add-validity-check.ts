@@ -7,7 +7,8 @@
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fieldsPerRecords, findRecord } from '../dspf-edit.model/dspf-edit.model';
-import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, applyWorkspaceEdit, removeKeywordTextFromLines } from '../dspf-edit.utils/dspf-edit.helper';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -61,13 +62,7 @@ export function addValidityCheck(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field
  */
 async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing validity checks', async ({ editor }) => {
         // Validate element type - only fields can have validity checks
         if (node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Validity checks can only be added to fields.');
@@ -97,7 +92,9 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
 
         if (current) {
             const choice = await showValidityCheckMenu(buildValidityCheckMenuItems(current), node.ddsElement.name);
-            if (!choice) return;
+            if (!choice) {
+                return;
+            };
 
             if (choice.action === 'remove') {
                 await removeOneValidityCheck(editor, node.ddsElement, current);
@@ -112,31 +109,35 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
                     placeHolder: 'Select validity check type'
                 }
             );
-            if (!selectedType) return;
+            if (!selectedType) {
+                return;
+            };
             checkType = selectedType.split(' - ')[0] as ValidityCheck['type'];
         };
 
         // Collect the check's parameters, prefilled with the current value when the user picked
         // the same type that's already set (i.e. they're changing it, not switching types).
         const newCheck = await collectOneValidityCheck(checkType, fieldInfo, current?.type === checkType ? current : undefined);
-        if (!newCheck) return;
+        if (!newCheck) {
+            return;
+        };
 
         // Replace whatever check currently exists (of any of the 3 types) with the new one.
         if (current) {
-            if (!(await removeOneValidityCheck(editor, node.ddsElement, current, true))) return;
+            if (!(await removeOneValidityCheck(editor, node.ddsElement, current, true))) {
+                return;
+            };
         };
-        if (!(await addValidityCheckToField(editor, node.ddsElement, newCheck))) return;
+        if (!(await addValidityCheckToField(editor, node.ddsElement, newCheck))) {
+            return;
+        };
         await vscode.commands.executeCommand('cursorRight');
         await vscode.commands.executeCommand('cursorLeft');
 
         vscode.window.showInformationMessage(
             `Set validity check ${formatValidityCheck(newCheck)} on ${node.ddsElement.name}.`
         );
-
-    } catch (error) {
-        console.error('Error managing validity checks:', error);
-        vscode.window.showErrorMessage('An error occurred while managing validity checks.');
-    };
+    });
 };
 
 // VALIDITY CHECK EXTRACTION FUNCTIONS
@@ -150,15 +151,21 @@ async function handleAddValidityCheckCommand(node: DdsNode): Promise<void> {
 function getCurrentValidityCheckForField(element: any): ValidityCheck | undefined {
     // Find the field in the fieldsPerRecords data
     const recordInfo = findRecord(element.recordname);
-    if (!recordInfo) return undefined;
+    if (!recordInfo) {
+        return undefined;
+    };
 
     const fieldInfo = recordInfo.fields.find(field => field.name === element.name);
-    if (!fieldInfo || !fieldInfo.attributes) return undefined;
+    if (!fieldInfo || !fieldInfo.attributes) {
+        return undefined;
+    };
 
     for (const attrObj of fieldInfo.attributes) {
         const attr = attrObj.value;
         const match = attr.match(/^(RANGE|COMP|VALUES)\(([^)]+)\)$/);
-        if (!match) continue;
+        if (!match) {
+            continue;
+        };
 
         return {
             type: match[1] as ValidityCheck['type'],
@@ -229,7 +236,9 @@ function showValidityCheckMenu(
 
         let settled = false;
         const finish = (result: { action: 'select' | 'remove'; checkType: ValidityCheck['type'] } | undefined) => {
-            if (settled) return;
+            if (settled) {
+                return;
+            };
             settled = true;
             resolve(result);
             quickPick.hide();
@@ -292,8 +301,12 @@ async function removeOneValidityCheck(
  * @param current - The check's current value, when changing an existing one of this same type
  */
 async function collectOneValidityCheck(type: ValidityCheck['type'], fieldInfo: any, current?: ValidityCheck): Promise<ValidityCheck | null> {
-    if (type === 'RANGE') return collectRangeParameters(fieldInfo, current);
-    if (type === 'COMP') return collectCompParameters(fieldInfo, current);
+    if (type === 'RANGE') {
+        return collectRangeParameters(fieldInfo, current);
+    };
+    if (type === 'COMP') {
+        return collectCompParameters(fieldInfo, current);
+    };
     return collectValuesParameters(fieldInfo, current);
 };
 
@@ -304,7 +317,9 @@ async function collectOneValidityCheck(type: ValidityCheck['type'], fieldInfo: a
  */
 function getFieldInfo(element: any): any {
     const recordInfo = findRecord(element.recordname);
-    if (!recordInfo) return null;
+    if (!recordInfo) {
+        return null;
+    };
 
     return recordInfo.fields.find(field => field.name === element.name);
 };
@@ -327,12 +342,16 @@ async function collectRangeParameters(fieldInfo: any, current?: ValidityCheck): 
         value: current?.parameters[0],
         placeHolder: isNumeric ? 'e.g., 0, -100' : 'e.g., A, AA',
         validateInput: (value: string) => {
-            if (!value.trim()) return 'From value is required';
+            if (!value.trim()) {
+                return 'From value is required';
+            };
             return null;
         }
     });
 
-    if (fromValue === undefined) return null;
+    if (fromValue === undefined) {
+        return null;
+    };
 
     const toValue = await vscode.window.showInputBox({
         title: 'RANGE - To Value',
@@ -340,12 +359,16 @@ async function collectRangeParameters(fieldInfo: any, current?: ValidityCheck): 
         value: current?.parameters[1],
         placeHolder: isNumeric ? 'e.g., 1000, 999' : 'e.g., Z, ZZ',
         validateInput: (value: string) => {
-            if (!value.trim()) return 'To value is required';
+            if (!value.trim()) {
+                return 'To value is required';
+            };
             return null;
         }
     });
 
-    if (toValue === undefined) return null;
+    if (toValue === undefined) {
+        return null;
+    };
 
     return {
         type: 'RANGE',
@@ -379,7 +402,9 @@ async function collectCompParameters(fieldInfo: any, current?: ValidityCheck): P
         }
     );
 
-    if (!selectedOperator) return null;
+    if (!selectedOperator) {
+        return null;
+    };
 
     const operator = selectedOperator.split(' - ')[0] as CompParameters['operator'];
 
@@ -389,12 +414,16 @@ async function collectCompParameters(fieldInfo: any, current?: ValidityCheck): P
         value: current?.parameters[1],
         placeHolder: 'e.g., 0, 100, A',
         validateInput: (value: string) => {
-            if (!value.trim()) return 'Comparison value is required';
+            if (!value.trim()) {
+                return 'Comparison value is required';
+            };
             return null;
         }
     });
 
-    if (value === undefined) return null;
+    if (value === undefined) {
+        return null;
+    };
 
     return {
         type: 'COMP',
@@ -424,8 +453,12 @@ function tokenizeValuesInput(raw: string): string[] {
     const tokens: string[] = [];
     let i = 0;
     while (i < raw.length) {
-        while (i < raw.length && /\s/.test(raw[i])) i++;
-        if (i >= raw.length) break;
+        while (i < raw.length && /\s/.test(raw[i])) {
+            i++;
+        };
+        if (i >= raw.length) {
+            break;
+        };
 
         if (raw[i] === "'") {
             const end = raw.indexOf("'", i + 1);
@@ -437,7 +470,9 @@ function tokenizeValuesInput(raw: string): string[] {
             i = end + 1;
         } else {
             const start = i;
-            while (i < raw.length && !/\s/.test(raw[i])) i++;
+            while (i < raw.length && !/\s/.test(raw[i])) {
+                i++;
+            };
             tokens.push(raw.slice(start, i));
         };
     };
@@ -460,14 +495,22 @@ function validateValueToken(token: string, isNumeric: boolean, length: number): 
     const isQuoted = token.length >= 2 && token.startsWith("'") && token.endsWith("'");
 
     if (isNumeric) {
-        if (isQuoted) return `${token} is quoted, but this is a numeric field — VALUES entries must not be quoted.`;
-        if (!/^-?\d+(\.\d+)?$/.test(token)) return `'${token}' isn't a valid numeric value.`;
+        if (isQuoted) {
+            return `${token} is quoted, but this is a numeric field — VALUES entries must not be quoted.`;
+        };
+        if (!/^-?\d+(\.\d+)?$/.test(token)) {
+            return `'${token}' isn't a valid numeric value.`;
+        };
         return null;
     };
 
-    if (!isQuoted) return `${token} must be enclosed in single quotes ('${token}') — this is a character field.`;
+    if (!isQuoted) {
+        return `${token} must be enclosed in single quotes ('${token}') — this is a character field.`;
+    };
     const content = token.slice(1, -1);
-    if (content.length > length) return `${token} is longer than the field (${length} character${length === 1 ? '' : 's'}).`;
+    if (content.length > length) {
+        return `${token} is longer than the field (${length} character${length === 1 ? '' : 's'}).`;
+    };
     return null;
 };
 
@@ -495,18 +538,26 @@ async function collectValuesParameters(fieldInfo: any, current?: ValidityCheck):
         value: current?.parameters.join(' '),
         placeHolder: isNumeric ? 'e.g., 0 1 2 -5' : "e.g., 'A' 'B' 'C'",
         validateInput: (value: string) => {
-            if (!value.trim()) return 'At least one valid value is required';
+            if (!value.trim()) {
+                return 'At least one valid value is required';
+            };
             const tokens = tokenizeValuesInput(value);
-            if (tokens.length === 0) return 'At least one valid value is required';
+            if (tokens.length === 0) {
+                return 'At least one valid value is required';
+            };
             for (const token of tokens) {
                 const error = validateValueToken(token, isNumeric, length);
-                if (error) return error;
+                if (error) {
+                    return error;
+                };
             };
             return null;
         }
     });
 
-    if (values === undefined) return null;
+    if (values === undefined) {
+        return null;
+    };
 
     return {
         type: 'VALUES',

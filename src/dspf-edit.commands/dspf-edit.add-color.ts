@@ -6,10 +6,11 @@
 
 import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
-import { findElementInsertionPoint, checkForEditorAndDocument, applyWorkspaceEdit, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
+import { findElementInsertionPoint, applyWorkspaceEdit, formatIndicatorCondition } from '../dspf-edit.utils/dspf-edit.helper';
 import { KeywordValue, KeywordValueSpec, manageKeywordValues, removeWholeKeyword } from './dspf-edit.conditioned-keywords';
 import { DdsIndicator, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // INTERFACES AND TYPES
 
@@ -46,13 +47,7 @@ export function addColor(context: vscode.ExtensionContext): void {
  * @param node - The DDS node containing the field or constant
  */
 async function handleAddColorCommand(node: DdsNode): Promise<void> {
-    try {
-        // Check for editor and document
-        const { editor, document } = checkForEditorAndDocument();
-        if (!document || !editor) {
-            return;
-        };
-
+    await runWithDdsEditor('managing colors', async ({ editor }) => {
         // Validate element type
         if (node.ddsElement.kind !== 'constant' && node.ddsElement.kind !== 'field') {
             vscode.window.showWarningMessage('Colors can only be added to constants and fields.');
@@ -63,11 +58,7 @@ async function handleAddColorCommand(node: DdsNode): Promise<void> {
         // (see dspf-edit.conditioned-keywords.ts). An element can well have several colors, each
         // one applying under its own indicators.
         await manageKeywordValues(editor, node.ddsElement, COLOR_SPEC);
-
-    } catch (error) {
-        console.error('Error managing colors:', error);
-        vscode.window.showErrorMessage('An error occurred while managing colors.');
-    };
+    });
 };
 
 // COLORS WINDOW
@@ -264,7 +255,9 @@ function buildColorEdits(
  */
 export async function addColorToMultipleElements(editor: vscode.TextEditor, nodes: DdsNode[]): Promise<void> {
     const targets = nodes.filter(n => n.ddsElement.kind === 'field' || n.ddsElement.kind === 'constant');
-    if (targets.length === 0) return;
+    if (targets.length === 0) {
+        return;
+    };
 
     const selectedColors = await vscode.window.showQuickPick(getAvailableColors([]), {
         title: `Add Color to ${targets.length} elements`,
@@ -285,7 +278,9 @@ export async function addColorToMultipleElements(editor: vscode.TextEditor, node
         buildColorEdits(workspaceEdit, editor, node.ddsElement, colorsToAdd);
     };
 
-    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the colors'))) return;
+    if (!(await applyWorkspaceEdit(workspaceEdit, 'add the colors'))) {
+        return;
+    };
     await vscode.commands.executeCommand('cursorRight');
     await vscode.commands.executeCommand('cursorLeft');
 
@@ -366,7 +361,9 @@ function createColorLineWithIndicators(colorWithIndicators: ColorWithIndicators)
  */
 async function removeColorsFromElement(editor: vscode.TextEditor, element: any): Promise<boolean> {
     const currentColors = getCurrentColorsForElement(element);
-    if (currentColors.length === 0) return true;
+    if (currentColors.length === 0) {
+        return true;
+    };
 
     // Remove from the last line to the first: DDS allows other keywords (and, for a constant, its
     // own quoted value) to share a color's line(s), so removeKeywordTextFromLines strips just this
