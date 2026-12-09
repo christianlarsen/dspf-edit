@@ -45,9 +45,11 @@ export function activate(context: vscode.ExtensionContext) {
 	const treeView = vscode.window.createTreeView('dspf-edit.schema-view', {
 		treeDataProvider: treeProvider,
 		dragAndDropController: treeProvider
+		// No built-in "Collapse All" button: it would collapse "Records" too. The extension's own
+		// "Collapse to Records" button (DdsTreeProvider.collapseToRecords) leaves the records listed.
 	});
-	
-	// Set the TreeView instance in the provider (needed for expand/collapse)
+
+	// Set the TreeView instance in the provider (needed to reveal nodes from the preview)
 	treeProvider.setTreeView(treeView);
 
 	// Store references in the global state

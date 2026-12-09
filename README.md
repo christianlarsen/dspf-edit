@@ -105,6 +105,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 
 ### 🧭 Structure tree
   - Shows the file, its records, and each record's fields, constants and keywords; click any of them to jump to its line.
+  - "Collapse to Records", in the tree's title bar, closes everything and leaves the records listed, ready to pick one.
   - An OR'd condition is grouped into its ANDed parts ("Group 1 (AND)" / "OR" / ...); hovering a conditioned element shows the whole condition (e.g. `51 AND NOT 61 AND 53  OR  52`).
   - Right-click for what applies to each element:
 
@@ -226,10 +227,10 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.23.0** - 2026-12-04
-- Added: an option to keep relative positions ("+n") when moving fields and constants in the preview, along their row ([#121](https://github.com/christianlarsen/dspf-edit/issues/121)).
-- Added: a "Preview in New Tab" CodeLens above each record in the source ([#126](https://github.com/christianlarsen/dspf-edit/issues/126)).
-- Changed: "Preview Screen Layout" and the "Preview (DSPF-edit)" CodeLens always open the main preview, even when the record has a tab of its own.
+**1.24.0** - 2026-12-11
+- Added: a "Collapse to Records" button in the structure tree, which closes everything and leaves the records listed.
+- Changed: clicking an element of another record in the preview keeps only that record open in the tree.
+- Fixed: "Copy Field" and "Copy Constant" check the target record's real screen area instead of 24x80.
 
 ---
 

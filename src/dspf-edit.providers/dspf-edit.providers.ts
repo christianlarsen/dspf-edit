@@ -50,7 +50,7 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 		knownRecords: new Set()
 	};
 
-	// TreeView instance for expand/collapse operations
+	// TreeView instance, so the preview can reveal nodes in it
 	private treeView?: vscode.TreeView<DdsNode>;
 
 	// Status bar item to show active filters
@@ -144,7 +144,7 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 
 	/**
 	 * Finds the tree node for the field or constant at the given source line, by traversing the
-	 * tree via getChildren (mirroring how expandNodeRecursively walks it) so the returned node is
+	 * tree via getChildren so the returned node is
 	 * one TreeView.reveal() can actually locate. Used to sync the tree selection with a click in
 	 * the record preview. Returns undefined if the item is filtered out or no longer exists.
 	 * @param lineIndex - Zero-based source line index of the field/constant to find
@@ -164,6 +164,27 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 			return undefined;
 		};
 		return search(undefined);
+	}
+
+	/**
+	 * Collapses the whole tree down to the list of records: everything is collapsed, then the
+	 * "Records" group is opened again, so each record can be clicked straight away.
+	 * The tree's built-in "Collapse All" command exists even with its button hidden
+	 * (showCollapseAll off), which is how it's run here.
+	 */
+	async collapseToRecords(): Promise<void> {
+		if (!this.treeView) {
+			return;
+		}
+		await vscode.commands.executeCommand('workbench.actions.treeView.dspf-edit.schema-view.collapseAll');
+		const recordsGroup = (await this.getChildren()).find(node => node.ddsElement.kind === 'group' && node.ddsElement.attribute === '');
+		if (recordsGroup && recordsGroup.collapsibleState !== vscode.TreeItemCollapsibleState.None) {
+			try {
+				await this.treeView.reveal(recordsGroup, { select: false, focus: false, expand: true });
+			} catch {
+				// Nothing to open (e.g. the tree was refreshed meanwhile)
+			}
+		}
 	}
 
 	/**
@@ -790,67 +811,6 @@ export class DdsTreeProvider implements vscode.TreeDataProvider<DdsNode>, vscode
 			case 'field': return element.name;
 			case 'constant': return element.name;
 			default: return element.kind;
-		}
-	}
-
-	/**
-	   * Expands all nodes in the tree recursively
-	   */
-	async expandAll() {
-		if (!this.treeView) {
-			vscode.window.showWarningMessage('TreeView not available');
-			return;
-		}
-
-		// Get root nodes and expand them recursively
-		const rootNodes = await this.getChildren();
-		for (const rootNode of rootNodes) {
-			await this.expandNodeRecursively(rootNode);
-		}
-
-		vscode.window.showInformationMessage('Tree expanded');
-	}
-
-	/**
-	 * Collapses all nodes in the tree
-	 */
-	async collapseAll() {
-		if (!this.treeView) {
-			vscode.window.showWarningMessage('TreeView not available');
-			return;
-		}
-
-		// Refresh the tree which will reset expansion state
-		this._onDidChangeTreeData.fire(undefined);
-
-		vscode.window.showInformationMessage('Tree collapsed');
-	}
-
-	/**
-	 * Recursively expands a node and all its children
-	 */
-	private async expandNodeRecursively(node: DdsNode) {
-		// Skip nodes that cannot be expanded
-		if (node.collapsibleState === vscode.TreeItemCollapsibleState.None) {
-			return;
-		}
-
-		// Expand current node first
-		try {
-			await this.treeView?.reveal(node, {
-				select: false,
-				focus: false,
-				expand: true
-			});
-		} catch (error) {
-			// Silently ignore reveal errors (node might not be visible due to filters)
-			return;
-		}
-
-		// Get children and expand them recursively
-		const children = await this.getChildren(node);
-		for (const child of children) {
-			await this.expandNodeRecursively(child);
 		}
 	}
 

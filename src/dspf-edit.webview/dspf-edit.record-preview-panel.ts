@@ -192,6 +192,9 @@ export class RecordPreviewPanel {
      * own, so no preview follows it. Kept for a moment, as the tree reports it later. */
     private static treeSyncLine: number | undefined;
     private static treeSyncTimeout: NodeJS.Timeout | undefined;
+    /** The record (document URI + record name) whose field/constant a preview click last revealed in
+     * the tree. A click in a different record collapses the tree first, so only that one stays open. */
+    private static treeSyncRecord: string | undefined;
     /** The editor group maximized by "focus mode", while it's on. Shared by every panel: VS Code
      * maximizes a whole group, whichever of its tabs is shown. */
     private static focusColumn: vscode.ViewColumn | undefined;
@@ -2270,6 +2273,10 @@ export class RecordPreviewPanel {
      * hid the Side Bar (Ctrl/Cmd+B) to work in the preview alone would get it back on every click.
      * Instead, the line is remembered and synced as soon as the tree is shown again, by whatever
      * means the user chooses to show it.
+     * When the element belongs to a different record than the last one revealed this way, the
+     * tree is collapsed first, so jumping between records in the preview leaves only the record
+     * being worked on expanded (instead of every record visited along the way). Clicks within the
+     * same record leave the tree as it is, groups the user opened in it included.
      * @param lineIndex - Zero-based source line index of the field/constant to select
      */
     private async syncTreeSelection(lineIndex: number): Promise<void> {
@@ -2302,6 +2309,13 @@ export class RecordPreviewPanel {
             RecordPreviewPanel.treeSyncTimeout = setTimeout(() => {
                 RecordPreviewPanel.treeSyncLine = undefined;
             }, 1000);
+            const element = node.ddsElement;
+            const recordName = element.kind === 'field' || element.kind === 'constant' ? element.recordname : '';
+            const recordKey = `${ExtensionState.lastDdsDocument?.uri.toString() ?? ''}|${recordName}`;
+            if (recordKey !== RecordPreviewPanel.treeSyncRecord) {
+                RecordPreviewPanel.treeSyncRecord = recordKey;
+                await this.treeProvider.collapseToRecords();
+            };
             try {
                 await treeView.reveal(node, { select: true, focus: false, expand: true });
             } catch {

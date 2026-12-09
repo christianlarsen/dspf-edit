@@ -247,4 +247,6 @@ With more than 8 editor groups, or with editors in other VS Code windows, Focus 
 
 The preview stays in sync with the schema tree selection in both directions: selecting an element in the tree highlights it in the preview, and vice versa. With several previews open, see [Several previews at once](#several-previews-at-once).
 
+When the clicked element belongs to a different record than the last one, the tree is collapsed to its list of records first, so only the record being worked on stays open, not every record visited while jumping between them (a header and its detail, for example). Clicking elements of the same record leaves the tree as it is. See [Collapsing the tree](/dspf-edit/guides/schema-tree/#collapsing-the-tree).
+
 If you hide the Side Bar (`Ctrl`/`Cmd`+`B`) to work with the preview alone, clicking an element doesn't bring it back. The clicked element is selected in the tree the next time you show it.
