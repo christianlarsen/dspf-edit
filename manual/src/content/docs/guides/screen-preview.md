@@ -123,7 +123,9 @@ Some fields and constants are in the record but not on the screen: the ones cond
 - Hovering one says why it's hidden: the condition it shows on, as it reads in DDS (`shown on 61 N62`, with OR'd conditions joined by `or`), or `DSPATR(ND)`.
 - Which elements are hidden follows the [simulated indicators](#simulating-indicators). Turning on indicator 61 shows the elements conditioned on 61 normally, and hides the ones conditioned on `N61`. With the **Indicators** toggle off, every indicator counts as off.
 - Where a hidden element shares its place with a visible one, as an alternate on `61` / `N61` usually does, only its outline is drawn, so the visible one stays readable.
-- Elements hidden by their indicators can't be selected, either by clicking or with [a rectangle](#selecting-with-a-rectangle). One with `DSPATR(ND)` can still be clicked, so it can be moved or edited from the preview.
+- While **◌ Hidden** is on, a hidden element can be clicked like any other, whether it's hidden by its indicators or by `DSPATR(ND)`. Once selected, it can be moved, resized, edited, copied or deleted, from **⋮ Actions** or the right-click menu, without turning on the indicators it shows on. Turning **◌ Hidden** off deselects the elements hidden by their indicators.
+- A click selects a single element. Where a hidden element shares its place with a visible one, the click selects the visible one: to reach the hidden one, move the visible one out of the way first.
+- Hidden elements are never selected with [a rectangle](#selecting-with-a-rectangle), so sweeping over an area doesn't pick up alternates that aren't on the screen.
 - Only the record being previewed shows them: not its overlays, nor a subfile's repeated rows.
 
 ## Overlay

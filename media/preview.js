@@ -86,7 +86,8 @@ const WINDOW_BORDER_RIGHT = 2;
 
 let currentItems = [];
 // Fields/constants hidden by their indicators right now (see PreviewItem.hiddenReason): never
-// part of currentItems, so nothing can click/select/drag them; only drawn as ghosts.
+// part of currentItems. Drawn as ghosts while "Hidden" is on, and only then can they be clicked,
+// selected, dragged and edited (see selectableItems), but never picked up by "Area".
 let currentHiddenItems = [];
 let currentBackgroundItems = [];
 let currentSize = null;
@@ -123,6 +124,14 @@ let marqueeState = null;
 
 function clamp(value, min, max) {
     return Math.min(Math.max(value, min), max);
+}
+
+// What a click can land on: the elements on the screen, then, while "Hidden" is on, the ones
+// hidden by their indicators. In that order, so where a ghost shares cells with an element on
+// the screen, the click always picks the one on the screen; the ghost is reached by moving that
+// one out of the way.
+function selectableItems() {
+    return showHidden ? currentItems.concat(currentHiddenItems) : currentItems;
 }
 
 function resolveItemRowCol(item, moveDelta) {
@@ -180,8 +189,8 @@ function drawGhost(item, fontFamily, moveDelta) {
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, CHAR_H - 1);
     ctx.restore();
 
-    // A DSPATR(ND) element can still be clicked (see findItemAt), so it keeps its selection box.
-    if (selectedLineIndices.has(item.lineIndex) && !item.hiddenReason) {
+    // A ghost can be clicked (see findItemAt), so it keeps its selection box.
+    if (selectedLineIndices.has(item.lineIndex)) {
         ctx.save();
         ctx.strokeStyle = '#ffffff';
         ctx.strokeRect(x - 1.5, y - 1.5, w + 2, CHAR_H + 2);
@@ -536,7 +545,8 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
         const isDraggingLeft = elementResizeState && elementResizeState.side === 'left';
         const isDraggingRight = elementResizeState && elementResizeState.side !== 'left';
 
-        const handleItem = items.find(i => i.lineIndex === selectedLineIndex && (i.kind === 'field' || i.kind === 'constant') && i.isResizable);
+        const handleCandidates = showHidden ? items.concat(currentHiddenItems) : items;
+        const handleItem = handleCandidates.find(i => i.lineIndex === selectedLineIndex && (i.kind === 'field' || i.kind === 'constant') && i.isResizable);
         if (handleItem && !isDraggingLeft) {
             const { row, col } = resolveItemRowCol(handleItem, moveDelta);
             const width = isDraggingRight ? elementResizeState.newLength : Math.max(handleItem.length, handleItem.text.length, 1);
@@ -550,7 +560,7 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
             drawResizeHandleTriangle(hx, hy);
         }
 
-        const handleItemLeft = items.find(i => i.lineIndex === selectedLineIndex && i.kind === 'constant' && i.isResizableLeft);
+        const handleItemLeft = handleCandidates.find(i => i.lineIndex === selectedLineIndex && i.kind === 'constant' && i.isResizableLeft);
         if (handleItemLeft && !isDraggingRight) {
             const { row, col } = resolveItemRowCol(handleItemLeft, moveDelta);
             const baseWidth = Math.max(handleItemLeft.length, handleItemLeft.text.length, 1);
@@ -739,7 +749,7 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
 // from draw() itself, so it never goes stale (selection cleared, item edited/removed, etc.)
 // relative to whatever was last rendered.
 function updateSelectionBar() {
-    const items = currentItems.filter(i => selectedLineIndices.has(i.lineIndex) && i.isInteractive);
+    const items = selectableItems().filter(i => selectedLineIndices.has(i.lineIndex) && i.isInteractive);
 
     // A CNTFLD-wrapped field renders as several items sharing one lineIndex (one per wrapped
     // line) — it's still a single field for selection purposes, so count/act on distinct
@@ -813,7 +823,8 @@ function cellAt(ev) {
 // visible element (or another ghost).
 function hoverTitleAt(ev, hit) {
     const lines = [];
-    if (hit) {
+    // A ghost under the cursor is listed with the others below, with why it's hidden
+    if (hit && !hit.hiddenReason) {
         lines.push(hit.nonDisplay && showHidden ? hit.name + ' — hidden (DSPATR(ND))' : hit.name);
         if (hit.menuCommand) {
             lines.push(hit.menuCommand);
@@ -834,7 +845,7 @@ function findItemAt(ev) {
     // Only the real, interactive instance can be clicked/selected/dragged: an overlaid
     // background record is reference-only, and subfile page-repeat ghosts aren't real lines.
     const { row, col } = cellAt(ev);
-    return currentItems.find(item =>
+    return selectableItems().find(item =>
         item.isInteractive &&
         row === item.row &&
         col >= item.col &&
@@ -1038,6 +1049,13 @@ addFieldBtn.addEventListener('click', () => {
 hiddenBtn.addEventListener('click', () => {
     showHidden = !showHidden;
     hiddenBtn.classList.toggle('active', showHidden);
+    // Turned off, a selected ghost can't be seen any more, so it's no longer selected
+    if (!showHidden) {
+        cancelGestures();
+        for (const ghost of currentHiddenItems) {
+            selectedLineIndices.delete(ghost.lineIndex);
+        }
+    }
     if (currentSize) {
         draw(currentSize, currentItems, currentBackgroundItems, currentWindowFrame, currentWindowTitles, currentOuterFrame);
     }
@@ -1273,7 +1291,7 @@ canvas.addEventListener('mousedown', (ev) => {
         }
 
         const { row, col } = cellAt(ev);
-        const draggedItems = currentItems.filter(i => selectedLineIndices.has(i.lineIndex) && i.isInteractive);
+        const draggedItems = selectableItems().filter(i => selectedLineIndices.has(i.lineIndex) && i.isInteractive);
         dragState = {
             items: draggedItems.map(i => ({ item: i, startRow: i.row, startCol: i.col })),
             primaryLineIndex: hit.lineIndex,

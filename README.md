@@ -69,7 +69,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 
 **Indicators and display sizes**
   - Turn indicators on and off to see which fields, constants and attributes show.
-  - "◌ Hidden" shows what isn't visible right now — conditioned on indicators that are off, or with `DSPATR(ND)` — as dotted outlines. Hovering one says why it's hidden.
+  - "◌ Hidden" shows what isn't visible right now — conditioned on indicators that are off, or with `DSPATR(ND)` — as dotted outlines. Hovering one says why it's hidden, and clicking it selects it, to move or edit it without turning on its indicators.
   - For files with more than one `DSPSIZ` format (`*DS3`/`*DS4`), switch which one is previewed: window positions and sizes and conditioned elements are resolved for it, and changes made in the preview only affect that size.
   - The display format chosen stays when switching to another record, and each record keeps its own indicators.
   - Save the indicators on with a name ("New customer", "Error"...) and apply them again from the "⋮" menu next to "Indicators", which also turns them all on or off. Kept for each record, for you only, without touching the source.
@@ -229,6 +229,7 @@ See the full changelog [here](./CHANGELOG.md).
 ### Latest
 **1.24.0** - 2026-12-11
 - Added: a "Collapse to Records" button in the structure tree, which closes everything and leaves the records listed.
+- Added: with "◌ Hidden" on, elements hidden by their indicators can be selected and edited in the preview ([#138](https://github.com/christianlarsen/dspf-edit/issues/138)).
 - Changed: clicking an element of another record in the preview keeps only that record open in the tree.
 - Fixed: "Copy Field" and "Copy Constant" check the target record's real screen area instead of 24x80.
 

@@ -142,7 +142,8 @@ interface PreviewItem {
      * Only set on an item sent in the render message's `hiddenItems` list (one whose conditioning
      * indicators aren't satisfied right now, so it isn't on the screen): the condition it would
      * show on, as it reads in DDS (e.g. "shown on 61 N62", ORed groups joined by "or"). The preview
-     * draws these as dotted, non-selectable "ghosts" only while its "Hidden" toggle is on.
+     * draws these as dotted "ghosts" only while its "Hidden" toggle is on; then they can be clicked,
+     * selected, moved and edited like any other element (issue #138), but never picked up by "Area".
      */
     hiddenReason?: string;
 };
@@ -234,6 +235,8 @@ export class RecordPreviewPanel {
     /** The previewed record's own items as last sent to the webview, so actions on a selection
      * (see `alignElements`) work from the exact positions and widths the user is looking at. */
     private lastItems: PreviewItem[] = [];
+    /** The fields/constants hidden by their indicators in the last render (see PreviewItem.hiddenReason). */
+    private lastHiddenItems: PreviewItem[] = [];
     /** The field/constant node armed by the Actions menu's "Copy...", waiting for the webview to
      * report a canvas click (`copyElementAt`) to actually place it. Cleared once consumed. */
     private pendingCopySource: DdsNode | undefined;
@@ -639,6 +642,7 @@ export class RecordPreviewPanel {
     private render(): void {
         if (!this.isForCurrentDocument()) {
             this.lastItems = [];
+            this.lastHiddenItems = [];
             this.pendingCopySource = undefined;
             if (RecordPreviewPanel.active === this) {
                 ExtensionState.previewDisplayFormat = undefined;
@@ -654,6 +658,7 @@ export class RecordPreviewPanel {
         const geometry = this.resolveActiveGeometry();
         if (!geometry) {
             this.lastItems = [];
+            this.lastHiddenItems = [];
             this.panel.webview.postMessage({ type: 'notFound' });
             return;
         };
@@ -681,6 +686,7 @@ export class RecordPreviewPanel {
         };
         items.push(...this.buildMenuBottomItems(items));
         this.lastItems = items;
+        this.lastHiddenItems = hiddenItems;
 
         // Overlaid (background) records can be previewed on their own, whether or not they're
         // themselves windows, no matter what the record being previewed is. Indicator simulation
@@ -993,7 +999,7 @@ export class RecordPreviewPanel {
                     rowOffset,
                     colOffset,
                     isBackground,
-                    isInteractive: !isBackground && !hiddenReason,
+                    isInteractive: !isBackground,
                     hiddenReason,
                     isInputCapable,
                     hasDefaultUnderline: isInputCapable && !this.isDefaultUnderlineSuppressed(recordInfo, field),
@@ -1166,7 +1172,7 @@ export class RecordPreviewPanel {
                     rowOffset,
                     colOffset,
                     isBackground,
-                    isInteractive: !isBackground && !hiddenReason,
+                    isInteractive: !isBackground,
                     hiddenReason,
                     isInputCapable: false,
                     hasDefaultUnderline: false,
@@ -3069,7 +3075,8 @@ export class RecordPreviewPanel {
         // A CNTFLD-wrapped field (or a selection field with its choices) is drawn as several items
         // sharing one source line; its position is that of its first (topmost, then leftmost) one.
         const anchors = new Map<number, PreviewItem>();
-        for (const item of this.lastItems) {
+        // Hidden-by-indicator elements can be selected too while the preview's "Hidden" toggle is on
+        for (const item of [...this.lastItems, ...this.lastHiddenItems]) {
             if (!item.isInteractive || !lineIndices.includes(item.lineIndex)) {
                 continue;
             };
