@@ -1,6 +1,13 @@
+/*
+    Christian Larsen, 2026
+    "Display file DDS edit"
+    dspf-edit.preview.js
+*/
+
 // Record preview webview script. Loaded by RecordPreviewPanel.getHtml() (dspf-edit.record-preview-panel.ts),
 // which defines PREVIEW_BG (the background color) before this file runs.
 /* global acquireVsCodeApi, PREVIEW_BG */
+
 const vscode = acquireVsCodeApi();
 const canvas = document.getElementById('screen');
 const ctx = canvas.getContext('2d');
