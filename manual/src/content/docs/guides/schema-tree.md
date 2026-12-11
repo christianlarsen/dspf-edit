@@ -34,6 +34,7 @@ Each record node shows its own record-level attributes, and lists its constants 
 - **Resizing** (window records only) — aware of every declared display size, resizing all of them at once.
 - **Change Window Position** (window records only) — moves the window without changing its size: fixed, relative to the cursor (`*DFT`), or at a line and/or position in fields.
 - **Change Window Title** (window records only) — targets the size currently being worked on, when the record declares more than one.
+- **Hidden Fields...** — the record's hidden fields in one window, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields).
 - **Sort elements.**
 - **Preview Screen Layout** — also available as an inline button on the record. See [Screen Preview](/dspf-edit/guides/screen-preview/).
 - **Preview in New Tab** — opens the record in a tab of its own; also available as an inline button. See [Several previews at once](/dspf-edit/guides/screen-preview/#several-previews-at-once).

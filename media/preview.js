@@ -118,6 +118,8 @@ let elementResizeState = null;
 let currentElementHandleRect = null;
 let currentElementHandleRectLeft = null;
 let selectedLineIndices = new Set();
+// True while previewing a menu image, which has no record actions
+let isMenuImage = false;
 // Set by a Ctrl+click toggle (see the canvas 'mousedown' handler), cleared by the next mousedown.
 let suppressNextContextMenu = false;
 let currentRecordName = null;
@@ -805,8 +807,9 @@ function updateSelectionBar() {
     // Center only makes sense for exactly one selected element; Actions applies to one or
     // several. Both stay visible but disabled rather than hidden when they don't apply, so the
     // button row never changes shape as the selection changes.
+    // With nothing selected, Actions offers the record's own actions (not on a menu image).
     selectionCenterBtn.disabled = !hasSelection || multi;
-    selectionMenuBtn.disabled = !hasSelection;
+    selectionMenuBtn.disabled = !hasSelection && isMenuImage;
 }
 
 setInterval(() => {
@@ -1110,10 +1113,13 @@ selectionCenterBtn.addEventListener('click', () => {
     }
 });
 
-// Actions applies to the whole selection — one item or several.
+// Actions applies to the whole selection — one item or several — or, with nothing selected, to
+// the record.
 selectionMenuBtn.addEventListener('click', () => {
     if (selectedLineIndices.size > 0) {
         vscode.postMessage({ type: 'elementMenu', lineIndices: [...selectedLineIndices] });
+    } else {
+        vscode.postMessage({ type: 'recordMenu' });
     }
 });
 
@@ -1840,6 +1846,7 @@ window.addEventListener('message', (event) => {
         // A menu image is always 24x80 (DSPMOD(*DS3)) and only takes constants, as in SDA
         formatBar.style.display = (availableFormats.length > 0 && !message.isMenu) ? 'inline-flex' : 'none';
         addFieldBtn.style.display = message.isMenu ? 'none' : '';
+        isMenuImage = Boolean(message.isMenu);
         menuTextLastRow = typeof message.menuTextLastRow === 'number' ? message.menuTextLastRow : null;
         menuCommandsBtn.style.display = message.isMenu ? '' : 'none';
         compileMenuBtn.style.display = message.isMenu ? '' : 'none';

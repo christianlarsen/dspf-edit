@@ -83,6 +83,12 @@ For a `WINDOW` record, **Change Window Position** moves the window without chang
 
 **Sort Elements** reorders a record's constants and fields in the tree/source (e.g. by screen position), to make the DDS source easier to read.
 
+Fields with no position always go first: hidden fields (`H`) in alphabetical order, then message (`M`) and program-to-system (`P`) fields in the order they had.
+
+## Hidden fields
+
+**Hidden Fields...** lists the record's hidden fields (`H`) in one window, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields).
+
 ## Preview Screen Layout
 
 Opens the [Screen Preview](/dspf-edit/guides/screen-preview/) for this record — also available as an inline button on the record node.

@@ -67,13 +67,8 @@ async function handleSortElementsCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        // Show current elements summary
-        const elementsSummary = elementsWithAttributes.map(e => 
-            `${e.element.name}`
-        ).join(', ');
-
         // Get sort criteria from user
-        const sortCriteria = await getSortCriteriaFromUser(elementsSummary);
+        const sortCriteria = await getSortCriteriaFromUser(node.ddsElement.name);
         if (!sortCriteria) {
             return;
         };
@@ -234,10 +229,10 @@ function extractAttributeRangesFromModel(
 
 /**
  * Gets sort criteria from the user through interactive selection.
- * @param elementsSummary - Summary of current elements for display
+ * @param recordName - The record whose elements are sorted, for the title
  * @returns Sort criteria or null if cancelled
  */
-async function getSortCriteriaFromUser(elementsSummary: string): Promise<SortCriteria | null> {
+async function getSortCriteriaFromUser(recordName: string): Promise<SortCriteria | null> {
     // First, choose what to sort by
     const sortBy = await vscode.window.showQuickPick(
         [
@@ -246,7 +241,7 @@ async function getSortCriteriaFromUser(elementsSummary: string): Promise<SortCri
             { label: 'Column', value: 'column', description: 'Sort by column position only' }
         ],
         {
-            title: `Elements to sort: ${elementsSummary}`,
+            title: `Sort elements of record ${recordName}`,
             placeHolder: 'Choose sort criteria'
         }
     );
@@ -301,19 +296,25 @@ function getSortDescription(criteria: SortCriteria): string {
 
 /**
  * Sorts elements according to the specified criteria.
- * Hidden elements (row <= 0 or column <= 0) are always placed first,
- * then visible elements are sorted by the specified criteria.
+ * Elements with no position (row <= 0 or column <= 0) are always placed first: hidden fields (H)
+ * in alphabetical order, then the rest (message and program-to-system fields) in their original
+ * order. Then visible elements are sorted by the specified criteria.
  * @param elements - Array of elements to sort
  * @param criteria - Sort criteria
  * @returns Sorted array of elements with hidden elements first
  */
 function sortElementsByCriteria(elements: ElementWithAttributes[], criteria: SortCriteria): ElementWithAttributes[] {
     // Separate hidden and visible elements
-    const hiddenElements = elements.filter(element => element.row <= 0 || element.column <= 0);
+    const unpositioned = elements.filter(element => element.row <= 0 || element.column <= 0);
     const visibleElements = elements.filter(element => element.row > 0 && element.column > 0);
-    
-    // Sort hidden elements by their original order (document order)
-    hiddenElements.sort((a, b) => a.originalOrder - b.originalOrder);
+
+    const isHiddenField = (element: ElementWithAttributes) =>
+        element.kind === 'field' && ((element.element as FieldInfo).usage || '').toUpperCase() === 'H';
+    const hiddenFields = unpositioned.filter(isHiddenField)
+        .sort((a, b) => a.element.name.toUpperCase() < b.element.name.toUpperCase() ? -1 : a.element.name.toUpperCase() > b.element.name.toUpperCase() ? 1 : 0);
+    const otherUnpositioned = unpositioned.filter(element => !isHiddenField(element))
+        .sort((a, b) => a.originalOrder - b.originalOrder);
+    const hiddenElements = [...hiddenFields, ...otherUnpositioned];
     
     // Sort visible elements according to criteria
     const sortedVisibleElements = visibleElements.sort((a, b) => {

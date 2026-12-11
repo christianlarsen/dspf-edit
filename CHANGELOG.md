@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+### Added
+- **Hidden Fields...**: a window listing a record's hidden fields (`H`), with their definitions and keywords, and which record keywords use them (e.g. `RTNCSRLOC`). **Add Hidden Field...** asks for the name and kind (alphanumeric, numeric, referenced, or another data type), and picking a field offers **Edit Field...**, **Copy...** and **Remove...**, with a pencil and a trash on each row to edit or remove it straight away; the list comes back after each one until `Escape`. Open it by right-clicking a record in the tree, or from the preview's **⋮ Actions** with nothing selected, which now shows the record's own actions.
+
+### Changed
+- A new hidden field (from **New Field**, **Hidden Fields...** or a copy) goes after the hidden fields at the top of the record, or right after the record's keywords (right after its name when it has none), instead of at the end of the record.
+- **Sort Elements** puts the hidden fields first in alphabetical order, followed by message and program-to-system fields in the order they had. It no longer lists every element it is going to sort.
+- **Edit Field** switching a hidden field's kind writes `S` for numeric and `A` for alphanumeric, the way a new hidden field is written.
 
 ## [1.24.0] - 2026-12-11
 ### Added

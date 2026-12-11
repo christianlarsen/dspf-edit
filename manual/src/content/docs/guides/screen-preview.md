@@ -61,6 +61,10 @@ With a selection active, pressing `Delete` or `Backspace` deletes it directly �
 
 Right-clicking a field or constant opens this same **⋮ Actions** menu directly, instead of the browser's native context menu — selecting it first (replacing the current selection) if it wasn't already selected; right-clicking one that's already part of a multi-selection keeps the whole group. On macOS, `Ctrl`+click only adds to or removes from the selection; it doesn't open the menu.
 
+### Record actions
+
+With nothing selected, **⋮ Actions** offers the actions of the record itself: **Hidden Fields...** lists its hidden fields (`H`), which have no position and so don't show on the screen, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields). On a menu image, **⋮ Actions** needs a selection.
+
 ### Selecting with a rectangle
 
 Turn on **⬚ Area** in the toolbar to select several elements at once by dragging a rectangle over them. Every field and constant the rectangle touches is selected; it doesn't need to cover it whole. The selection updates while you drag.

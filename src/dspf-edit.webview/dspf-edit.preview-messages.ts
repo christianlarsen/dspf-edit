@@ -39,6 +39,7 @@ export type PreviewMessage =
     | { type: 'alignWindow'; axis: string; alignment: string }
     // Selected elements
     | { type: 'elementMenu'; lineIndices: number[] }
+    | { type: 'recordMenu' }
     | { type: 'deleteSelection'; lineIndices: number[] }
     // Placing new elements with a click
     | { type: 'addConstantAt'; row: number; col: number }

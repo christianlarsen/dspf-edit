@@ -248,6 +248,10 @@
         "title": "Change Window Title"
       },
       {
+        "command": "dspf-edit.hidden-fields",
+        "title": "Hidden Fields..."
+      },
+      {
         "command": "dspf-edit.preview-record",
         "title": "Preview Screen Layout",
         "icon": "$(open-preview)"
@@ -563,6 +567,11 @@
           "command": "dspf-edit.add-field",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/ && !dspf-edit.isMenu",
           "group": "records_navigation0@2"
+        },
+        {
+          "command": "dspf-edit.hidden-fields",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/ && !dspf-edit.isMenu",
+          "group": "records_navigation0@3"
         },
         {
           "command": "dspf-edit.add-key",
