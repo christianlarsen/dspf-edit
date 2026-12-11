@@ -123,7 +123,9 @@ Some fields and constants are in the record but not on the screen: the ones cond
 - Hovering one says why it's hidden: the condition it shows on, as it reads in DDS (`shown on 61 N62`, with OR'd conditions joined by `or`), or `DSPATR(ND)`.
 - Which elements are hidden follows the [simulated indicators](#simulating-indicators). Turning on indicator 61 shows the elements conditioned on 61 normally, and hides the ones conditioned on `N61`. With the **Indicators** toggle off, every indicator counts as off.
 - Where a hidden element shares its place with a visible one, as an alternate on `61` / `N61` usually does, only its outline is drawn, so the visible one stays readable.
-- Elements hidden by their indicators can't be selected, either by clicking or with [a rectangle](#selecting-with-a-rectangle). One with `DSPATR(ND)` can still be clicked, so it can be moved or edited from the preview.
+- While **◌ Hidden** is on, a hidden element can be clicked like any other, whether it's hidden by its indicators or by `DSPATR(ND)`. Once selected, it can be moved, resized, edited, copied or deleted, from **⋮ Actions** or the right-click menu, without turning on the indicators it shows on. Turning **◌ Hidden** off deselects the elements hidden by their indicators.
+- A click selects a single element. Where a hidden element shares its place with a visible one, the click selects the visible one: to reach the hidden one, move the visible one out of the way first.
+- Hidden elements are never selected with [a rectangle](#selecting-with-a-rectangle), so sweeping over an area doesn't pick up alternates that aren't on the screen.
 - Only the record being previewed shows them: not its overlays, nor a subfile's repeated rows.
 
 ## Overlay
@@ -246,5 +248,7 @@ With more than 8 editor groups, or with editors in other VS Code windows, Focus 
 ## Staying in sync
 
 The preview stays in sync with the schema tree selection in both directions: selecting an element in the tree highlights it in the preview, and vice versa. With several previews open, see [Several previews at once](#several-previews-at-once).
+
+When the clicked element belongs to a different record than the last one, the tree is collapsed to its list of records first, so only the record being worked on stays open, not every record visited while jumping between them (a header and its detail, for example). Clicking elements of the same record leaves the tree as it is. See [Collapsing the tree](/dspf-edit/guides/schema-tree/#collapsing-the-tree).
 
 If you hide the Side Bar (`Ctrl`/`Cmd`+`B`) to work with the preview alone, clicking an element doesn't bring it back. The clicked element is selected in the tree the next time you show it.

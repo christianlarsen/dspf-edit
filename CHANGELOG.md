@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - More DDS features and improvements planned.
 - Bug fixes and stability enhancements.
 
+## [1.24.0] - 2026-12-11
+### Added
+- Tree: a **Collapse to Records** button in the title bar of the **DSPF STRUCTURE** panel. It closes everything that is open and leaves the list of records in sight, so any of them can be picked straight away.
+- Preview: with **◌ Hidden** on, fields and constants hidden by their indicators can be selected with a click, and then moved, resized, edited, copied or deleted like any other element, without turning on the indicators they show on ([#138](https://github.com/christianlarsen/dspf-edit/issues/138)). A click selects a single element: where a hidden element shares its place with a visible one, the visible one is selected, so the hidden one is reached by moving the visible one first. A rectangle (**⬚ Area**) never selects hidden elements. Turning **◌ Hidden** off deselects them.
+
+### Changed
+- Preview: clicking an element of another record collapses the tree first, so only the record being worked on stays open in it, instead of every record visited while jumping between them (a header and its detail, for example). Clicking elements of the same record leaves the tree as it is.
+
 ### Fixed
 - **Copy Field** and **Copy Constant** checked the new position against a 24x80 screen. They now use the target record's real screen area: the display size (for example 27x132), a window's own area, and, for a subfile record, the rows below its subfile control header. **Same position as source** is refused when the position doesn't fit the target record. Hidden fields are no longer listed as elements to place a copied constant next to.
 

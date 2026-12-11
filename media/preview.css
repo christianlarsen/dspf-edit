@@ -1,3 +1,9 @@
+/*
+    Christian Larsen, 2026
+    "Display file DDS edit"
+    dspf-edit.preview.css
+*/
+
 /* Record preview webview styles. Loaded by RecordPreviewPanel.getHtml() (dspf-edit.record-preview-panel.ts),
    which sets the theme colors as CSS variables: --preview-bg, --preview-fg, --preview-referenced,
    --preview-sfl-toggle. */

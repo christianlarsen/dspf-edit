@@ -85,3 +85,9 @@ Right-click an attribute (a `DSPATR`-style flag on a field or constant) for:
 Use **Filter Elements** to narrow the tree to a search term, and **Show All Elements** to clear the filter again.
 
 ![Filtering the schema tree](/dspf-edit/screenshots/captura3.png)
+
+## Collapsing the tree
+
+After working with several records, many of them can be open at once. **Collapse to Records**, the button with the collapse icon in the panel's title bar, closes everything and leaves the list of records in sight, so you can pick the one to work with straight away.
+
+The [Screen Preview](/dspf-edit/guides/screen-preview/#staying-in-sync) keeps the tree tidy too: clicking an element of another record collapses the tree to its records first, then opens only that one.

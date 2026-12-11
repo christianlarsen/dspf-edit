@@ -122,6 +122,8 @@ export function registerCommands(
             treeProvider.showFilterMenu();
         }),
 
+        vscode.commands.registerCommand('dspf-edit.collapse-tree', () => treeProvider.collapseToRecords()),
+
         vscode.commands.registerCommand('dspf-edit.showAllElements', () => {
             treeProvider.showAll();
         }),

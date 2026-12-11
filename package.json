@@ -8,7 +8,7 @@
     "url": "https://www.linkedin.com/in/christianlarsenvalverde/"
   },
   "publisher": "ChristianLarsen",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/christianlarsen/dspf-edit"
@@ -305,6 +305,11 @@
         "icon": "$(filter)"
       },
       {
+        "command": "dspf-edit.collapse-tree",
+        "title": "Collapse to Records",
+        "icon": "$(collapse-all)"
+      },
+      {
         "command": "dspf-edit.showAllElements",
         "title": "Show All Elements",
         "icon": "$(eye)"
@@ -361,6 +366,11 @@
           "command": "dspf-edit.showAllElements",
           "when": "view == dspf-edit.schema-view",
           "group": "navigation@2"
+        },
+        {
+          "command": "dspf-edit.collapse-tree",
+          "when": "view == dspf-edit.schema-view",
+          "group": "navigation@3"
         }
       ],
       "view/item/context": [
