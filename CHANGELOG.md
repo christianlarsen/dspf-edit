@@ -5,9 +5,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-- More DDS features and improvements planned.
-- Bug fixes and stability enhancements.
-
 ## [1.24.0] - 2026-12-11
 ### Added
 - Tree: a **Collapse to Records** button in the title bar of the **DSPF STRUCTURE** panel. It closes everything that is open and leaves the list of records in sight, so any of them can be picked straight away.

@@ -44,9 +44,24 @@ Thanks for helping make this project better 🙏
 
 - ✅ Code compiles with `npm run compile`  
 - ✅ Tests run successfully with `npm test`  
+- ✅ A line for the change under `## [Unreleased]` in `CHANGELOG.md`  
+- ✅ No version bump in `package.json` (that is done when releasing)  
 - ✅ No generated files (`out/`, `node_modules/`) are committed  
 - ✅ Clear commit messages  
 - ✅ PR description explains what was changed and why  
+
+Every PR is built by GitHub Actions. The built `.vsix` is attached to the run (**Artifacts**), so the change can be tried with **Extensions: Install from VSIX...** before it is merged.
+
+---
+
+## How Releases Work
+
+Merging a PR into `main` does not publish anything. Finished changes pile up in `main`, under `## [Unreleased]` in the changelog, and are released together, usually on Fridays:
+
+1. A release PR (`release/x.y.z`) bumps the version in `package.json` and `package-lock.json`, turns `## [Unreleased]` into `## [x.y.z] - date` and updates the **Latest** block in `README.md`.
+2. Once that PR is merged, a GitHub release `vx.y.z` is created on `main`, which publishes the extension to the VS Code Marketplace and Open VSX.
+
+Urgent fixes can be released the same way at any time, as a patch version.
 
 ---
 

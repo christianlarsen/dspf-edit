@@ -36,3 +36,11 @@ jobs:
 
       - name: Build Extension
         run: vsce package
+
+      # The .vsix of this build, to install and try a PR before merging it
+      - name: Upload VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: dspf-edit-${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.sha }}
+          path: "*.vsix"
+          retention-days: 14
