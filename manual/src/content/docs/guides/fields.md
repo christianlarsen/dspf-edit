@@ -35,6 +35,19 @@ A numeric field can have up to 63 digits.
 - **Remove field** — delete it from the record.
 - **Copy Field** — duplicate it, to the same record or a different one.
 
+## Hidden fields
+
+Hidden fields (`H`) are never displayed and have no position, so they don't show in the preview. **Hidden Fields...** lists those of a record in one window: right-click the record in the tree, or open **⋮ Actions** in the [Screen Preview](/dspf-edit/guides/screen-preview/#record-actions) with nothing selected.
+
+Each field shows its definition (`10A`, `4S 0`, or *Referenced*) and its keywords. A field the record's keywords name as a parameter, such as the fields of `RTNCSRLOC(&RCD &FLD)`, also says which keyword uses it.
+
+- **Add Hidden Field...** asks for the name and the kind: alphanumeric, numeric, referenced (from the `REF` file, another file or this source), or another data type (date, time, timestamp...). No position is asked.
+- Picking a field offers **Edit Field...** (name, kind and size), **Copy...** and **Remove...**, the same commands as the tree's right-click. The pencil and trash on each row go straight to **Edit Field...** and **Remove...**.
+
+After each change the list comes back, refreshed, until it's closed with `Escape`.
+
+In the source, a new hidden field (from this window, from **New Field**, by a copy or by a keyword that needs one, such as `RTNCSRLOC`, `SFLRCDNBR` or `CHCCTL`) goes after the hidden fields at the top of the record, or right after the record's keywords (right after its name when it has none). They aren't sorted then: [Sort Elements](/dspf-edit/guides/records/#sort-elements) puts them in alphabetical order.
+
 ## Position
 
 - **Change Position** — move it to an absolute row/column, or position it relative to an existing field or constant.

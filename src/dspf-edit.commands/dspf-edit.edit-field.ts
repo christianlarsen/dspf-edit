@@ -14,6 +14,7 @@ import { replaceKeywordTextInLines, findRecordEndInsertionPoint } from '../dspf-
 import { DDS_COL, replaceAt, formatPositionNumber, KEYWORD_LINE_PREFIX, getNameArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { removeWholeKeyword, reparseElement } from './dspf-edit.conditioned-keywords';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
+import { insertHiddenField, usageOfLine } from './dspf-edit.hidden-fields';
 
 /**
  * Interface defining the structure of a field's size properties
@@ -859,11 +860,77 @@ async function collectNewFieldConfiguration(editor: vscode.TextEditor, recordEle
 };
 
 /**
- * Prompts for new field name with validation against existing fields
+ * Asks for a new hidden field: its name, then its kind — alphanumeric, numeric, referenced, or
+ * another data type (date, time, ...). It has no position.
+ * @param recordName - The record it is added to
+ * @returns Its name and source line(s), or null if cancelled
  */
-async function promptForNewFieldName(recordElement: { name: string }): Promise<string | undefined> {
+export async function collectNewHiddenField(recordName: string): Promise<{ name: string; line: string } | null> {
+    const recordElement = { name: recordName };
+    const fieldName = await promptForNewFieldName(recordElement, `Add hidden field to record '${recordName}'`);
+    if (!fieldName) {
+        return null;
+    };
+
+    type HiddenKindPick = vscode.QuickPickItem & { isNumeric?: boolean; referenced?: ReferenceSource; otherType?: boolean };
+    const fileLevelRef = getFileLevelRef();
+    const items: HiddenKindPick[] = [
+        { label: 'Alphanumeric', description: 'A', isNumeric: false },
+        { label: 'Numeric', description: 'S, zoned decimal', isNumeric: true },
+        { label: 'Referenced', kind: vscode.QuickPickItemKind.Separator },
+        ...(fileLevelRef ? [{ label: '$(references) Referenced from REF file', description: formatRefFile(fileLevelRef), referenced: 'ref' as const }] : []),
+        { label: '$(references) Referenced from another file', description: 'REFFLD(field library/file)', referenced: 'file' },
+        ...(getSourceFieldCandidates(recordName).length > 0
+            ? [{ label: '$(references) Referenced from this source', description: 'REFFLD(field *SRC)', referenced: 'src' as const }]
+            : []),
+        { label: '', kind: vscode.QuickPickItemKind.Separator },
+        { label: 'Another data type...', description: 'Date, time, timestamp, floating point, ...', otherType: true }
+    ];
+    const selection = await vscode.window.showQuickPick(items, {
+        title: `Add hidden field '${fieldName}' — Kind`,
+        placeHolder: 'Select the field kind',
+        ignoreFocusOut: true
+    });
+    if (!selection) {
+        return null;
+    };
+
+    const usage: FieldUsage = { type: 'H', description: FIELD_USAGE_TYPES['H'].description };
+    const noPosition: FieldPosition = { row: 0, column: 0 };
+
+    if (selection.referenced) {
+        const reference = selection.referenced === 'ref' ? await collectRefFileReference(fieldName)
+            : selection.referenced === 'src' ? await collectSourceFieldReference(fieldName, recordName)
+            : await collectFieldReferenceFromFile(fieldName);
+        if (!reference) {
+            return null;
+        };
+        return { name: fieldName, line: generateNewFieldLine({ name: fieldName, position: noPosition, usage, isReferenced: true, reference }) };
+    };
+
+    if (selection.otherType) {
+        const typeConfig = await collectFieldTypeConfiguration(fieldName, 'H');
+        if (!typeConfig) {
+            return null;
+        };
+        return { name: fieldName, line: generateNewFieldLine({ name: fieldName, position: noPosition, usage, isReferenced: false, typeConfig }) };
+    };
+
+    const isNumeric = selection.isNumeric === true;
+    const size = await collectQuickFieldSize(fieldName, isNumeric);
+    if (!size) {
+        return null;
+    };
+    return { name: fieldName, line: generateQuickFieldLines(fieldName, isNumeric, usage, size, noPosition) };
+};
+
+/**
+ * Prompts for new field name with validation against existing fields
+ * @param title - The prompt's title, when not the plain "Add new field to record ..."
+ */
+async function promptForNewFieldName(recordElement: { name: string }, title?: string): Promise<string | undefined> {
     const newName = await vscode.window.showInputBox({
-        title: `Add new field to record '${recordElement.name}'`,
+        title: title ?? `Add new field to record '${recordElement.name}'`,
         prompt: "Enter the field name (max 10 characters, no spaces, cannot start with number)",
         placeHolder: "NEWFIELD",
         validateInput: (value: string) => validateNewFieldName(value, recordElement)
@@ -1728,6 +1795,14 @@ export function generateNewFieldLine(config: NewFieldConfig): string {
  * Inserts the new field into the document
  */
 export async function insertNewField(editor: vscode.TextEditor, recordElement: { name: string }, fieldLine: string): Promise<void> {
+    // A hidden field goes with the other hidden fields, at the top of the record.
+    if (usageOfLine(fieldLine) === 'H') {
+        if (!(await insertHiddenField(editor, recordElement.name, fieldLine))) {
+            throw new Error("Failed to insert new field into the document.");
+        };
+        return;
+    };
+
     const workspaceEdit = new vscode.WorkspaceEdit();
     const uri = editor.document.uri;
 
@@ -2192,16 +2267,18 @@ function buildUpdatedLine(originalLine: string, newName: string, newSize: FieldS
            line.substring(DDS_COL.LENGTH_END);
 
     if (newKindIsNumeric !== undefined) {
+        // A hidden field is written the way a new one is: 'S' for numeric, 'A' for alphanumeric.
+        const isHidden = line.charAt(DDS_COL.USAGE).toUpperCase() === 'H';
         if (newKindIsNumeric) {
             const decimals = newSize.decimals ?? 0;
-            const typeChar = decimals > 0 ? 'Y' : 'S';
+            const typeChar = decimals > 0 && !isHidden ? 'Y' : 'S';
             line = line.substring(0, DDS_COL.DATA_TYPE) + typeChar + line.substring(DDS_COL.DATA_TYPE + 1);
             const decimalString = decimals.toString().padStart(2, ' ').substring(0, 2);
             line = line.substring(0, DDS_COL.DECIMALS_START) +
                    decimalString +
                    line.substring(DDS_COL.DECIMALS_END);
         } else {
-            line = line.substring(0, DDS_COL.DATA_TYPE) + ' ' + line.substring(DDS_COL.DATA_TYPE + 1);
+            line = line.substring(0, DDS_COL.DATA_TYPE) + (isHidden ? 'A' : ' ') + line.substring(DDS_COL.DATA_TYPE + 1);
             line = line.substring(0, DDS_COL.DECIMALS_START) +
                    '  ' +
                    line.substring(DDS_COL.DECIMALS_END);

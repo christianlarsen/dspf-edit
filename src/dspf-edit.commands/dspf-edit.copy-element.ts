@@ -13,6 +13,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { fieldsPerRecords, findRecord, getPositionBounds } from '../dspf-edit.model/dspf-edit.model';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { insertHiddenField, usageOfLine } from './dspf-edit.hidden-fields';
 
 /** What is being copied, as it reads in messages ("Only fields can be copied", ...). */
 export type CopyKind = 'field' | 'constant';
@@ -448,6 +449,14 @@ function getExistingElementsInRecord(recordName: string): ExistingElementInfo[] 
  * @param lines - The DDS source lines to insert
  */
 export async function insertCopiedLines(editor: vscode.TextEditor, kind: CopyKind, targetRecord: string, lines: string[]): Promise<void> {
+    // A hidden field goes with the other hidden fields, at the top of the record.
+    if (kind === 'field' && lines.length > 0 && usageOfLine(lines[0]) === 'H') {
+        if (!(await insertHiddenField(editor, targetRecord, lines.join('\n')))) {
+            throw new Error(`Failed to insert copied ${kind} into the document.`);
+        };
+        return;
+    };
+
     const workspaceEdit = new vscode.WorkspaceEdit();
     const uri = editor.document.uri;
 

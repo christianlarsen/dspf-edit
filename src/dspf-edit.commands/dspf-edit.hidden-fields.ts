@@ -10,7 +10,7 @@ import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { generateNewFieldLine } from './dspf-edit.edit-field';
-import { padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { DDS_COL, padToKeywordArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 /**
  * What the record keywords that name fields of their record share — RTNCSRLOC, SFLCSRRRN and
@@ -78,6 +78,52 @@ export function hiddenFieldLine(name: string, definition: HiddenFieldDefinition,
     return keywordText ? padToKeywordArea(line) + keywordText : line;
 };
 
+/** The usage (position 38) of a field definition line, upper case; blank for output. */
+export function usageOfLine(line: string): string {
+    return line.charAt(DDS_COL.USAGE).toUpperCase();
+};
+
+/**
+ * Where hidden fields go in a record: after the hidden (and program-to-system) fields that follow
+ * the record's keywords, or right after the keywords — right after the record's name when it has
+ * none — when there are none.
+ * @returns The line to insert at, or undefined if the record isn't found
+ */
+function hiddenFieldInsertionPoint(editor: vscode.TextEditor, recordName: string): number | undefined {
+    parseDocument(editor.document.getText());
+    const recordInfo = findRecord(recordName);
+    if (!recordInfo) {
+        return undefined;
+    };
+
+    let insertionPoint = findElementInsertionPoint(editor, { lineIndex: recordInfo.startIndex });
+    // Hidden and program-to-system fields alike: neither is shown, and both usually go there.
+    const isUnshown = (usage?: string) => ['H', 'P'].includes((usage || '').toUpperCase());
+    let hidden = recordInfo.fields.find(f => f.lineIndex === insertionPoint && isUnshown(f.usage));
+    while (hidden) {
+        insertionPoint = findElementInsertionPoint(editor, { lineIndex: hidden.lineIndex });
+        hidden = recordInfo.fields.find(f => f.lineIndex === insertionPoint && isUnshown(f.usage));
+    };
+    return insertionPoint;
+};
+
+/**
+ * Adds a hidden field (its definition line, and any keyword lines after it) after the hidden
+ * fields at the top of the record, or right after the record's keywords when there are none.
+ * They are not sorted: Sort Elements does that.
+ * @param text - The field's lines, joined with line breaks
+ */
+export async function insertHiddenField(editor: vscode.TextEditor, recordName: string, text: string): Promise<boolean> {
+    const insertionPoint = hiddenFieldInsertionPoint(editor, recordName);
+    if (insertionPoint === undefined) {
+        return false;
+    };
+    const workspaceEdit = new vscode.WorkspaceEdit();
+    const atEnd = insertionPoint >= editor.document.lineCount;
+    workspaceEdit.insert(editor.document.uri, new vscode.Position(insertionPoint, 0), atEnd ? `\n${text}` : `${text}\n`);
+    return applyWorkspaceEdit(workspaceEdit, 'add the field');
+};
+
 /**
  * Inserts field lines, in order, after the hidden fields that follow the record's keywords — or
  * right after the keywords when there are none.
@@ -89,26 +135,7 @@ export async function insertHiddenFieldLines(editor: vscode.TextEditor, recordNa
     if (lines.length === 0) {
         return true;
     };
-    parseDocument(editor.document.getText());
-    const recordInfo = findRecord(recordName);
-    if (!recordInfo) {
-        return false;
-    };
-
-    let insertionPoint = findElementInsertionPoint(editor, { lineIndex: recordInfo.startIndex });
-    // Hidden and program-to-system fields alike: neither is shown, and both usually go there.
-    const isUnshown = (usage?: string) => ['H', 'P'].includes((usage || '').toUpperCase());
-    let hidden = recordInfo.fields.find(f => f.lineIndex === insertionPoint && isUnshown(f.usage));
-    while (hidden) {
-        insertionPoint = findElementInsertionPoint(editor, { lineIndex: hidden.lineIndex });
-        hidden = recordInfo.fields.find(f => f.lineIndex === insertionPoint && isUnshown(f.usage));
-    };
-
-    const text = lines.join('\n');
-    const workspaceEdit = new vscode.WorkspaceEdit();
-    const atEnd = insertionPoint >= editor.document.lineCount;
-    workspaceEdit.insert(editor.document.uri, new vscode.Position(insertionPoint, 0), atEnd ? `\n${text}` : `${text}\n`);
-    return applyWorkspaceEdit(workspaceEdit, `add ${lines.length === 1 ? 'the field' : 'the fields'}`);
+    return insertHiddenField(editor, recordName, lines.join('\n'));
 };
 
 /** Renames a field on its definition line (positions 19-28). */

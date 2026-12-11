@@ -25,6 +25,7 @@ import { getDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settin
 import { resolveRecordSizeForFormat, filterForActiveFormat, pickForActiveFormat, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { editWindowTitleForRecord } from '../dspf-edit.commands/dspf-edit.window-title';
 import { deleteUnusedWindowPositionFields } from '../dspf-edit.commands/dspf-edit.window-position-fields';
+import { showHiddenFieldsWindow } from '../dspf-edit.commands/dspf-edit.hidden-fields-window';
 import { changeWindowPositionForRecord } from '../dspf-edit.commands/dspf-edit.window-resize';
 import { getConstantTextFromUser, insertNewConstant, updateExistingConstant } from '../dspf-edit.commands/dspf-edit.edit-constant';
 import { addFieldAtPosition } from '../dspf-edit.commands/dspf-edit.edit-field';
@@ -1896,6 +1897,9 @@ export class RecordPreviewPanel {
                     await this.showElementMenu(message.lineIndices);
                 };
                 return;
+            case 'recordMenu':
+                await this.showRecordMenu();
+                return;
             case 'deleteSelection':
                 if (Array.isArray(message.lineIndices)) {
                     await this.deleteSelection(message.lineIndices);
@@ -2916,6 +2920,30 @@ export class RecordPreviewPanel {
     };
 
     /**
+     * Shows the record's actions menu: the "⋮ Actions" button with nothing selected.
+     */
+    private async showRecordMenu(): Promise<void> {
+        const options: (vscode.QuickPickItem & { action: 'hidden-fields' })[] = [
+            { label: '$(eye-closed) Hidden Fields...', description: 'The fields of the record that are not displayed', action: 'hidden-fields' }
+        ];
+        const selection = await vscode.window.showQuickPick(options, {
+            title: `Record '${this.recordName}' — Actions`,
+            placeHolder: 'Select an action',
+            ignoreFocusOut: true
+        });
+        if (!selection || !this.isForCurrentDocument()) {
+            return;
+        };
+
+        await showHiddenFieldsWindow(this.recordName);
+
+        const { editor } = checkForEditorAndDocument();
+        if (editor) {
+            this.forceReparse(editor.document);
+        };
+    };
+
+    /**
      * Shows a compact actions menu for the selected field(s)/constant(s) (the "⋮ Actions" button in
      * the "Selection actions" bar), offering the same color/attribute/delete commands as the tree's
      * context menu — kept short on purpose so the preview doesn't grow a second full context menu;
@@ -3391,7 +3419,7 @@ export class RecordPreviewPanel {
         <button id="hiddenBtn" title="Show the elements that aren't visible right now (conditioned on indicators that are off, or DSPATR(ND)) as dotted outlines. They can't be selected">◌ Hidden</button>
         <button id="areaSelectBtn" title="Drag a rectangle to select every field/constant it touches (Ctrl/Cmd adds to the current selection). While on, clicking an element doesn't select or move it, and a window is moved by dragging its border">⬚ Area</button>
         <button id="selectionCenterBtn" title="Center horizontally" disabled>↔ Center</button>
-        <button id="selectionMenuBtn" title="More actions (color, attributes, copy, delete...)" disabled>⋮ Actions</button>
+        <button id="selectionMenuBtn" title="Actions for the selected elements (color, attributes, copy, delete...) or, with nothing selected, for the record (hidden fields)">⋮ Actions</button>
     </span>
 </div>
 <div id="toolbarRow4" class="toolbar-row">

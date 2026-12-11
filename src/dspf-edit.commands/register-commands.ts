@@ -40,6 +40,7 @@ import { fillConstant } from './dspf-edit.fill-constant';
 import { windowResize, windowPosition } from './dspf-edit.window-resize';
 import { windowTitle } from './dspf-edit.window-title';
 import { sortElements } from './dspf-edit.sort-elements';
+import { hiddenFieldsWindow } from './dspf-edit.hidden-fields-window';
 import { copyField } from './dspf-edit.copy-field';
 import { copyConstant } from './dspf-edit.copy-constant';
 import { removeElement } from './dspf-edit.remove-element';
@@ -88,6 +89,7 @@ export const commands = [
     { name: 'windowPosition', handler: windowPosition, needsTreeProvider: false },
     { name: 'windowTitle', handler: windowTitle, needsTreeProvider: false },
     { name: 'sortElements', handler: sortElements, needsTreeProvider: false },
+    { name: 'hiddenFieldsWindow', handler: hiddenFieldsWindow, needsTreeProvider: false },
     { name: 'copyField', handler: copyField, needsTreeProvider: false },
     { name: 'copyConstant', handler: copyConstant, needsTreeProvider: false },
     { name: 'removeElement', handler: removeElement, needsTreeProvider: false },
