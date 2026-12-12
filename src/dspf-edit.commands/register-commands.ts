@@ -42,7 +42,6 @@ import { windowTitle } from './dspf-edit.window-title';
 import { sortElements } from './dspf-edit.sort-elements';
 import { hiddenFieldsWindow } from './dspf-edit.hidden-fields-window';
 import { copyField } from './dspf-edit.copy-field';
-import { copyConstant } from './dspf-edit.copy-constant';
 import { removeElement } from './dspf-edit.remove-element';
 import { removeAttribute } from './dspf-edit.remove-attribute';
 import { renameField, renameRecord } from './dspf-edit.rename';
@@ -91,7 +90,6 @@ export const commands = [
     { name: 'sortElements', handler: sortElements, needsTreeProvider: false },
     { name: 'hiddenFieldsWindow', handler: hiddenFieldsWindow, needsTreeProvider: false },
     { name: 'copyField', handler: copyField, needsTreeProvider: false },
-    { name: 'copyConstant', handler: copyConstant, needsTreeProvider: false },
     { name: 'removeElement', handler: removeElement, needsTreeProvider: false },
     { name: 'removeAttribute', handler: removeAttribute, needsTreeProvider: false },
     { name: 'renameField', handler: renameField, needsTreeProvider: false },

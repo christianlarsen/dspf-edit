@@ -36,7 +36,7 @@ Code for i opens members with their type as the extension (`.MNUDDS`, `.MNUCMD`)
 
 A menu image only takes what STRSDA allows on it: **constants**, with their colors and display attributes. So, on a menu, the tree and the preview only offer what applies:
 
-- **Available**: New Constant, Edit Constant, Copy Constant, Fill Constant, Change Position, Center, Colors, Attributes, Sort Elements, Delete, and the preview.
+- **Available**: New Constant, Edit Constant, Fill Constant, Change Position, Center, Colors, Attributes, Sort Elements, Delete, and the preview.
 - **Not offered**: new fields, indicators, command keys, new, copied or renamed records (the record is named like the menu), windows, overlays, display sizes, and the reference file.
 
 In the preview, the **+ Field** button and the **Format** selector aren't shown: a menu always shows at 24 x 80.
@@ -49,7 +49,7 @@ The bottom of the display belongs to the created menu: its [command line](#the-c
 - **Row 21** is only for the "Selection or command" [prompt](#the-command-line-prompt), which can go on any row up to 21, as long as it's above the command line.
 - **Row 1, column 1** is reserved.
 
-In the preview, the area where the menu's text can't go is hatched. Dragging a constant there, or placing one with **+ Constant**, **Copy**, **New Constant**, **Copy Constant** or **Change Position**, is refused with a message saying where it can go.
+In the preview, the area where the menu's text can't go is hatched. Dragging a constant there, or placing one with **+ Constant**, **Paste**, **New Constant** or **Change Position**, is refused with a message saying where it can go.
 
 A constant already there, for example written by hand, is underlined as a warning, also listed in the **Problems** panel. Since the area depends on the **Command line** and **Function keys** chosen in the preview, changing them checks the menu again.
 

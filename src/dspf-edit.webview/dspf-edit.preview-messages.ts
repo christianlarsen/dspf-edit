@@ -44,7 +44,7 @@ export type PreviewMessage =
     // Placing new elements with a click
     | { type: 'addConstantAt'; row: number; col: number }
     | { type: 'addFieldAt'; row: number; col: number }
-    | { type: 'copyElementAt'; row: number; col: number }
+    | { type: 'pasteElementsAt'; row: number; col: number }
     // What is shown
     | { type: 'switchToRecord'; recordName: string }
     | { type: 'setOverlay'; recordName: string; checked: boolean }

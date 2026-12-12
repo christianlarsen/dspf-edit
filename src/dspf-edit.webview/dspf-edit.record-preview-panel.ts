@@ -32,8 +32,7 @@ import { addFieldAtPosition } from '../dspf-edit.commands/dspf-edit.edit-field';
 import { addColorToMultipleElements } from '../dspf-edit.commands/dspf-edit.add-color';
 import { addAttributeToMultipleElements } from '../dspf-edit.commands/dspf-edit.add-attribute';
 import { removeElements } from '../dspf-edit.commands/dspf-edit.remove-element';
-import { copyFieldToPosition } from '../dspf-edit.commands/dspf-edit.copy-field';
-import { copyConstantToPosition } from '../dspf-edit.commands/dspf-edit.copy-constant';
+import { CopiedElement, getCopiedElements, setCopiedElements, readElementLines, placeElements, spansOverlap, pastedFieldName, pastedLines, insertPastedElements } from '../dspf-edit.commands/dspf-edit.copy-elements';
 import { copyFormat, pasteFormat, getCopiedFormat } from '../dspf-edit.commands/dspf-edit.copy-format';
 import { HorizontalAlignment, WindowAlignment, WINDOW_ALIGNMENTS, computeAlignedColumns, computeWindowAlignedPosition } from '../dspf-edit.utils/dspf-edit.alignment';
 import { menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow, MenuCommandLine } from '../dspf-edit.utils/dspf-edit.menu';
@@ -238,9 +237,6 @@ export class RecordPreviewPanel {
     private lastItems: PreviewItem[] = [];
     /** The fields/constants hidden by their indicators in the last render (see PreviewItem.hiddenReason). */
     private lastHiddenItems: PreviewItem[] = [];
-    /** The field/constant node armed by the Actions menu's "Copy...", waiting for the webview to
-     * report a canvas click (`copyElementAt`) to actually place it. Cleared once consumed. */
-    private pendingCopySource: DdsNode | undefined;
     /** The field/constant last clicked in the preview while the tree view was hidden: its tree
      * selection is synced only once the tree is shown again (see syncTreeSelection), since revealing
      * a node in a hidden tree would bring the whole Side Bar back on its own. */
@@ -535,7 +531,6 @@ export class RecordPreviewPanel {
     /**
      * Tells the webview where the source lines are after the edits made since its last refresh, so
      * what it has selected stays the same field/constant instead of whatever is on that line now.
-     * Drops a "Copy..." waiting to be placed, as its source may have moved too.
      */
     private postLineShift(): void {
         const edits = this.pendingLineEdits;
@@ -544,7 +539,6 @@ export class RecordPreviewPanel {
             return;
         };
 
-        this.pendingCopySource = undefined;
         const move = (line: number) => edits.reduce<number | undefined>(
             (current, changes) => current === undefined ? undefined : shiftLine(current, changes), line);
 
@@ -644,7 +638,6 @@ export class RecordPreviewPanel {
         if (!this.isForCurrentDocument()) {
             this.lastItems = [];
             this.lastHiddenItems = [];
-            this.pendingCopySource = undefined;
             if (RecordPreviewPanel.active === this) {
                 ExtensionState.previewDisplayFormat = undefined;
             };
@@ -803,6 +796,7 @@ export class RecordPreviewPanel {
             subfileExpanded: this.resolveSubfileExpanded(),
             subfileToggleEnabled: this.canToggleSubfileFold(),
             isMenu: this.isMenu(),
+            canPaste: getCopiedElements() !== undefined,
             menuOptions: this.isMenu() && ExtensionState.lastDdsDocument ? getMenuCreateOptions(ExtensionState.lastDdsDocument.uri) : null,
             // Below this row (and on row 1, column 1) a menu's text can't go: drawn hatched
             menuTextLastRow: this.isMenu() && ExtensionState.lastDdsDocument ? menuLastTextRow(getMenuCreateOptions(ExtensionState.lastDdsDocument.uri)) : null
@@ -1917,9 +1911,9 @@ export class RecordPreviewPanel {
                     await this.addFieldAt(message.row, message.col);
                 };
                 return;
-            case 'copyElementAt':
-                if (isNumber(message.row) && isNumber(message.col) && !this.refusePlacementAt(message.row, message.col)) {
-                    await this.copyElementAt(message.row, message.col);
+            case 'pasteElementsAt':
+                if (isNumber(message.row) && isNumber(message.col)) {
+                    await this.pasteElementsAt(message.row, message.col);
                 };
                 return;
 
@@ -2923,15 +2917,29 @@ export class RecordPreviewPanel {
      * Shows the record's actions menu: the "⋮ Actions" button with nothing selected.
      */
     private async showRecordMenu(): Promise<void> {
-        const options: (vscode.QuickPickItem & { action: 'hidden-fields' })[] = [
-            { label: '$(eye-closed) Hidden Fields...', description: 'The fields of the record that are not displayed', action: 'hidden-fields' }
-        ];
+        const options: (vscode.QuickPickItem & { action: 'hidden-fields' | 'paste' })[] = [];
+        const pasteOption = this.pasteOption();
+        if (pasteOption) {
+            options.push({ ...pasteOption, action: 'paste' });
+        };
+        // A menu has no hidden fields
+        if (!this.isMenu()) {
+            options.push({ label: '$(eye-closed) Hidden Fields...', description: 'The fields of the record that are not displayed', action: 'hidden-fields' });
+        };
+        if (options.length === 0) {
+            return;
+        };
         const selection = await vscode.window.showQuickPick(options, {
             title: `Record '${this.recordName}' — Actions`,
             placeHolder: 'Select an action',
             ignoreFocusOut: true
         });
         if (!selection || !this.isForCurrentDocument()) {
+            return;
+        };
+
+        if (selection.action === 'paste') {
+            this.startPastePlacement();
             return;
         };
 
@@ -2953,10 +2961,8 @@ export class RecordPreviewPanel {
      * it instead applies the same color/attribute/delete to all of them at once — no indicator
      * prompting there, since indicators aren't a value that makes sense shared across a group of
      * differently-conditioned elements (see `addColorToMultipleElements`/`addAttributeToMultipleElements`/`removeElements`).
-     * Copy is offered only for a single selection: it doesn't apply/insert anything itself, it
-     * arms `pendingCopySource` and puts the webview into its click-to-place mode (see
-     * `copyElementAt`) — the same "click a spot in the preview" gesture the "+ Field"/"+ Constant"
-     * buttons already use, just for a copy of an existing element instead of a brand-new one.
+     * Copy keeps the selected elements, one or several, to be pasted with Paste in any preview
+     * (see `copySelection` and `pasteElementsAt`).
      * Edit Field (fields)/Edit Text (constants), Indicators, and the field-only Validity Checks/
      * Editing Keywords/Error Messages are also single-selection only — like Copy, they just
      * delegate straight to the tree's own `dspf-edit.edit-field`/`dspf-edit.edit-constant`/
@@ -3002,11 +3008,18 @@ export class RecordPreviewPanel {
                 options.push({ label: '$(symbol-boolean) Indicators...', command: 'add-indicators' });
             };
             options.push(
-                { label: '$(copy) Copy...', command: 'copy' },
+                { label: '$(copy) Copy', command: 'copy' },
                 { label: '$(wand) Copy Format...', command: 'copy-format' }
             );
         } else {
-            options.push({ label: '$(arrow-both) Align...', command: 'align' });
+            options.push(
+                { label: '$(arrow-both) Align...', command: 'align' },
+                { label: '$(copy) Copy', command: 'copy' }
+            );
+        };
+        const pasteOption = this.pasteOption();
+        if (pasteOption) {
+            options.push({ ...pasteOption, command: 'paste' });
         };
         const copiedFormat = getCopiedFormat();
         if (copiedFormat) {
@@ -3030,8 +3043,12 @@ export class RecordPreviewPanel {
         };
 
         if (selection.command === 'copy') {
-            this.pendingCopySource = nodes[0];
-            this.panel.webview.postMessage({ type: 'startCopyPlacement', kind: nodes[0].ddsElement.kind });
+            this.copySelection(nodes.map(n => n.ddsElement.lineIndex));
+            return;
+        };
+
+        if (selection.command === 'paste') {
+            this.startPastePlacement();
             return;
         };
 
@@ -3199,39 +3216,183 @@ export class RecordPreviewPanel {
     };
 
     /**
-     * Places a copy of the field/constant armed by the Actions menu's "Copy..." (`pendingCopySource`)
-     * at a screen position picked directly in the preview — the counterpart to `addConstantAt`/
-     * `addFieldAt`, but copying an existing element (with all its attributes/colors/indicators)
-     * instead of creating a blank one. Always copies within the record currently being previewed,
-     * per `resolveClickPosition`'s own validation.
+     * Tells every open preview whether there is something copied to paste, so its Actions button
+     * is usable for Paste on a menu image too, where it has nothing else to offer with no selection.
+     */
+    static notifyCopiedElementsChanged(): void {
+        const canPaste = getCopiedElements() !== undefined;
+        for (const panel of RecordPreviewPanel.panels) {
+            panel.panel.webview.postMessage({ type: 'copiedElementsChanged', canPaste });
+        };
+    };
+
+    /**
+     * The Actions menu's "Paste" item, when something was copied: what it pastes, and from where.
+     */
+    private pasteOption(): vscode.QuickPickItem | undefined {
+        const copiedElements = getCopiedElements();
+        if (!copiedElements) {
+            return undefined;
+        };
+        const elements = copiedElements.elements;
+        const what = elements.length > 1 ? `${elements.length} elements`
+            : elements[0].kind === 'field' ? `field ${elements[0].name}`
+            : `constant ${elements[0].name}`;
+        return { label: '$(clippy) Paste', description: `${what}, copied from ${copiedElements.sourceRecord}` };
+    };
+
+    /**
+     * Puts the webview in its "click where the copied elements go" mode, with what they take on
+     * the screen from the group's top-left corner, so it can show them under the cursor.
+     */
+    private startPastePlacement(): void {
+        const elements = getCopiedElements()?.elements ?? [];
+        if (elements.length === 0) {
+            return;
+        };
+        const placed = placeElements(elements, 0, 0);
+        this.panel.webview.postMessage({
+            type: 'startPastePlacement',
+            count: elements.length,
+            spans: placed.flatMap(p => p.spans)
+        });
+    };
+
+    /**
+     * Keeps the selected fields/constants as the ones to paste (the Actions menu's "Copy"): their
+     * source lines as they are now, and the place they take on the screen as the preview shows it.
+     * @param lineIndices - Zero-based source line indices of the selected fields/constants
+     */
+    private copySelection(lineIndices: number[]): void {
+        const { editor } = checkForEditorAndDocument();
+        const recordInfo = this.lastRecordInfo;
+        if (!editor || !recordInfo) {
+            return;
+        };
+
+        // A field shown on several lines (CNTFLD) or with its choices is drawn as several items.
+        // Hidden-by-indicator elements can be selected too while the preview's "Hidden" toggle is on.
+        const itemsByLine = new Map<number, PreviewItem[]>();
+        for (const item of [...this.lastItems, ...this.lastHiddenItems]) {
+            if (!item.isInteractive || item.isBackground || !lineIndices.includes(item.lineIndex)) {
+                continue;
+            };
+            itemsByLine.set(item.lineIndex, [...(itemsByLine.get(item.lineIndex) ?? []), item]);
+        };
+
+        const elements: CopiedElement[] = [];
+        for (const [lineIndex, items] of itemsByLine) {
+            const source = readElementLines(editor.document, recordInfo, lineIndex);
+            if (!source) {
+                continue;
+            };
+            const spans = items.map(item => ({
+                row: item.row - item.rowOffset,
+                col: item.col - item.colOffset,
+                width: Math.max(item.length, item.text.length, 1)
+            }));
+            const anchor = spans.reduce((first, span) =>
+                span.row < first.row || (span.row === first.row && span.col < first.col) ? span : first);
+            const kind = items[0].kind;
+            elements.push({
+                kind,
+                name: kind === 'field' ? items[0].name : `'${items[0].text}'`,
+                lines: source.lines,
+                elementLine: source.elementLine,
+                row: anchor.row,
+                col: anchor.col,
+                spans
+            });
+        };
+        if (elements.length === 0) {
+            return;
+        };
+
+        setCopiedElements({ sourceRecord: this.recordName, elements });
+        RecordPreviewPanel.notifyCopiedElementsChanged();
+        const what = elements.length > 1 ? `${elements.length} elements copied`
+            : `${elements[0].kind === 'field' ? 'Field' : 'Constant'} ${elements[0].name} copied`;
+        vscode.window.showInformationMessage(`${what}. To place them, use "Paste" in the Actions of any preview, then click where they go.`);
+    };
+
+    /**
+     * Pastes the copied fields/constants into this preview's record, with the group's top-left
+     * corner where the preview was clicked. Every element keeps its place in the group. Nothing is
+     * pasted when one of them would be out of the record's screen area or over an element already
+     * there (also one hidden by its indicators). A field keeps its name when the record doesn't have
+     * it, and is named FIELD, FIELD2... otherwise. All the elements go in at the end of the record,
+     * in one edit (one undo).
      * @param screenRow - Row clicked, in screen/canvas coordinates
      * @param screenCol - Column clicked, in screen/canvas coordinates
      */
-    private async copyElementAt(screenRow: number, screenCol: number): Promise<void> {
-        const sourceNode = this.pendingCopySource;
-        this.pendingCopySource = undefined;
-        if (!sourceNode) {
-            return;
-        };
-
+    private async pasteElementsAt(screenRow: number, screenCol: number): Promise<void> {
+        const copiedElements = getCopiedElements();
+        const geometry = this.resolveActiveGeometry();
         const { editor } = checkForEditorAndDocument();
-        if (!editor) {
+        if (!copiedElements || !geometry || !editor || !this.isForCurrentDocument()) {
+            return;
+        };
+        const { recordInfo, size, rowOffset, colOffset, minDetailRow } = geometry;
+        const placed = placeElements(copiedElements.elements, screenRow - rowOffset, screenCol - colOffset);
+        const what = placed.length > 1 ? 'the copied elements' : `the copied ${placed[0].element.kind}`;
+
+        const spans = placed.flatMap(p => p.spans);
+        if (spans.some(s => s.row < 1 || s.row > size.rows || s.col < 1 || s.col + s.width - 1 > size.cols)) {
+            vscode.window.showWarningMessage(
+                `Cannot paste ${what} there: they don't fit in record '${this.recordName}' (rows 1-${size.rows}, columns 1-${size.cols}).`
+            );
+            return;
+        };
+        if (minDetailRow !== null && spans.some(s => s.row + rowOffset < minDetailRow)) {
+            vscode.window.showWarningMessage(
+                `Cannot paste ${what} there: the rows above ${minDetailRow - rowOffset} are taken by the subfile header.`
+            );
+            return;
+        };
+        const refusal = this.menuPlacementRefusalFor(placed.map(p => ({ row: p.row, col: p.col })));
+        if (refusal) {
+            vscode.window.showWarningMessage(refusal);
             return;
         };
 
-        const kind = sourceNode.ddsElement.kind === 'field' ? 'field' : 'constant';
-        const position = this.resolveClickPosition(screenRow, screenCol, kind);
-        if (!position) {
+        const existing = [...this.lastItems, ...this.lastHiddenItems].filter(item => !item.isBackground);
+        for (const item of existing) {
+            const itemSpan = { row: item.row - item.rowOffset, col: item.col - item.colOffset, width: Math.max(item.length, item.text.length, 1) };
+            if (spans.some(s => spansOverlap(s, itemSpan))) {
+                const name = item.kind === 'field' ? `field ${item.name}` : `constant '${item.text}'`;
+                vscode.window.showWarningMessage(`Cannot paste ${what} there: the place is not free (${name} is there).`);
+                return;
+            };
+        };
+
+        // A field keeps its name when the record doesn't have it
+        const takenNames = new Set(recordInfo.fields.map(f => f.name.toUpperCase()));
+        const renamed: string[] = [];
+        const blocks = [...placed]
+            .sort((a, b) => a.row - b.row || a.col - b.col)
+            .map(p => {
+                if (p.element.kind !== 'field') {
+                    return pastedLines(p.element, p.row, p.col);
+                };
+                const name = pastedFieldName(p.element.name.toUpperCase(), n => takenNames.has(n));
+                takenNames.add(name);
+                if (name !== p.element.name.toUpperCase()) {
+                    renamed.push(`${p.element.name} as ${name}`);
+                };
+                return pastedLines(p.element, p.row, p.col, name);
+            });
+
+        if (!(await insertPastedElements(editor, this.recordName, blocks))) {
+            vscode.window.showErrorMessage(`Could not paste ${what}.`);
             return;
         };
-
-        if (kind === 'field') {
-            await copyFieldToPosition(editor, sourceNode, this.recordName, position.row, position.col);
-        } else {
-            await copyConstantToPosition(editor, sourceNode, this.recordName, position.row, position.col);
-        };
-
         this.forceReparse(editor.document);
+
+        if (renamed.length > 0) {
+            vscode.window.showInformationMessage(
+                `Record '${this.recordName}' already has ${renamed.length > 1 ? 'some of these fields' : 'that field'}: pasted ${renamed.join(', ')}.`
+            );
+        };
     };
 
     /**
