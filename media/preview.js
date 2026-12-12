@@ -120,10 +120,18 @@ let currentElementHandleRectLeft = null;
 let selectedLineIndices = new Set();
 // True while previewing a menu image, which has no record actions
 let isMenuImage = false;
+// True when there are copied elements to paste (see "Copy"/"Paste" in Actions)
+let canPaste = false;
 // Set by a Ctrl+click toggle (see the canvas 'mousedown' handler), cleared by the next mousedown.
 let suppressNextContextMenu = false;
 let currentRecordName = null;
-let placingKind = null; // null | 'constant' | 'field'
+let placingKind = null; // null | 'constant' | 'field' | 'paste'
+// While pasting: how many elements are being placed (for the canvas tooltip), what they take on
+// the screen from the group's top-left corner ({ row, col, width }, from 0), and the cell under
+// the cursor, where that corner would go.
+let pasteCount = 0;
+let pasteSpans = [];
+let pasteHover = null;
 let showGridDots = false;
 let areaSelectMode = false;
 let showHidden = false;
@@ -749,7 +757,61 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
         ctx.restore();
     }
 
+    drawPasteOutline();
     updateSelectionBar();
+}
+
+/**
+ * Whether the copied elements fit with their top-left corner at a cell: inside the record (or its
+ * window), below a subfile's header, off a menu's reserved rows, and over no element of the record
+ * (also one hidden by its indicators). The extension checks again when pasting.
+ */
+function pasteFits(hover) {
+    let minRow = 1, maxRow = currentSize.rows, minCol = 1, maxCol = currentSize.cols;
+    if (currentWindowFrame) {
+        minRow = currentWindowFrame.row;
+        maxRow = currentWindowFrame.row + currentWindowFrame.rows - 1;
+        minCol = currentWindowFrame.col;
+        maxCol = currentWindowFrame.col + currentWindowFrame.cols - 1;
+    }
+    if (minDetailRow !== null) {
+        minRow = Math.max(minRow, minDetailRow);
+    }
+    const existing = [...currentItems, ...currentHiddenItems].filter(item => !item.isBackground);
+    return pasteSpans.every(span => {
+        const row = hover.row + span.row;
+        const col = hover.col + span.col;
+        if (row < minRow || row > maxRow || col < minCol || col + span.width - 1 > maxCol) {
+            return false;
+        }
+        if (typeof menuTextLastRow === 'number' && (row > menuTextLastRow || (row === 1 && col === 1))) {
+            return false;
+        }
+        return !existing.some(item => {
+            const width = Math.max(item.length, item.text.length, 1);
+            return item.row === row && item.col < col + span.width && col < item.col + width;
+        });
+    });
+}
+
+/** While pasting, what the copied elements take, under the cursor: red where they don't fit. */
+function drawPasteOutline() {
+    if (placingKind !== 'paste' || !pasteHover) {
+        return;
+    }
+    const fits = pasteFits(pasteHover);
+    ctx.save();
+    ctx.fillStyle = fits ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 80, 80, 0.18)';
+    ctx.strokeStyle = fits ? '#ffffff' : '#ff5050';
+    ctx.setLineDash([3, 2]);
+    for (const span of pasteSpans) {
+        const x = (pasteHover.col + span.col - 1) * CHAR_W;
+        const y = (pasteHover.row + span.row - 1) * CHAR_H;
+        const w = span.width * CHAR_W;
+        ctx.fillRect(x, y, w, CHAR_H);
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, CHAR_H - 1);
+    }
+    ctx.restore();
 }
 
 // Selected field/constant's actions live in the toolbar strip, not floating over the canvas:
@@ -809,7 +871,8 @@ function updateSelectionBar() {
     // button row never changes shape as the selection changes.
     // With nothing selected, Actions offers the record's own actions (not on a menu image).
     selectionCenterBtn.disabled = !hasSelection || multi;
-    selectionMenuBtn.disabled = !hasSelection && isMenuImage;
+    // On a menu image it's only for Paste then.
+    selectionMenuBtn.disabled = !hasSelection && isMenuImage && !canPaste;
 }
 
 setInterval(() => {
@@ -1040,11 +1103,15 @@ function cancelGestures() {
 
 function setPlacingKind(kind) {
     placingKind = kind;
+    if (kind !== 'paste' && pasteHover) {
+        pasteHover = null;
+        draw(currentSize, currentItems, currentBackgroundItems, currentWindowFrame, currentWindowTitles, currentOuterFrame);
+    }
     addConstantBtn.classList.toggle('active', placingKind === 'constant');
     addFieldBtn.classList.toggle('active', placingKind === 'field');
     canvas.style.cursor = placingKind ? 'crosshair' : '';
-    canvas.title = placingKind === 'copy-field' ? 'Click a point in the screen to place the copy of the field'
-        : placingKind === 'copy-constant' ? 'Click a point in the screen to place the copy of the constant'
+    canvas.title = placingKind === 'paste'
+        ? (pasteCount > 1 ? 'Click where the top-left corner of the copied elements goes' : 'Click where the copied element goes')
         : placingKind ? ('Click a point in the screen to place the new ' + placingKind) : '';
 }
 
@@ -1184,7 +1251,7 @@ canvas.addEventListener('mousedown', (ev) => {
         const { row, col } = cellAt(ev);
         const messageType = placingKind === 'field' ? 'addFieldAt'
             : placingKind === 'constant' ? 'addConstantAt'
-            : 'copyElementAt';
+            : 'pasteElementsAt';
         vscode.postMessage({ type: messageType, row, col });
         setPlacingKind(null);
         return;
@@ -1392,6 +1459,15 @@ document.addEventListener('mouseleave', () => {
 window.addEventListener('mousemove', (ev) => {
     if (placingKind) {
         canvas.style.cursor = 'crosshair';
+        if (placingKind === 'paste') {
+            const rect = canvas.getBoundingClientRect();
+            const inside = ev.clientX >= rect.left && ev.clientX < rect.right && ev.clientY >= rect.top && ev.clientY < rect.bottom;
+            const hover = inside ? cellAt(ev) : null;
+            if (hover?.row !== pasteHover?.row || hover?.col !== pasteHover?.col) {
+                pasteHover = hover;
+                draw(currentSize, currentItems, currentBackgroundItems, currentWindowFrame, currentWindowTitles, currentOuterFrame);
+            }
+        }
         return;
     }
 
@@ -1847,6 +1923,7 @@ window.addEventListener('message', (event) => {
         formatBar.style.display = (availableFormats.length > 0 && !message.isMenu) ? 'inline-flex' : 'none';
         addFieldBtn.style.display = message.isMenu ? 'none' : '';
         isMenuImage = Boolean(message.isMenu);
+        canPaste = Boolean(message.canPaste);
         menuTextLastRow = typeof message.menuTextLastRow === 'number' ? message.menuTextLastRow : null;
         menuCommandsBtn.style.display = message.isMenu ? '' : 'none';
         compileMenuBtn.style.display = message.isMenu ? '' : 'none';
@@ -1931,14 +2008,17 @@ window.addEventListener('message', (event) => {
             .map(line => message.lines[line])
             .filter(line => typeof line === 'number'));
         cancelGestures();
-        if (placingKind === 'copy-field' || placingKind === 'copy-constant') {
-            setPlacingKind(null);
-        }
     } else if (message.type === 'selectLine') {
         selectedLineIndices = new Set([message.lineIndex]);
         draw(currentSize, currentItems, currentBackgroundItems, currentWindowFrame, currentWindowTitles, currentOuterFrame);
-    } else if (message.type === 'startCopyPlacement') {
-        setPlacingKind(message.kind === 'field' ? 'copy-field' : 'copy-constant');
+    } else if (message.type === 'startPastePlacement') {
+        pasteCount = message.count || 0;
+        pasteSpans = Array.isArray(message.spans) ? message.spans : [];
+        pasteHover = null;
+        setPlacingKind('paste');
+    } else if (message.type === 'copiedElementsChanged') {
+        canPaste = Boolean(message.canPaste);
+        updateSelectionBar();
     } else if (message.type === 'focusModeChanged') {
         focusModeBtn.textContent = message.active ? '🗗 Show code' : '🗖 Focus';
         focusModeBtn.classList.toggle('active', message.active);

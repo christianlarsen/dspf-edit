@@ -33,7 +33,8 @@ A numeric field can have up to 63 digits.
     A selection field or push buttons (`SNGCHCFLD`, `MLTCHCFLD`, `PSHBTNFLD`) must be input-capable, so output isn't offered for them. A field with `DFT` that becomes output or input/output also needs `OVRDTA` on the field and `PUTOVR` on the record; a warning says so.
 - **Rename** — change a field's name. Like **Edit Field**'s **Name**, it changes the field's own line; a name already used by another field of the record is refused.
 - **Remove field** — delete it from the record.
-- **Copy Field** — duplicate it, to the same record or a different one.
+
+To copy fields, select them in the [Screen Preview](/dspf-edit/guides/screen-preview/#copying-and-pasting-elements) and use **Copy** and **Paste** in **⋮ Actions**.
 
 ## Hidden fields
 
@@ -42,7 +43,7 @@ Hidden fields (`H`) are never displayed and have no position, so they don't show
 Each field shows its definition (`10A`, `4S 0`, or *Referenced*) and its keywords. A field the record's keywords name as a parameter, such as the fields of `RTNCSRLOC(&RCD &FLD)`, also says which keyword uses it.
 
 - **Add Hidden Field...** asks for the name and the kind: alphanumeric, numeric, referenced (from the `REF` file, another file or this source), or another data type (date, time, timestamp...). No position is asked.
-- Picking a field offers **Edit Field...** (name, kind and size), **Copy...** and **Remove...**, the same commands as the tree's right-click. The pencil and trash on each row go straight to **Edit Field...** and **Remove...**.
+- Picking a field offers **Edit Field...** (name, kind and size), **Copy...** (to this record or another one, with a new name) and **Remove...**. The pencil and trash on each row go straight to **Edit Field...** and **Remove...**.
 
 After each change the list comes back, refreshed, until it's closed with `Escape`.
 

@@ -6,11 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 ### Added
 - **Hidden Fields...**: a window listing a record's hidden fields (`H`), with their definitions and keywords, and which record keywords use them (e.g. `RTNCSRLOC`). **Add Hidden Field...** asks for the name and kind (alphanumeric, numeric, referenced, or another data type), and picking a field offers **Edit Field...**, **Copy...** and **Remove...**, with a pencil and a trash on each row to edit or remove it straight away; the list comes back after each one until `Escape`. Open it by right-clicking a record in the tree, or from the preview's **⋮ Actions** with nothing selected, which now shows the record's own actions.
+- Preview: **Copy** and **Paste** of fields and constants, in **⋮ Actions**. **Copy** keeps the selected elements, one or several. **Paste** is in the **⋮ Actions** of any preview, with or without a selection, so they can go into the same record, another record open in another tab, or another source. After choosing it, click where they go: they keep their layout, with the top-left corner of the group where you click, and while the mouse moves what they take follows it, in red where they don't fit. Nothing is pasted when one would be outside the record or its window, on a subfile header's rows or a menu's reserved rows, or over an element already there (also one hidden by its indicators). A field keeps its name when the record doesn't have it, and is named `FIELD`, `FIELD2`... otherwise. Indicators, colors, attributes and keywords are copied too, and everything pasted is undone at once. What was copied can be pasted again until something else is copied.
 
 ### Changed
 - A new hidden field (from **New Field**, **Hidden Fields...** or a copy) goes after the hidden fields at the top of the record, or right after the record's keywords (right after its name when it has none), instead of at the end of the record.
 - **Sort Elements** puts the hidden fields first in alphabetical order, followed by message and program-to-system fields in the order they had. It no longer lists every element it is going to sort.
 - **Edit Field** switching a hidden field's kind writes `S` for numeric and `A` for alphanumeric, the way a new hidden field is written.
+
+### Removed
+- **Copy Field** and **Copy Constant** in the tree's right-click menu: fields and constants are copied in the preview, with **Copy** and **Paste**. A hidden field is still copied from the **Hidden Fields...** window, to its record or another one, with a new name. The preview's previous **Copy...**, for one element and in the same record only, is replaced by the new **Copy**.
 
 ## [1.24.0] - 2026-12-11
 ### Added

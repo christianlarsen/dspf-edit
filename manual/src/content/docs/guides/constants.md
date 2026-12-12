@@ -13,7 +13,8 @@ Right-click a record and choose **New Constant**, or click **+ Constant** in the
 
 - **Edit Constant** — change the constant's text.
 - **Remove constant** — delete it from the record.
-- **Copy Constant** — duplicate it, to the same record or a different one.
+
+To copy constants, select them in the [Screen Preview](/dspf-edit/guides/screen-preview/#copying-and-pasting-elements) and use **Copy** and **Paste** in **⋮ Actions**.
 
 ## Position
 

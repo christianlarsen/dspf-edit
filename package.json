@@ -267,11 +267,7 @@
       },
       {
         "command": "dspf-edit.copy-field",
-        "title": "Copy Field"
-      },
-      {
-        "command": "dspf-edit.copy-constant",
-        "title": "Copy Constant"
+        "title": "Copy Hidden Field"
       },
       {
         "command": "dspf-edit.resolve-referenced-field",
@@ -597,16 +593,6 @@
           "command": "dspf-edit.fill-constant",
           "when": "view == dspf-edit.schema-view && viewItem == constant",
           "group": "fields_constants_navigation4@0"
-        },
-        {
-          "command": "dspf-edit.copy-field",
-          "when": "view == dspf-edit.schema-view && viewItem =~ /\\bfield\\b/",
-          "group": "fields_constants_navigation1@2"
-        },
-        {
-          "command": "dspf-edit.copy-constant",
-          "when": "view == dspf-edit.schema-view && viewItem == constant",
-          "group": "fields_constants_navigation1@2"
         },
         {
           "command": "dspf-edit.remove-element",

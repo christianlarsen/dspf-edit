@@ -48,7 +48,7 @@ Click **+ Field** or **+ Constant**, then click a point on the screen to place t
 
 Select a field or constant — or several, with `Ctrl`/`Cmd`+click or with [a rectangle](#selecting-with-a-rectangle) — to get a **⋮ Actions** menu:
 
-- **Add color/attribute**, **Copy**, or **Delete** — applied to every selected element at once when multiple are selected.
+- **Add color/attribute**, **Copy**, or **Delete** — applied to every selected element at once when multiple are selected. See [Copying and pasting elements](#copying-and-pasting-elements) for **Copy**.
 - With **more than one** selected, **Align...** lines them up — see [Aligning a selection](#aligning-a-selection) below.
 - With a **single** one selected, **Copy Format...** copies its colors, attributes, indicators and/or number editing; then **Paste Format of NAME** applies them to the selection, one element or several — see [Copying the format of an element](/dspf-edit/guides/colors-attributes/#copying-the-format-of-an-element).
 - A **single** selected field or constant additionally gets **Edit Field...** (the same menu as the tree's **Edit field**: name, kind, size and usage) / **Edit Text...**, **Indicators...**, and (for fields) **Validity Checks...**, **Keying Options...**, **Split Into Lines...**, **Editing Keywords...**, and **Error Messages...** — the same commands available from the tree's context menu, so most of what you'd do from the tree is also reachable straight from the preview.
@@ -63,7 +63,24 @@ Right-clicking a field or constant opens this same **⋮ Actions** menu directly
 
 ### Record actions
 
-With nothing selected, **⋮ Actions** offers the actions of the record itself: **Hidden Fields...** lists its hidden fields (`H`), which have no position and so don't show on the screen, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields). On a menu image, **⋮ Actions** needs a selection.
+With nothing selected, **⋮ Actions** offers the actions of the record itself: **Hidden Fields...** lists its hidden fields (`H`), which have no position and so don't show on the screen, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields). It also offers **Paste** when something was copied. On a menu image, with nothing selected, **⋮ Actions** only offers **Paste**.
+
+### Copying and pasting elements
+
+**Copy**, in **⋮ Actions**, keeps the selected fields and constants, one or several, to paste them elsewhere: in the same record, in another record open in [another preview](#several-previews-at-once), or in another source.
+
+1. Select the elements and choose **Copy**.
+2. In the preview where they go, open **⋮ Actions**, with or without a selection, and choose **Paste**. It says what was copied and from which record.
+3. Click where they go. The elements keep their layout, and the top-left corner of the group goes where you click. While you move the mouse, what they take on the screen follows it, in red where they don't fit.
+
+Nothing is pasted, and a message says why, when one of the elements would be outside the record or its window, on the rows of a subfile's header, on the rows a menu keeps for itself, or over an element already there, also one hidden by its indicators. `Escape` cancels.
+
+- Each element keeps its indicators, colors, attributes and keywords. A relative position ("+n") becomes a fixed one.
+- A field keeps its name if the record doesn't have it. Otherwise it's named `FIELD`, `FIELD2`, `FIELD3`... and a message lists the fields that got a new name.
+- The elements go at the end of the record, in one change, so a single undo takes them all away.
+- What was copied stays available until you copy something else, so you can paste it as many times as needed. It's what the elements were when you copied them, even if they change afterwards.
+
+Elements in an overlay can't be copied, and nothing is pasted into one: **Paste** always goes into the preview's own record. Hidden fields (`H`) are copied from the [Hidden Fields](/dspf-edit/guides/fields/#hidden-fields) window.
 
 ### Selecting with a rectangle
 
@@ -164,7 +181,7 @@ Every preview works the same way, and all of them edit the same source, so a cha
 - Clicking an element in a preview takes the source and the tree to it. The other previews don't change.
 - Each preview has its own selection, overlays and display format. The selection stays on the same elements when lines are added or removed above them, wherever that's done. The indicators that are on belong to the record, so they're the same in all its previews.
 - A command run from the tree that depends on the display size (a file with more than one `DSPSIZ` format) uses the one of the preview last shown or clicked.
-- A **Copy...** waiting for a click to place the copy is canceled if lines are added or removed in the meantime.
+- What is copied with **Copy** can be pasted in any of them. See [Copying and pasting elements](#copying-and-pasting-elements).
 
 ## Working with another source
 

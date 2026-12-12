@@ -44,7 +44,6 @@ Each record node shows its own record-level attributes, and lists its constants 
 Each constant shows its text, position (row/column), indicators, and attributes. Right-click a constant for:
 
 - **Edit constant.**
-- **Copy constant** — to the same record or a different one.
 - **Remove constant.**
 - **Center constant on screen.**
 - **Change position** — absolute, or relative to an existing constant.
@@ -59,7 +58,6 @@ Each field shows its name, length, type, position (row/column), and flags such a
 Right-click a field for:
 
 - **Edit field** — name, size, kind and usage. See [Fields](/dspf-edit/guides/fields/#edit--rename--remove).
-- **Copy field** — to the same record or a different one.
 - **Remove field.**
 - **Center field on screen.**
 - **Change position** — absolute, or relative to an existing constant/field.
