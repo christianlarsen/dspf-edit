@@ -19,6 +19,8 @@ The setting is remembered, and the checkbox in the Configuration panel follows `
 
 ## What it shows
 
+![The column ruler above the line being edited](/dspf-edit/screenshots/ui-column-ruler.png)
+
 On the line the cursor is on:
 
 - Above it, the DDS format line, positions 1 to 80:

@@ -9,6 +9,10 @@ Fields and constants can carry display attributes — color and `DSPATR`-style f
 
 Right-click a field or constant and choose **Colors** or **Attributes**. From the [Screen Preview](/dspf-edit/guides/screen-preview/), the same actions are available from the **⋮ Actions** menu on a selection — including a multi-selection, so you can apply a color or attribute to several elements at once.
 
+![Choosing the colors of a field](/dspf-edit/screenshots/ui-colors.png)
+
+![The display attributes of a field, with the indicators that condition each one](/dspf-edit/screenshots/ui-attributes.png)
+
 ## Managing the attributes and colors of an element
 
 For a single field or constant, **Attributes** and **Colors** open one window that lists every attribute or color, each with a checkbox. The ones the element already has are checked, with the indicators that condition them. An element can have several colors, each applying under its own indicators.

@@ -11,6 +11,8 @@ Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [S
 
 The preview shows all `SFLPAG` rows for the subfile (in several columns for a [horizontal subfile](#subfile-columns-sfllin)), and pairs the subfile detail record with its `SFLCTL` header record so both preview together as they'd actually appear on screen. The other half appears checked and locked in the [Overlay](/dspf-edit/guides/screen-preview/#overlay) list, and checking a subfile record as an overlay brings its other half too.
 
+![A subfile control record with its 14 detail rows (Page rows in the toolbar) and a footer overlaid](/dspf-edit/screenshots/preview-subfile.png)
+
 To preview one half without the other (for example, a header with a "no records" format instead of its detail rows), turn off **Show a subfile's detail and control records together** in the **⚙ Configuration** panel — see [Configuration](/dspf-edit/guides/configuration/#preview-overlay).
 
 ## Jumping between header and detail
@@ -45,6 +47,8 @@ With several display sizes, each size is checked with its own `SFLPAG`/`SFLSIZ`,
 
 Right-click a `SFLCTL` record and choose **Subfile Drop/Fold** for a summary menu listing `SFLDROP` and `SFLFOLD`, each showing its current command key (and any conditioning indicator) or "(not set)" — same menu style as [Editing Keywords](/dspf-edit/guides/fields/#editing-keywords). Pick a row (or its change button) to assign it to a `CAnn`/`CFnn` key, optionally conditioned by an indicator, or use its own remove button to take it off entirely.
 
+![Setting SFLDROP or SFLFOLD on a subfile control record](/dspf-edit/screenshots/ui-subfile-fold.png)
+
 ## Subfile columns (SFLLIN)
 
 `SFLLIN(spaces)` on the `SFLCTL` record makes it a horizontal subfile: its records are shown in several columns, `spaces` positions apart (attribute bytes included). They fill each column top to bottom before going on to the next one:
@@ -73,6 +77,8 @@ The window works like [Error messages](/dspf-edit/guides/fields/#error-messages)
 A record can have several; when more than one is selected, the first one shows.
 
 ## Subfile end (SFLEND)
+
+![Changing how the subfile end shows, or its indicators](/dspf-edit/screenshots/ui-subfile-end.png)
 
 Right-click a `SFLCTL` record and choose **Subfile End** to manage `SFLEND`, which shows the user that there are more records:
 

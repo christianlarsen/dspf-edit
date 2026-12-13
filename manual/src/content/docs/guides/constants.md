@@ -9,10 +9,14 @@ Constants are shown under their record in the [Schema Tree](/dspf-edit/guides/sc
 
 Right-click a record and choose **New Constant**, or click **+ Constant** in the [Screen Preview](/dspf-edit/guides/screen-preview/) toolbar and click a point on the screen to place it there.
 
+![Adding a constant to a record](/dspf-edit/screenshots/ui-add-constant.png)
+
 ## Edit / Remove
 
 - **Edit Constant** — change the constant's text.
 - **Remove constant** — delete it from the record.
+
+![Changing the text of a constant](/dspf-edit/screenshots/ui-edit-constant.png)
 
 To copy constants, select them in the [Screen Preview](/dspf-edit/guides/screen-preview/#copying-and-pasting-elements) and use **Copy** and **Paste** in **⋮ Actions**.
 

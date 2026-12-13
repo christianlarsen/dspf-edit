@@ -77,6 +77,8 @@ The comment is how the system finds it, so DSPF-edit takes care of it:
 
 ## The preview of a menu
 
+![The preview of a menu: its options, and the command line the created menu shows at the bottom](/dspf-edit/screenshots/ui-menu-preview.png)
+
 ### The command line
 
 At the bottom of the display, the created menu shows a command line, `===>`, and the preview draws it there. It isn't in the source: it comes from two parameters of `CRTMNU`, chosen in the preview's toolbar:
@@ -103,6 +105,8 @@ Hover an option number in the preview (`1.`, `10.`, or a constant like `90. Sign
 ## Menu Commands
 
 The **Menu Commands** panel is where each option's command is set, like STRSDA's **F10=Work with commands**. Open it with the **☰ Commands** button in the preview's toolbar, or by right-clicking the menu's record or the **Menu** node in the tree and choosing **Menu Commands**.
+
+![The Menu Commands panel: the command each option runs](/dspf-edit/screenshots/ui-menu-commands.png)
 
 It lists the options that have a command or that the menu shows. Check **Show all options (01-99)** to see every one.
 

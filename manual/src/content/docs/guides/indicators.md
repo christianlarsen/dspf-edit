@@ -9,6 +9,8 @@ Fields, constants, and attributes can be conditioned by response/status indicato
 
 Right-click a field, constant, or attribute and choose **Indicators** (or the equivalent **Add / Remove / Change indicators** entry) to add a condition, change an existing one, or remove it.
 
+![The Indicators window of a constant: its conditions, and adding an OR condition](/dspf-edit/screenshots/ui-indicators.png)
+
 ## Entering indicators
 
 Indicators are entered one at a time, each in its own box: `50`, or `N50` for *not* 50. The `N` can be typed in lowercase (`n50`), and a single digit is read as two (`5` is `05`).
@@ -43,5 +45,7 @@ When it's clear what was meant (the indicators are right, only in the wrong colu
 ## Simulating indicators in the preview
 
 The [Screen Preview](/dspf-edit/guides/screen-preview/)'s **Indicators** toggle lets you turn indicators on/off and see which fields, constants, and attributes become visible or hidden — without compiling or connecting to a 5250 session. This setting persists when switching which record is being previewed in the same panel, and each record keeps its own indicators. Combinations you look at often can be saved with a name and applied again with one click — see [Saved indicator sets](/dspf-edit/guides/screen-preview/#saved-indicator-sets).
+
+![Indicator 50 turned on in the preview: the Stock field and F5=Confirm appear](/dspf-edit/screenshots/preview-indicators.png)
 
 The preview's **◌ Hidden** toggle shows the fields and constants hidden by their indicators as dotted outlines, and hovering one shows the condition it needs — see [Showing hidden elements](/dspf-edit/guides/screen-preview/#showing-hidden-elements).

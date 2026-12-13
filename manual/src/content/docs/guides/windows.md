@@ -46,6 +46,8 @@ To change an existing window, use **Change Window Position** (see below) or **Ch
 
 **Change Window Position** moves a window without changing its size. Right-click the window record in the tree, or open the window's "⋮" menu in the preview and choose **Change Position...**. The list's title shows where the window is now:
 
+![The ways a window can be positioned](/dspf-edit/screenshots/ui-window-position.png)
+
 - **CENTERED**: in the middle of the screen.
 - **BOTTOM_CENTERED**: centered horizontally, at the bottom.
 - **FIXED**: at the line and position you type. A window can't start on line 1 and position 1 at the same time.
@@ -58,6 +60,8 @@ On a record shown in another record's window (`WINDOW(record-name)`), the tree c
 
 ## Title
 
+![A window with a centered WDWTITLE and a blue reverse-image WDWBORDER, over the records behind it](/dspf-edit/screenshots/preview-window-title-border.png)
+
 - If the window has a `WDWTITLE`, it's shown in the preview. A window can have one title on the top border and another on the bottom border (`*BOTTOM`), and both are shown. When more than one `WDWTITLE` targets the same border, their parameters are combined, and the first one wins if a parameter is repeated.
 - Right-click the record in the tree and choose **Change Window Title**, or click a title directly in the preview. A list shows the window's **Title (top)** and **Footer (bottom)**: select one, or its ✏️ button, to set or change it, and its 🗑️ button to remove it. The list opens again after each change; `Escape` closes it.
 - Setting one asks first where its text comes from:
@@ -67,6 +71,8 @@ On a record shown in another record's window (`WINDOW(record-name)`), the tree c
 - When a title stops using a field (removed, or changed to a text or another field), it asks whether to delete the field, since the program may still use it.
 - A title taken from a field is only known at run time, so the preview draws a dotted box in the border where it goes, as long as the field (at most the window's width). On a border of characters, the box covers them, as a real title would; on a reverse-image border, it's transparent, so the band of color shows through. Hovering it shows the field and how it's defined (`Title from field &TITULO (20A P)`), and clicking it opens **Change Window Title**.
 - When the record declares more than one display size, the command targets the size currently being worked on. When a border has more than one `WDWTITLE`, the command changes the first one in the source, the one whose parameters win.
+
+![The Change Window Title list: title on the top border and footer on the bottom border](/dspf-edit/screenshots/ui-window-title.png)
 
 ## Centering and aligning
 
@@ -99,6 +105,8 @@ Windows shared via `WINDOW(record-name)` — where one record references another
 ## Error messages on a window
 
 An active `ERRMSG()` on a window shows on the window's own reserved message line (its last content row) when the window doesn't specify `*NOMSGLIN`, matching real DDS behavior — instead of always appearing at the bottom of the physical screen like a non-window record's error message would.
+
+![An active ERRMSG on the window's own message line, with the field in reverse image](/dspf-edit/screenshots/preview-window-error-message.png)
 
 ## Windows and subfiles
 
