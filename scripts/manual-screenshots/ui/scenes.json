@@ -1,0 +1,330 @@
+[
+  {
+    "name": "ui-tree",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "crop": [
+      0.03,
+      0.05,
+      0.235,
+      0.7
+    ]
+  },
+  {
+    "name": "ui-edit-field",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "command": "edit-field",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-add-field",
+    "select": {
+      "record": "WINDOW03"
+    },
+    "command": "add-field",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.36
+    ]
+  },
+  {
+    "name": "ui-add-constant",
+    "select": {
+      "record": "WINDOW03"
+    },
+    "command": "add-constant",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.36
+    ]
+  },
+  {
+    "name": "ui-edit-constant",
+    "select": {
+      "record": "WINDOW03",
+      "element": "Article"
+    },
+    "command": "edit-constant",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-validity-checks",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "command": "add-validity-check",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-keying-options",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "command": "keying-options",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-error-messages",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSARTCODE"
+    },
+    "command": "add-error-message",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.55
+    ]
+  },
+  {
+    "name": "ui-editing-keywords",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "command": "add-editing-keywords",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-indicators",
+    "select": {
+      "record": "WINDOW03",
+      "element": "Stock"
+    },
+    "command": "add-indicators",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-attributes",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "command": "add-attribute",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-colors",
+    "select": {
+      "record": "WINDOW03",
+      "element": "WSNSTOCK"
+    },
+    "command": "add-color",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.62
+    ]
+  },
+  {
+    "name": "ui-command-keys",
+    "select": {
+      "record": "WINDOW03"
+    },
+    "command": "add-key",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-hidden-fields",
+    "select": {
+      "record": "SFLCTL02"
+    },
+    "command": "hidden-fields",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-new-record",
+    "select": {
+      "records": true
+    },
+    "command": "new-record",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.3
+    ]
+  },
+  {
+    "name": "ui-display-size",
+    "select": {
+      "file": true
+    },
+    "command": "add-display-size",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-window-position",
+    "select": {
+      "record": "WINDOW03"
+    },
+    "command": "window-position",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-window-title",
+    "select": {
+      "record": "WINDOW03"
+    },
+    "command": "window-title",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-subfile-fold",
+    "select": {
+      "record": "SFLCTL02"
+    },
+    "command": "add-sfldrop-sflfold",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-subfile-end",
+    "select": {
+      "record": "SFLCTL02"
+    },
+    "command": "subfile-end",
+    "crop": [
+      0,
+      0,
+      0.715,
+      0.42
+    ]
+  },
+  {
+    "name": "ui-column-ruler",
+    "select": {
+      "record": "DATA01"
+    },
+    "cursorLine": 13,
+    "command": "toggle-column-ruler",
+    "await": true,
+    "after": "toggle-column-ruler",
+    "crop": [
+      0.24,
+      0.27,
+      0.7,
+      0.47
+    ]
+  },
+  {
+    "name": "ui-configuration",
+    "command": "configure-preview-colors",
+    "await": true,
+    "closeEditor": true,
+    "crop": [
+      0.62,
+      0.05,
+      1,
+      0.97
+    ]
+  },
+  {
+    "name": "ui-menu-preview",
+    "file": "INVMENU.mnudds",
+    "select": {
+      "record": "INVMENU"
+    },
+    "preview": "INVMENU",
+    "narrowSource": 5,
+    "crop": [
+      0.415,
+      0.05,
+      0.915,
+      0.78
+    ]
+  },
+  {
+    "name": "ui-menu-commands",
+    "file": "INVMENU.mnudds",
+    "select": {
+      "record": "INVMENU"
+    },
+    "command": "menu-commands",
+    "await": true,
+    "closeEditor": true,
+    "crop": [
+      0.62,
+      0.05,
+      1,
+      0.73
+    ]
+  }
+]

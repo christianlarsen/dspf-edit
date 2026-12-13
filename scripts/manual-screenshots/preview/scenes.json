@@ -1,0 +1,146 @@
+[
+  {
+    "name": "preview-subfile",
+    "file": "testing05.dspf",
+    "record": "SFLCTL02",
+    "toExtension": [
+      {
+        "type": "setOverlay",
+        "recordName": "FOOTER02",
+        "checked": true
+      }
+    ]
+  },
+  {
+    "name": "preview-window-title-border",
+    "file": "testing05.dspf",
+    "record": "WINDOW03",
+    "toExtension": [
+      {
+        "type": "setOverlay",
+        "recordName": "SFLCTL02",
+        "checked": true
+      },
+      {
+        "type": "setOverlay",
+        "recordName": "FOOTER02",
+        "checked": true
+      }
+    ]
+  },
+  {
+    "name": "preview-indicators",
+    "file": "testing05.dspf",
+    "record": "WINDOW03",
+    "toExtension": [
+      {
+        "type": "setIndicatorsEnabled",
+        "enabled": true
+      },
+      {
+        "type": "toggleIndicator",
+        "number": 50
+      }
+    ]
+  },
+  {
+    "name": "preview-hidden-elements",
+    "file": "testing05.dspf",
+    "record": "WINDOW03",
+    "toExtension": [
+      {
+        "type": "setIndicatorsEnabled",
+        "enabled": true
+      }
+    ],
+    "inPage": [
+      {
+        "button": "hiddenBtn"
+      }
+    ]
+  },
+  {
+    "name": "preview-window-error-message",
+    "file": "testing05.dspf",
+    "record": "WINDOW03",
+    "toExtension": [
+      {
+        "type": "setOverlay",
+        "recordName": "SFLCTL02",
+        "checked": true
+      },
+      {
+        "type": "setIndicatorsEnabled",
+        "enabled": true
+      },
+      {
+        "type": "toggleIndicator",
+        "number": 50
+      },
+      {
+        "type": "toggleIndicator",
+        "number": 31
+      }
+    ]
+  },
+  {
+    "name": "preview-multiselect",
+    "file": "testing05.dspf",
+    "record": "DATA01",
+    "inPage": [
+      {
+        "click": "1. List"
+      },
+      {
+        "click": "2. Change",
+        "additive": true
+      },
+      {
+        "click": "9. End",
+        "additive": true
+      }
+    ]
+  },
+  {
+    "name": "preview-area-select",
+    "file": "testing05.dspf",
+    "record": "DATA01",
+    "inPage": [
+      {
+        "button": "areaSelectBtn"
+      },
+      {
+        "marquee": [
+          9,
+          18,
+          15,
+          52
+        ]
+      }
+    ]
+  },
+  {
+    "name": "preview-drag",
+    "file": "testing05.dspf",
+    "record": "DATA01",
+    "inPage": [
+      {
+        "drag": "WSOPTION",
+        "by": [
+          2,
+          6
+        ]
+      }
+    ]
+  },
+  {
+    "name": "preview-grid",
+    "file": "testing05.dspf",
+    "record": "DATA01",
+    "inPage": [
+      {
+        "button": "gridDotsBtn"
+      }
+    ]
+  }
+]

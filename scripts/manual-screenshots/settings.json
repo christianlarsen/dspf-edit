@@ -1,0 +1,16 @@
+{
+  "workbench.colorTheme": "Monokai",
+  "workbench.startupEditor": "none",
+  "workbench.tips.enabled": false,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "chat.disableAIFeatures": true,
+  "editor.minimap.enabled": false,
+  "window.restoreWindows": "none",
+  "workbench.layoutControl.enabled": false,
+  "update.mode": "none",
+  "telemetry.telemetryLevel": "off",
+  "git.openRepositoryInParentFolders": "never",
+  "git.enabled": false,
+  "extensions.ignoreRecommendations": true,
+  "window.newWindowDimensions": "maximized"
+}

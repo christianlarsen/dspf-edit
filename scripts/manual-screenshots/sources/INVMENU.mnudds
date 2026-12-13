@@ -1,0 +1,55 @@
+     A* Free-format menu: INVMENU
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3                  -
+     A                                             27 132 *DS4)
+     A                                      CHGINPDFT
+     A                                      INDARA
+     A                                      PRINT(*LIBL/QSYSPRT)
+     A          R INVMENU
+     A                                      DSPMOD(*DS3)
+     A                                      LOCK
+     A                                      SLNO(01)
+     A                                      CLRL(*ALL)
+     A                                      ALWROL
+     A                                      CF03
+     A                                      HELP
+     A                                      HOME
+     A                                      HLPRTN
+     A                                  1  2'INVMENU'
+     A                                      COLOR(BLU)
+     A                                  1 32'Inventory Menu'
+     A                                      DSPATR(HI)
+     A                                  1 73' DEMO '
+     A                                      DSPATR(RI)
+     A                                      COLOR(TRQ)
+     A                                  3  2'Select one of the following:'
+     A                                      COLOR(BLU)
+     A                                  5  7'1.'
+     A                                  5 10'Work with items'
+     A                                  6  7'2.'
+     A                                  6 10'Work with warehouses'
+     A                                  7  7'3.'
+     A                                  7 10'Stock inquiry'
+     A                                  8  7'4.'
+     A                                  8 10'Receive goods'
+     A                                  9  7'5.'
+     A                                  9 10'Transfer stock between warehouses'
+     A                                 10  7'6.'
+     A                                 10 10'Physical inventory'
+     A                                 11  7'7.'
+     A                                 11 10'Price lists'
+     A                                 12  7'8.'
+     A                                 12 10'Suppliers'
+     A                                  5 42'9.'
+     A                                  5 45'Purchase orders'
+     A                                  6 41'10.'
+     A                                  6 45'Inventory reports'
+     A                                  7 41'11.'
+     A                                  7 45'Next menu'
+     A                                  8 41'12.'
+     A                                  8 45'Previous menu'
+     A                                 16 41'90.'
+     A                                 16 45'Sign off'
+     A* CMDPROMPT  Do not delete this DDS specification.
+     A                                021  2'Selection or command              -
+     A                                          '

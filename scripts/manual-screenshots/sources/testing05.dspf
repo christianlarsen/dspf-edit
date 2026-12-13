@@ -1,0 +1,76 @@
+     A                                      CA03(03 'End of program')
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R DATA01    
+     A                                  2  2'Stock Management'
+     A                                      DSPATR(UL)
+     A                                  8 15'         O p t i o n s            -
+     A                                                       '                  
+     A                                      DSPATR(UL)
+     A                                 10 21'1. List of Articles'
+     A                                 14 21'9. End'
+     A                                 17 15'Enter option ....:'
+     A                                 23  2'F3=End of program'
+     A            WSOPTION       1Y 0B 17 34EDTCDE(Z)
+     A                                      VALUES(0 1 2 9)
+     A                                 11 21'2. Change Stock of an Article'
+     A          R SFLDET02                  SFL
+     A            WSDESCRIP     35      7 15      
+     A            WSARTCODE      5Y 0   7  4EDTCDE(1)
+     A            WSSTOCK        9Y 2   7 51EDTCDE(4)
+     A          R SFLCTL02                  SFLCTL(SFLDET02)
+     A                                      CA12(12 'Cancel')
+     A                                      SFLSIZ(0015)
+     A                                      SFLPAG(0014)
+     A                                      OVERLAY
+     A                                      RTNCSRLOC(&WSRECNAM &WSFLDNAM)
+     A                                      SFLCSRRRN(&WSFLRRN)
+     A N80                                  SFLDSP
+     A N80                                  SFLDSPCTL
+     A  80                                  SFLCLR
+     A N80                                  SFLEND(*MORE)
+     A            NRR            4S 0H
+     A            NBR            4S 0H
+     A            WSRECNAM      10A  H
+     A            WSFLDNAM      10A  H
+     A            WSFLRRN        5S 0H
+     A                                  2  2'Stock Management'
+     A                                      DSPATR(UL)
+     A                                  6  2'Article Code'
+     A                                      DSPATR(UL)
+     A                                  6 15' Description                      -
+     A                                       '                                  
+     A                                      DSPATR(UL)
+     A                                  6 51' Stock    '
+     A                                      DSPATR(UL)
+     A                                  2 33'List of Articles'
+     A          R FOOTER02  
+     A                                      OVERLAY
+     A                                 23  2'F3=End of Program'
+     A                                 23 21'F12=Cancel'
+     A            WSULTNRR01     4Y    22  3COLOR(WHT)
+     A                                 22  8'Articles.'
+     A                                      COLOR(WHT)
+     A            WSTSTOCK      10Y 2  22 50EDTWRD('        .  ')
+     A                                      COLOR(WHT)
+     A          R WINDOW03  
+     A                                      CA12(12 'Cancel')
+     A  50                                  CF05(05 'Confirm')
+     A                                      WINDOW(13 12 9 58)
+     A                                      WDWTITLE((*TEXT 'Change Stock of an-
+     A                                       Article') *CENTER)
+     A                                      WDWBORDER((*COLOR BLU) (*DSPATR RI)-
+     A                                       (*CHAR '        ')) 
+     A                                  2  2'Article ...:'
+     A            WSARTCODE      5Y 0B  2 15EDTCDE(Z)
+     A  31                                  ERRMSG('An article code must be ins-
+     A                                      erted.' 31)
+     A  32                                  ERRMSG('No article found with that -
+     A                                      article code.' 32)
+     A            WSDESCRIP     35      3 15
+     A  50                              5  2'Stock .....:'
+     A  50        WSNSTOCK       9Y 2B  5 15EDTCDE(4)
+     A N50                                  DSPATR(PR)
+     A                                  8  2'F3=End of program'
+     A  50                              8 21'F5=Confirm'
+     A                                  8 33'F12=Cancel'
+     A            FIELD          6Y 0   2 31EDTCDE(Y)
