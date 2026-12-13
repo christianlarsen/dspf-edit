@@ -9,6 +9,8 @@ Command keys (`CA01`-`CA24` / `CF01`-`CF24`, i.e. "command attention" and "comma
 
 Right-click the **File** node, or a **Record** node, and choose **Command Keys**. The window lists the keys it has, one row each, such as `F5 — CF05 'Refresh'`, with the indicators that make it active and its response indicator.
 
+![The Command Keys window of a record: each key with its indicators and response indicator](/dspf-edit/screenshots/ui-command-keys.png)
+
 - Select a row, or click its ✏️ button, to change the key: CA or CF, its response indicator and its text. It stays where it is, with its indicators.
 - The indicators button changes its indicators, with the same menu as [Indicators and Conditions](/dspf-edit/guides/indicators/): several indicators per condition, and OR'd conditions.
 - The 🗑️ button removes a key; the 🗑️ button in the title bar removes them all.

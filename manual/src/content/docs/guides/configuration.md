@@ -3,6 +3,8 @@ title: Configuration
 description: Numeric formatting, new window records, preview overlay, source editor and preview color settings.
 ---
 
+![The Configuration panel: preview colors and decimal format](/dspf-edit/screenshots/ui-configuration.png)
+
 ## Numeric (decimal) formatting
 
 The decimal point and thousands-separator convention used to preview `EDTCDE()`-edited numeric fields — for example `1,234.56` (US) versus `1.234,56` (European) — is configurable from the **⚙ Configuration** panel in the [Screen Preview](/dspf-edit/guides/screen-preview/).

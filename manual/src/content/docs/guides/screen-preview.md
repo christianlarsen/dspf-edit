@@ -26,9 +26,13 @@ A single, compact toolbar sits above the preview with:
 
 ![Screen Preview toolbar](/dspf-edit/screenshots/captura5.png)
 
+![The ⋅ Grid button on: a dot in every empty character cell](/dspf-edit/screenshots/preview-grid.png)
+
 ## Repositioning by drag
 
 Drag any field or constant directly on the preview to reposition it. The change is written back to the DDS source immediately.
+
+![Dragging a field to a new position in the preview](/dspf-edit/screenshots/preview-drag.png)
 
 A field or constant with a relative position (a "+n" Position, n positions after the end of the element before it, or a blank Line, on its row) gets a fixed position when moved: its Line and Position are written. To keep it relative, uncheck **Change relative positions to fixed ones when moving an element** in the [Configuration](/dspf-edit/guides/configuration/#moving-elements) panel. Then:
 
@@ -56,6 +60,8 @@ Select a field or constant — or several, with `Ctrl`/`Cmd`+click or with [a re
 ![Multi-select actions menu in the preview](/dspf-edit/screenshots/captura6.png)
 
 What is selected shows to the right of the **Indicators** toggle: how many elements, or, for a single one, its name, length and position. For a [referenced field](/dspf-edit/guides/referenced-fields/) it also says whether it's resolved, defined in the source (`referenced, defined here`: it takes nothing from the database field) or not resolved yet. A long text is cut short with `…`; hover it to see it whole.
+
+![Three constants selected with Ctrl/Cmd+click, and the count next to the toolbar](/dspf-edit/screenshots/preview-multiselect.png)
 
 With a selection active, pressing `Delete` or `Backspace` deletes it directly — same confirmation dialog as the menu's own **Delete**, without having to open the menu first.
 
@@ -85,6 +91,8 @@ Elements in an overlay can't be copied, and nothing is pasted into one: **Paste*
 ### Selecting with a rectangle
 
 Turn on **⬚ Area** in the toolbar to select several elements at once by dragging a rectangle over them. Every field and constant the rectangle touches is selected; it doesn't need to cover it whole. The selection updates while you drag.
+
+![Selecting several constants by dragging a rectangle with ⬚ Area on](/dspf-edit/screenshots/preview-area-select.png)
 
 - Hold `Ctrl`/`Cmd` while dragging to add the elements to the current selection instead of replacing it.
 - Press `Escape` while dragging to cancel and get back the selection you had.
@@ -140,6 +148,8 @@ Sets are kept for each record of each source, for you only, and nothing is writt
 ## Showing hidden elements
 
 Some fields and constants are in the record but not on the screen: the ones conditioned on indicators that are off, and the ones with an active `DSPATR(ND)`. Turn on **◌ Hidden** in the toolbar to see where they are. Each one shows as a dotted outline with its text faded, and turning **◌ Hidden** off again hides them.
+
+![◌ Hidden on: the elements conditioned on indicator 50, which is off, shown as dotted outlines](/dspf-edit/screenshots/preview-hidden-elements.png)
 
 - Hovering one says why it's hidden: the condition it shows on, as it reads in DDS (`shown on 61 N62`, with OR'd conditions joined by `or`), or `DSPATR(ND)`.
 - Which elements are hidden follows the [simulated indicators](#simulating-indicators). Turning on indicator 61 shows the elements conditioned on 61 normally, and hides the ones conditioned on `N61`. With the **Indicators** toggle off, every indicator counts as off.

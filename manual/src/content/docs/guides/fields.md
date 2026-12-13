@@ -9,6 +9,8 @@ Fields are shown under their record in the [Schema Tree](/dspf-edit/guides/schem
 
 Right-click a record and choose **New Field**, or click **+ Field** in the [Screen Preview](/dspf-edit/guides/screen-preview/) toolbar and click a point on the screen to place it there. Both use the same prompts to collect name, type, length, and position.
 
+![Adding a field to a record: the first prompt asks for its name](/dspf-edit/screenshots/ui-add-field.png)
+
 The field kind list offers:
 
 - The common alphanumeric and numeric fields: output, input/output, and input.
@@ -22,6 +24,8 @@ The field kind list offers:
 A numeric field can have up to 63 digits.
 
 ## Edit / Rename / Remove
+
+![The Edit Field menu: name, kind, size and usage](/dspf-edit/screenshots/ui-edit-field.png)
 
 - **Edit Field** — opens a menu with the field's **Name**, **Kind**, **Size** and **Usage**, each with its current value. Pick one to change only that: it's written at once and the menu comes back with the new values, so several can be changed in a row; `Escape` closes it.
   - **Kind** switches between alphanumeric and numeric, writing the type column the same way the quick **New Field** flow does. The length stays (a field becoming numeric gets no decimals; it asks for the size only when the length is over 63, the most a numeric field can have). If the switch would leave keywords that no longer apply (`EDTCDE`/`EDTWRD`/`EDTMSK` need a numeric field; `CHECK(LC)`/`LOWER` need a character one), it asks to confirm removing them first, listing exactly what will go.
@@ -39,6 +43,8 @@ To copy fields, select them in the [Screen Preview](/dspf-edit/guides/screen-pre
 ## Hidden fields
 
 Hidden fields (`H`) are never displayed and have no position, so they don't show in the preview. **Hidden Fields...** lists those of a record in one window: right-click the record in the tree, or open **⋮ Actions** in the [Screen Preview](/dspf-edit/guides/screen-preview/#record-actions) with nothing selected.
+
+![The Hidden Fields window of a record, with what uses each field](/dspf-edit/screenshots/ui-hidden-fields.png)
 
 Each field shows its definition (`10A`, `4S 0`, or *Referenced*) and its keywords. A field the record's keywords name as a parameter, such as the fields of `RTNCSRLOC(&RCD &FLD)`, also says which keyword uses it.
 
@@ -63,11 +69,15 @@ In the source, a new hidden field (from this window, from **New Field**, by a co
 
 **Add validity checks** applies DDS field-validation keywords (range/comparison/value checks) to the field. `RANGE`, `COMP`, and `VALUES` are mutually exclusive in DDS — a field can only have one of the three at a time — so the menu shows all three slots and whichever one is currently set; picking a different one automatically replaces it.
 
+![Choosing the kind of validity check for a field](/dspf-edit/screenshots/ui-validity-checks.png)
+
 `VALUES` entries are validated against the field as you type them: a character field requires each value in single quotes (e.g. `'A' 'B'`) and rejects one longer than the field itself, while a numeric field requires plain, unquoted numbers — matching the DDS rule that every entry in the list must match the field's own type, never a mix of both. `VALUES` also isn't offered on a floating-point field, which DDS doesn't allow it on at all.
 
 ## Keying options
 
 **Keying Options** (on input-capable fields, usage `I` or `B`) opens a window with the keyboard-control codes of the `CHECK` keyword, each with a checkbox, checked when the field has it:
+
+![The keying options of a field, checked on and off](/dspf-edit/screenshots/ui-keying-options.png)
 
 | Code | Meaning |
 |------|---------|
@@ -134,11 +144,15 @@ While typing a choice's text, it checks the DDS reference's rules: put `>` befor
 
 **Add editing keywords** applies DDS edit keywords (e.g. `EDTCDE()`/`EDTWRD()`) that control how the field's value is formatted for display. The [Screen Preview](/dspf-edit/guides/screen-preview/) renders `EDTCDE()`-edited numeric fields using the decimal convention configured in [Configuration](/dspf-edit/guides/configuration/). The user-defined edit codes (`5` to `9`) are previewed once fetched from the IBM i, from that same section.
 
+![The editing keywords of a field: EDTCDE, EDTWRD and EDTMSK](/dspf-edit/screenshots/ui-editing-keywords.png)
+
 To give other numeric fields the same editing, use **Copy Format...** and **Paste Format** in the Screen Preview — see [Copying the format of an element](/dspf-edit/guides/colors-attributes/#copying-the-format-of-an-element).
 
 ## Error messages
 
 **Error Messages** (on input-capable fields, usage `I` or `B`) opens a window listing the field's error messages: its own text (`ERRMSG`) or one from a message file (`ERRMSGID`). Unlike validity checks, a field can have several at once; their indicators choose which one shows. Each row shows the message, the indicators that show it and its response indicator.
+
+![The Error Messages window of a field, with the indicators and response indicator of each message](/dspf-edit/screenshots/ui-error-messages.png)
 
 - Select a row, or click its ✏️ button, to change the message. It stays where it is, with its indicators.
 - The indicators button changes its indicators, with the same menu as [Indicators and Conditions](/dspf-edit/guides/indicators/): several indicators per condition, and OR'd conditions.

@@ -20,6 +20,8 @@ Right-click the file node for:
 
 ## Records level
 
+![The schema tree with a record expanded: its attributes, fields and constants, each with its size and position](/dspf-edit/screenshots/ui-tree.png)
+
 Right-click the records list for:
 
 - **Create new records.**
