@@ -227,11 +227,12 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.24.0** - 2026-12-11
-- Added: a "Collapse to Records" button in the structure tree, which closes everything and leaves the records listed.
-- Added: with "◌ Hidden" on, elements hidden by their indicators can be selected and edited in the preview ([#138](https://github.com/christianlarsen/dspf-edit/issues/138)).
-- Changed: clicking an element of another record in the preview keeps only that record open in the tree.
-- Fixed: "Copy Field" and "Copy Constant" check the target record's real screen area instead of 24x80.
+**1.25.0** - 2026-12-16
+- Added: a "Hidden Fields..." window per record, to see, add, edit, copy and remove its hidden fields (`H`). From the tree, or from the preview's "⋮ Actions" with nothing selected.
+- Added: "Copy" and "Paste" of fields and constants in the preview, one or several, into the same record, another record in another tab, or another source. Also with `Ctrl`/`Cmd`+`C` and `Ctrl`/`Cmd`+`V`.
+- Added: a [Keyboard shortcuts](https://christianlarsen.github.io/dspf-edit/guides/screen-preview/#keyboard-shortcuts) table in the manual, with every key of the preview.
+- Changed: new hidden fields go after the hidden fields at the top of the record, and "Sort Elements" puts them first, in alphabetical order.
+- Removed: "Copy Field" and "Copy Constant" in the tree: fields and constants are copied in the preview.
 
 ---
 
