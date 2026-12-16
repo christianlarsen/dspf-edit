@@ -28,6 +28,25 @@ A single, compact toolbar sits above the preview with:
 
 ![The ⋅ Grid button on: a dot in every empty character cell](/dspf-edit/screenshots/preview-grid.png)
 
+## Keyboard shortcuts
+
+The keys work while the preview has the focus: click on it first. On a Mac, use `Cmd` where the table says `Ctrl`/`Cmd`.
+
+| Keys | What they do |
+|---|---|
+| `Ctrl`/`Cmd`+click | Adds an element to the selection, or takes it out. See [Multi-select and actions](#multi-select-and-actions). |
+| `Ctrl`/`Cmd`+drag, with **⬚ Area** on | Adds the elements the rectangle touches to the selection. See [Selecting with a rectangle](#selecting-with-a-rectangle). |
+| `Delete` or `Backspace` | Deletes the selected elements, after confirming. The same as **Delete** in **⋮ Actions**. |
+| `Ctrl`/`Cmd`+`C` | Copies the selected fields and constants. The same as **Copy** in **⋮ Actions**. |
+| `Ctrl`/`Cmd`+`V` | Pastes what was copied: click where it goes. The same as **Paste** in **⋮ Actions**. See [Copying and pasting elements](#copying-and-pasting-elements). |
+| `Ctrl`/`Cmd`+`Z` | Undoes the last change of the source. |
+| `Ctrl`/`Cmd`+`Shift`+`Z`, or `Ctrl`+`Y` | Redoes it. |
+| `Escape` | Cancels placing a new field or constant, or what is being pasted, and a rectangle being drawn with **⬚ Area**. |
+
+- In a toolbar text box, such as the overlay search, the keys act on its text, as anywhere else: `Ctrl`/`Cmd`+`C` copies the text, `Delete` erases it.
+- Undo and redo work on the source, so they don't work in [Focus mode](#focus-mode): a message says so. Click **Show code** first. The other keys do work in Focus mode.
+- In the DDS source, `Shift+F4` turns the [column ruler](/dspf-edit/guides/column-ruler/) on and off.
+
 ## Repositioning by drag
 
 Drag any field or constant directly on the preview to reposition it. The change is written back to the DDS source immediately.
@@ -42,7 +61,7 @@ A field or constant with a relative position (a "+n" Position, n positions after
 
 Clicking an element, without dragging it, takes the source's cursor and the tree to it. The focus stays in the preview while the source is in sight.
 
-`Ctrl`/`Cmd`+`Z` undoes the last change of the source, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it, whether it was made in the preview or not. The focus goes to the source to do it, so they don't work in [Focus mode](#focus-mode).
+`Ctrl`/`Cmd`+`Z` undoes the last change of the source, and `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y` redoes it, whether it was made in the preview or not. The focus goes to the source to do it, so they don't work in [Focus mode](#focus-mode). See [Keyboard shortcuts](#keyboard-shortcuts) for the other keys.
 
 ## Adding elements from the preview
 
@@ -63,7 +82,7 @@ What is selected shows to the right of the **Indicators** toggle: how many eleme
 
 ![Three constants selected with Ctrl/Cmd+click, and the count next to the toolbar](/dspf-edit/screenshots/preview-multiselect.png)
 
-With a selection active, pressing `Delete` or `Backspace` deletes it directly — same confirmation dialog as the menu's own **Delete**, without having to open the menu first.
+With a selection active, pressing `Delete` or `Backspace` deletes it directly — same confirmation dialog as the menu's own **Delete**, without having to open the menu first. `Ctrl`/`Cmd`+`C` copies it, as **Copy** does. All the keys are listed in [Keyboard shortcuts](#keyboard-shortcuts).
 
 Right-clicking a field or constant opens this same **⋮ Actions** menu directly, instead of the browser's native context menu — selecting it first (replacing the current selection) if it wasn't already selected; right-clicking one that's already part of a multi-selection keeps the whole group. On macOS, `Ctrl`+click only adds to or removes from the selection; it doesn't open the menu.
 
@@ -75,8 +94,8 @@ With nothing selected, **⋮ Actions** offers the actions of the record itself: 
 
 **Copy**, in **⋮ Actions**, keeps the selected fields and constants, one or several, to paste them elsewhere: in the same record, in another record open in [another preview](#several-previews-at-once), or in another source.
 
-1. Select the elements and choose **Copy**.
-2. In the preview where they go, open **⋮ Actions**, with or without a selection, and choose **Paste**. It says what was copied and from which record.
+1. Select the elements and choose **Copy**, or press `Ctrl`/`Cmd`+`C`.
+2. In the preview where they go, open **⋮ Actions**, with or without a selection, and choose **Paste**. It says what was copied and from which record. Or click on that preview and press `Ctrl`/`Cmd`+`V`. If nothing was copied yet, a message says so.
 3. Click where they go. The elements keep their layout, and the top-left corner of the group goes where you click. While you move the mouse, what they take on the screen follows it, in red where they don't fit.
 
 Nothing is pasted, and a message says why, when one of the elements would be outside the record or its window, on the rows of a subfile's header, on the rows a menu keeps for itself, or over an element already there, also one hidden by its indicators. `Escape` cancels.

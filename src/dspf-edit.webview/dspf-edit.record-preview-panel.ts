@@ -174,6 +174,11 @@ function activeIndicatorsFor(recordName: string): Set<number> {
     return active;
 };
 
+/** A preview shortcut as written on this system's keyboard: Cmd+C on a Mac, Ctrl+C elsewhere. */
+function shortcutKey(letter: string): string {
+    return `${process.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+${letter}`;
+};
+
 /**
  * Read-only visual preview panel for a single DDS record.
  * Shows fields/constants positioned on a monospace grid matching the record's screen size.
@@ -1917,6 +1922,23 @@ export class RecordPreviewPanel {
                 };
                 return;
 
+            // COPY AND PASTE SHORTCUTS (Ctrl/Cmd+C, Ctrl/Cmd+V): the Actions menu's Copy and Paste
+            case 'copySelection':
+                if (Array.isArray(message.lineIndices) && this.isForCurrentDocument()) {
+                    this.copySelection(message.lineIndices);
+                };
+                return;
+            case 'pasteShortcut':
+                if (!this.isForCurrentDocument()) {
+                    return;
+                };
+                if (!getCopiedElements()) {
+                    vscode.window.showInformationMessage(`Nothing copied yet: select fields or constants in a preview and press ${shortcutKey('C')}.`);
+                    return;
+                };
+                this.startPastePlacement();
+                return;
+
             // WHAT IS SHOWN
             case 'switchToRecord':
                 if (typeof message.recordName === 'string') {
@@ -2263,7 +2285,13 @@ export class RecordPreviewPanel {
      */
     private async undoInSource(command: 'undo' | 'redo'): Promise<void> {
         const { editor } = checkForEditorAndDocument();
-        if (!editor || RecordPreviewPanel.isFocusModeActive()) {
+        if (!editor) {
+            return;
+        };
+        // Undo needs the source in front, which would end focus mode: say so instead of doing nothing
+        if (RecordPreviewPanel.isFocusModeActive()) {
+            const what = command === 'undo' ? 'Undo' : 'Redo';
+            vscode.window.showInformationMessage(`${what} isn't available in Focus mode: click "Show code" and ${command} in the source.`);
             return;
         };
 
@@ -3312,7 +3340,7 @@ export class RecordPreviewPanel {
         RecordPreviewPanel.notifyCopiedElementsChanged();
         const what = elements.length > 1 ? `${elements.length} elements copied`
             : `${elements[0].kind === 'field' ? 'Field' : 'Constant'} ${elements[0].name} copied`;
-        vscode.window.showInformationMessage(`${what}. To place them, use "Paste" in the Actions of any preview, then click where they go.`);
+        vscode.window.showInformationMessage(`${what}. To place them, use "Paste" in the Actions of any preview, or press ${shortcutKey('V')} in it, then click where they go.`);
     };
 
     /**
