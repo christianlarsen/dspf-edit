@@ -41,6 +41,9 @@ export type PreviewMessage =
     | { type: 'elementMenu'; lineIndices: number[] }
     | { type: 'recordMenu' }
     | { type: 'deleteSelection'; lineIndices: number[] }
+    // Copy and paste shortcuts (Ctrl/Cmd+C, Ctrl/Cmd+V)
+    | { type: 'copySelection'; lineIndices: number[] }
+    | { type: 'pasteShortcut' }
     // Placing new elements with a click
     | { type: 'addConstantAt'; row: number; col: number }
     | { type: 'addFieldAt'; row: number; col: number }

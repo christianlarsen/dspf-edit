@@ -1223,19 +1223,38 @@ document.addEventListener('keydown', (ev) => {
         }
     }
 
+    // Ctrl/Cmd+C and Ctrl/Cmd+V: the Actions menu's "Copy" and "Paste". Not in a toolbar text box,
+    // where they copy and paste its text, nor while the copied elements are being placed.
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && !placingKind && !isFormControl(ev.target)) {
+        const key = ev.key.toLowerCase();
+        if (key === 'c' && selectedLineIndices.size > 0) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            vscode.postMessage({ type: 'copySelection', lineIndices: [...selectedLineIndices] });
+            return;
+        }
+        if (key === 'v') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            vscode.postMessage({ type: 'pasteShortcut' });
+            return;
+        }
+    }
+
     // Delete/Backspace (Mac laptop keyboards only have the latter) removes the current
     // selection, same as "Actions... > Delete" — but only when focus isn't inside a text
     // input/select/checkbox in the toolbar, where the key should edit that control's own value
     // instead.
-    if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedLineIndices.size > 0) {
-        const target = ev.target;
-        const isFormControl = target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-        if (!isFormControl) {
-            ev.preventDefault();
-            vscode.postMessage({ type: 'deleteSelection', lineIndices: [...selectedLineIndices] });
-        }
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedLineIndices.size > 0 && !isFormControl(ev.target)) {
+        ev.preventDefault();
+        vscode.postMessage({ type: 'deleteSelection', lineIndices: [...selectedLineIndices] });
     }
 });
+
+// A toolbar text box, list or checkbox: keys typed there edit that control, not the screen
+function isFormControl(target) {
+    return Boolean(target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable));
+}
 
 canvas.addEventListener('mousedown', (ev) => {
     suppressNextContextMenu = false;

@@ -79,7 +79,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
   - "+ Field" / "+ Constant": click a point on the screen to add one there, with the same prompts as the tree.
   - Select one element, several (Ctrl/Cmd+click) or a whole area ("⬚ Area") to get the "⋮ Actions" menu — also on right-click: colors, attributes, copy, delete, and for a single element the same commands as the tree (rename, indicators, validity checks, keying options, editing keywords, error messages, choices...). Several elements can be aligned left, center or right.
   - "Copy Format..." copies a field or constant's colors, attributes, indicators and/or number editing; "Paste Format" applies them to the selected elements.
-  - `Delete`/`Backspace` deletes the selected elements, after confirming. `Ctrl`/`Cmd`+`Z` undoes the last change.
+  - Keyboard: `Ctrl`/`Cmd`+`C` copies the selected elements and `Ctrl`/`Cmd`+`V` pastes them, `Delete`/`Backspace` deletes them after confirming, and `Ctrl`/`Cmd`+`Z` undoes the last change. All the keys are in the manual's [Keyboard shortcuts](https://christianlarsen.github.io/dspf-edit/guides/screen-preview/#keyboard-shortcuts).
 
 **Windows**
   - `WINDOW` records are drawn at their real position, with their title (`WDWTITLE`) and border; resize and move them with the mouse. Windows shared through `WINDOW(record-name)` are supported.
