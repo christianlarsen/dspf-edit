@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+### Fixed
+- A single quote inside a constant, written twice in the source (`'Avenant d''annulation'`), is shown once in the preview and takes one column, so a `+n` position after it lands in the right place ([#150](https://github.com/christianlarsen/dspf-edit/issues/150)). **Edit Constant** and **New Constant** show and take the text as it appears on screen and write each `'` as `''`; resizing, **Fill Constant** and **Center** count it once too.
 
 ## [1.25.0] - 2026-12-16
 ### Added

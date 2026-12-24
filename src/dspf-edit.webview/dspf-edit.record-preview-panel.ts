@@ -36,7 +36,7 @@ import { CopiedElement, getCopiedElements, setCopiedElements, readElementLines, 
 import { copyFormat, pasteFormat, getCopiedFormat } from '../dspf-edit.commands/dspf-edit.copy-format';
 import { HorizontalAlignment, WindowAlignment, WINDOW_ALIGNMENTS, computeAlignedColumns, computeWindowAlignedPosition } from '../dspf-edit.utils/dspf-edit.alignment';
 import { menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow, MenuCommandLine } from '../dspf-edit.utils/dspf-edit.menu';
-import { DDS_COL, formatRowField, formatPositionNumber, getRowArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { DDS_COL, formatRowField, formatPositionNumber, getRowArea, unescapeDdsQuotes } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { getMenuCommandsFor, getMenuCreateOptions, setMenuCreateOptions, menuPlacementRefusal } from '../dspf-edit.commands/dspf-edit.menu-members';
 import { getIndicatorSets, saveIndicatorSet, deleteIndicatorSet } from '../dspf-edit.utils/dspf-edit.indicator-sets';
 import { getEditingMask } from './dspf-edit.preview-edit-masks';
@@ -1153,7 +1153,8 @@ export class RecordPreviewPanel {
                 // renders at its own fixed width, not the raw constant text's length.
                 const systemConstantText = getSystemConstantText(constant.name, activeAttrs);
                 const isSystemConstant = systemConstantText !== undefined;
-                const text = systemConstantText ?? constant.name;
+                // A quote coded twice inside the literal ('') shows once.
+                const text = systemConstantText ?? unescapeDdsQuotes(constant.name);
                 target.push({
                     kind: 'constant',
                     name: constant.name,
@@ -1182,9 +1183,9 @@ export class RecordPreviewPanel {
                     // stored name at all). Shrinking below its own trimmed (non-blank) text is never
                     // offered — only trailing blank padding can be added/removed.
                     isResizable: !isSystemConstant,
-                    minLength: Math.max(constant.name.replace(/\s+$/, '').length, 1),
+                    minLength: Math.max(text.replace(/\s+$/, '').length, 1),
                     isResizableLeft: !isSystemConstant,
-                    minLengthLeft: Math.max(constant.name.replace(/^\s+/, '').length, 1),
+                    minLengthLeft: Math.max(text.replace(/^\s+/, '').length, 1),
                     menuCommand: isBackground ? undefined : this.menuCommandForConstant(constant.name)
                 });
             };
@@ -2489,9 +2490,11 @@ export class RecordPreviewPanel {
             return;
         };
 
-        const newText = newLength >= constant.name.length
-            ? constant.name + ' '.repeat(newLength - constant.name.length)
-            : constant.name.slice(0, newLength);
+        // newLength counts columns on screen, so pad or cut the shown text, not the coded one.
+        const shown = unescapeDdsQuotes(constant.name);
+        const newText = newLength >= shown.length
+            ? shown + ' '.repeat(newLength - shown.length)
+            : shown.slice(0, newLength);
 
         if (!(await updateExistingConstant(editor, { lineIndex }, newText))) {
             return;
@@ -2526,10 +2529,11 @@ export class RecordPreviewPanel {
             return;
         };
 
-        const delta = newLength - constant.name.length;
+        const shown = unescapeDdsQuotes(constant.name);
+        const delta = newLength - shown.length;
         const newText = delta >= 0
-            ? ' '.repeat(delta) + constant.name
-            : constant.name.slice(-newLength);
+            ? ' '.repeat(delta) + shown
+            : shown.slice(-newLength);
         const newColumn = constant.col - delta;
         if (newColumn < 1) {
             return;

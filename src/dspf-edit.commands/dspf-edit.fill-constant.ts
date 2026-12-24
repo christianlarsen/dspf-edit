@@ -9,6 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsConstant, SYSTEM_FIELD_PLACEHOLDER, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { updateExistingConstant } from './dspf-edit.edit-constant';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
+import { unescapeDdsQuotes } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 // INTERFACES AND TYPES
 
@@ -135,7 +136,7 @@ async function collectFillInformationFromUser(constant: DdsConstant): Promise<Fi
 
     // Step 3: total size of the final constant — typed directly, or aligned to another field/
     // constant already on the same row, so the fill ends exactly where that one begins.
-    const trimmedConstant = constant.name.slice(1, -1);
+    const trimmedConstant = unescapeDdsQuotes(constant.name.slice(1, -1));
     const totalSize = await collectTotalSize(constant, trimmedConstant);
     if (totalSize === undefined) {
         return undefined;
@@ -191,8 +192,8 @@ function collectFillTargets(constant: DdsConstant, trimmedLength: number): FillT
             if (c.col > ownTextEndCol) {
                 sameRow.push({ name: c.name, kind: 'constant', row: c.row, col: c.col, mode: 'alignColumn', size: c.col - constant.column });
             };
-        } else if (c.name.length > trimmedLength) {
-            otherRows.push({ name: c.name, kind: 'constant', row: c.row, col: c.col, mode: 'matchWidth', size: c.name.length });
+        } else if (c.length > trimmedLength) {
+            otherRows.push({ name: c.name, kind: 'constant', row: c.row, col: c.col, mode: 'matchWidth', size: c.length });
         };
     };
 
@@ -276,7 +277,7 @@ async function fillElement(
     fillInformation: FillInformation
 ): Promise<boolean> {
     const replacementPoint = constant.lineIndex;
-    const constantToFill = constant.name.slice(1, -1);
+    const constantToFill = unescapeDdsQuotes(constant.name.slice(1, -1));
 
     if (replacementPoint <= 0 || replacementPoint > editor.document.lineCount) {
         throw new Error('Could not find position of the constant.');

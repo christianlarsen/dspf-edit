@@ -528,13 +528,14 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
             const isLeftDrag = elementResizeState.side === 'left';
             let ghostText, ghostCol;
             if (isLeftDrag) {
-                ghostText = newLength >= item.name.length
-                    ? ' '.repeat(newLength - item.name.length) + item.name
-                    : item.name.slice(item.name.length - newLength);
+                // Only constants have a left handle; item.text is their text as shown ('' once).
+                ghostText = newLength >= item.text.length
+                    ? ' '.repeat(newLength - item.text.length) + item.text
+                    : item.text.slice(item.text.length - newLength);
                 ghostCol = item.col + item.length - newLength;
             } else {
                 ghostText = item.kind === 'constant'
-                    ? (newLength >= item.name.length ? item.name + ' '.repeat(newLength - item.name.length) : item.name.slice(0, newLength))
+                    ? (newLength >= item.text.length ? item.text + ' '.repeat(newLength - item.text.length) : item.text.slice(0, newLength))
                     : (item.text.charAt(0) || ' ').repeat(newLength);
                 ghostCol = item.col;
             }
