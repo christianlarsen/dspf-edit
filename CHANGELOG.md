@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+
+## [1.26.0] - 2026-12-25
 ### Added
 - File: **Display Sizes...**, in place of **Add Display Size**. It lists 24x80 (`*DS3`) and 27x132 (`*DS4`) like STRSDA's display size screen: check the sizes the file declares, and change their order with the arrows on each row. The first one checked is the **primary** size, the one a display that can show both sizes uses: a 27x132 session shows a file with `DSPSIZ(24 80 *DS3 27 132 *DS4)` in 24x80, so a window moved only for `*DS4` doesn't show there. From the same window:
   - Adding a size, as before, now also as the primary one.
