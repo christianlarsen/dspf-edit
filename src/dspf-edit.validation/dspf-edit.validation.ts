@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { findConditionProblems } from './dspf-edit.condition-columns';
 import { findSubfileKeywordProblems, CPF_PAGE_EQUALS_SIZE } from './dspf-edit.subfile-keywords';
 import { findMenuPlacementProblems, MENU_PLACEMENT_CODE } from './dspf-edit.menu-placement';
+import { findScreenLineProblems, CPD_START_LINE_TOO_LARGE, CPD_CONTROL_OVERLAPS_SUBFILE } from './dspf-edit.screen-lines';
 import { getMenuMemberKind } from '../dspf-edit.utils/dspf-edit.menu';
 import { getMenuCreateOptions, onDidChangeMenuCreateOptions } from '../dspf-edit.commands/dspf-edit.menu-members';
 
@@ -19,7 +20,9 @@ import { getMenuCreateOptions, onDidChangeMenuCreateOptions } from '../dspf-edit
  * that moves the indicators to their columns when it's clear what was meant; and SFLDROP/SFLFOLD
  * when SFLPAG equals SFLSIZ (see dspf-edit.subfile-keywords.ts), with quick fixes that raise SFLSIZ
  * or remove the keyword. On a menu image (MNUDDS), text on the rows the created menu keeps for
- * itself (see dspf-edit.menu-placement.ts).
+ * itself (see dspf-edit.menu-placement.ts). Fields and constants on a window's message line or
+ * below the window, and a subfile control record with fields both above and below its subfile
+ * (see dspf-edit.screen-lines.ts).
  */
 
 const DSPF_LANGUAGE_ID = 'dds.dspf';
@@ -101,6 +104,19 @@ function buildDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
         return diagnostic;
     });
 
+    const screenLineDiagnostics = getMenuMemberKind(document.uri.path) !== undefined ? [] :
+        findScreenLineProblems(lines).map(problem => {
+            const lineLength = lines[problem.lineIndex].length;
+            const range = new vscode.Range(
+                problem.lineIndex, Math.min(problem.startCol, lineLength),
+                problem.lineIndex, Math.min(problem.endCol, Math.max(lineLength, problem.startCol))
+            );
+            const diagnostic = new vscode.Diagnostic(range, problem.message, vscode.DiagnosticSeverity.Error);
+            diagnostic.source = DIAGNOSTIC_SOURCE;
+            diagnostic.code = problem.code;
+            return diagnostic;
+        });
+
     const menuDiagnostics = getMenuMemberKind(document.uri.path) !== 'dds' ? [] :
         findMenuPlacementProblems(lines, getMenuCreateOptions(document.uri)).map(problem => {
             // The row and column, positions 39-44
@@ -112,7 +128,7 @@ function buildDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
             return diagnostic;
         });
 
-    return [...subfileDiagnostics, ...menuDiagnostics, ...findConditionProblems(lines).map(problem => {
+    return [...subfileDiagnostics, ...screenLineDiagnostics, ...menuDiagnostics, ...findConditionProblems(lines).map(problem => {
         const lineLength = lines[problem.lineIndex].length;
         const range = new vscode.Range(
             problem.lineIndex, Math.min(problem.startCol, lineLength),
@@ -134,7 +150,8 @@ class ConditionColumnsFix implements vscode.CodeActionProvider {
     provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
         const actions: vscode.CodeAction[] = [];
         for (const diagnostic of context.diagnostics) {
-            if (diagnostic.source !== DIAGNOSTIC_SOURCE || diagnostic.code === CPF_PAGE_EQUALS_SIZE) {
+            if (diagnostic.source !== DIAGNOSTIC_SOURCE
+                || [CPF_PAGE_EQUALS_SIZE, CPD_START_LINE_TOO_LARGE, CPD_CONTROL_OVERLAPS_SUBFILE].includes(String(diagnostic.code))) {
                 continue;
             };
 

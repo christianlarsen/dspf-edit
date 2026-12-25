@@ -25,6 +25,7 @@ import {
     DdsConstant,
     FieldsPerRecord
 } from '../dspf-edit.model/dspf-edit.model';
+import { unescapeDdsQuotes } from '../dspf-edit.utils/dspf-edit.dds-line';
 
 
 // Global state to store current parsed DDS elements
@@ -718,7 +719,7 @@ function parseConstantElement(
         // position lands after the actual rendered text, not the source keyword's length.
         const strippedValue = stripConstantQuotes(fullValue);
         const systemWidth = SYSTEM_FIELD_PLACEHOLDER[strippedValue.trim().toUpperCase()]?.length;
-        lastPositionInRecord = { row: resolvedRow, col: resolvedCol, length: systemWidth ?? strippedValue.length, lineIndex };
+        lastPositionInRecord = { row: resolvedRow, col: resolvedCol, length: systemWidth ?? unescapeDdsQuotes(strippedValue).length, lineIndex };
     };
     lastFieldKeywords = undefined;
 
@@ -855,7 +856,7 @@ export function splitConstantValueAndKeywords(raw: string): { value: string; key
  * (*DSPATR RI)) — comes back as one token instead of being shredded into fragments.
  * @param text - Keyword text: zero or more keywords separated by spaces
  */
-function tokenizeKeywordText(text: string): string[] {
+export function tokenizeKeywordText(text: string): string[] {
     const tokens: string[] = [];
     let i = 0;
 
@@ -1266,7 +1267,8 @@ function addConstantToRecord(constant: DdsConstant, recordEntry: FieldsPerRecord
             type: undefined,
             row: constant.row || 0,
             col: constant.column || 0,
-            length: constantName.length,
+            // The width it shows, with each coded '' counted once — name keeps the coded text.
+            length: unescapeDdsQuotes(constantName).length,
             attributes: processedAttributes,
             indicators: constant.indicators || [],
             lineIndex: constant.lineIndex,

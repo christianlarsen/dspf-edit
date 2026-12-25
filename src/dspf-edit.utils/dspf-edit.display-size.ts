@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { attributesFileLevel } from '../dspf-edit.model/dspf-edit.model';
 import { pickForActiveFormat } from '../dspf-edit.parser/dspf-edit.parser';
 import { ExtensionState } from '../dspf-edit.states/state';
-import { DDS_COL } from './dspf-edit.dds-line';
+import { DDS_COL, KEYWORD_LINE_PREFIX } from './dspf-edit.dds-line';
 import { applyWorkspaceEdit } from './dspf-edit.workspace-edit';
 
 /**
@@ -62,10 +62,8 @@ export async function checkIfDspsizNeeded(editor: vscode.TextEditor): Promise<bo
 
 /**
  * Collects DSPSIZ configuration from user.
- * @param existingSizes - Sizes the file already declares, when adding to an existing DSPSIZ (e.g.
- * the "Add Display Size" command) rather than declaring one from scratch — pre-checked in the
- * picker so the user adds to them instead of starting over. Empty (the default) for the from-scratch
- * case, which pre-checks the standard 24x80 size instead.
+ * @param existingSizes - Sizes to pre-check in the picker. Empty (the default) pre-checks the
+ * standard 24x80 size.
  * @returns DSPSIZ configuration or null if cancelled
  */
 export async function collectDspsizConfiguration(existingSizes: DisplaySize[] = []): Promise<DspsizConfig | null> {
@@ -190,38 +188,6 @@ export async function insertDspsizLines(editor: vscode.TextEditor, dspsizLines: 
 };
 
 /**
- * Updates the file's DSPSIZ specification to declare the given complete set of sizes — used by the
- * "Add Display Size" command, as opposed to `insertDspsizLines`, which only covers declaring DSPSIZ
- * from scratch when the file has none yet. When an existing DSPSIZ attribute is found (via
- * `attributesFileLevel`, already parsed), its line range — including any wrapped continuation lines
- * — is replaced wholesale with the freshly generated lines; otherwise falls back to inserting a new
- * DSPSIZ specification, same as the from-scratch case.
- * @param editor - The active text editor
- * @param sizes - The complete set of sizes the file should declare afterward (existing + newly added)
- */
-export async function updateDspsizLines(editor: vscode.TextEditor, sizes: DisplaySize[]): Promise<boolean> {
-    const dspsizLines = generateDspsizLines({ sizes, needsDspsiz: true });
-    if (dspsizLines.length === 0) {
-        return true;
-    };
-
-    const existingAttr = attributesFileLevel.find(attr => attr.value.toUpperCase().includes('DSPSIZ('));
-    if (!existingAttr) {
-        return insertDspsizLines(editor, dspsizLines);
-    };
-
-    const workspaceEdit = new vscode.WorkspaceEdit();
-    const uri = editor.document.uri;
-    const lastLineIndex = existingAttr.lastLineIndex ?? existingAttr.lineIndex;
-    const range = new vscode.Range(
-        existingAttr.lineIndex, 0,
-        lastLineIndex, editor.document.lineAt(lastLineIndex).text.length
-    );
-    workspaceEdit.replace(uri, range, dspsizLines.join('\n'));
-    return applyWorkspaceEdit(workspaceEdit, 'update the DSPSIZ specification');
-};
-
-/**
  * Finds the correct insertion point for DSPSIZ specification.
  * Should be after existing file-level attributes but before the first record.
  * @param editor - The active text editor
@@ -309,6 +275,8 @@ export function writeDisplayFormatCondition(lineText: string, formatName?: strin
 export interface DisplayFormatConditionable {
     lineIndex: number;
     displayFormat?: string;
+    /** The keyword itself, e.g. "WINDOW(8 20 6 36)", without what else shares its line */
+    value: string;
 };
 
 /**
@@ -325,6 +293,11 @@ export interface DisplayFormatConditionable {
  * its own new line inserted right after, preserving the line's OLD value; the original line is then
  * rewritten in place with the NEW value — so afterward every declared format has its own line and
  * none are left relying on a fallback that just changed under them.
+ *
+ * The new line holds only this keyword, in the keyword area: the shared line may also be the
+ * record's own line (`R WIN01   WINDOW(8 20 6 36)`), or have other keywords next to it
+ * (`SFLSIZ(0011) SFLPAG(0010)`), and copying it whole would define the record, or those keywords,
+ * twice.
  *
  * Per the DDS reference (see `writeDisplayFormatCondition`), only the *non-primary* (secondary)
  * display size may ever carry an explicit condition — conditioning a line on the primary size's own
@@ -389,10 +362,13 @@ export function applyDisplayFormatSplitEdit<T extends DisplayFormatConditionable
     const clearCondition = (text: string) => effective.displayFormat
         ? (text.padEnd(16, ' ').substring(0, 7) + ' '.repeat(9) + text.substring(16)).trimEnd()
         : text;
-    const rewrittenText = generateLine(effectiveLine.text, activeFormat);
+    const keywordLine = KEYWORD_LINE_PREFIX + effective.value;
     const lines = declaredFormats.map(format => {
-        const text = format === activeFormat ? rewrittenText : effectiveLine.text;
-        return format === primaryFormat ? clearCondition(text) : writeDisplayFormatCondition(text, format);
+        if (format === primaryFormat) {
+            return clearCondition(format === activeFormat ? generateLine(effectiveLine.text, activeFormat) : effectiveLine.text);
+        };
+        const text = format === activeFormat ? generateLine(keywordLine, activeFormat) : keywordLine;
+        return writeDisplayFormatCondition(text, format);
     });
     workspaceEdit.replace(uri, effectiveLine.range, lines.join('\n'));
 };

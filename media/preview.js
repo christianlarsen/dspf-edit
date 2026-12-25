@@ -110,6 +110,9 @@ let currentCenterIconRect = null;
 let windowHovered = false;
 let maxSize = null;
 let minDetailRow = null;
+// Where the record's own elements can't go: a window's message line, a control record's subfile
+// and the other side of it (see placementRefusal on the host). Null until the first render.
+let placementLimits = null;
 let blinkOn = true;
 let dragState = null;
 let resizeState = null;
@@ -367,27 +370,39 @@ function drawGridDots(size, items, backgroundItems, moveDelta, outerFrame, windo
 // On a menu: the rows the created menu keeps for itself (its command line, function keys and
 // messages; row 21 only for the "Selection or command" prompt) and row 1, column 1, hatched,
 // since the menu's own text can't go there.
+function hatch(x, y, w, h) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(128, 128, 128, 0.08)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(128, 128, 128, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let d = -h; d < w; d += 8) {
+        ctx.moveTo(x + d, y + h);
+        ctx.lineTo(x + d + h, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+// A window's message line, its last line unless WINDOW has *NOMSGLIN, hatched: the record's own
+// fields and constants can't go there. Moves with the window while it's dragged.
+function drawWindowMessageLine(moveDelta) {
+    if (!placementLimits || typeof placementLimits.lastElementRow !== 'number' || !currentWindowFrame) {
+        return;
+    }
+    const rowDelta = moveDelta ? moveDelta.row : 0;
+    const colDelta = moveDelta ? moveDelta.col : 0;
+    hatch((currentWindowFrame.col - 1 + colDelta) * CHAR_W, (placementLimits.lastElementRow + rowDelta) * CHAR_H, currentWindowFrame.cols * CHAR_W, CHAR_H);
+}
+
 function drawMenuReservedArea(size) {
     if (typeof menuTextLastRow !== 'number') {
         return;
     }
-    const hatch = (x, y, w, h) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x, y, w, h);
-        ctx.clip();
-        ctx.fillStyle = 'rgba(128, 128, 128, 0.08)';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = 'rgba(128, 128, 128, 0.22)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let d = -h; d < w; d += 8) {
-            ctx.moveTo(x + d, y + h);
-            ctx.lineTo(x + d + h, y);
-        }
-        ctx.stroke();
-        ctx.restore();
-    };
     const top = menuTextLastRow * CHAR_H;
     hatch(0, top, size.cols * CHAR_W, size.rows * CHAR_H - top);
     hatch(0, 0, CHAR_W, CHAR_H);
@@ -499,6 +514,7 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
             ctx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1);
         }
     }
+    drawWindowMessageLine(moveDelta);
 
     if (sameWindowItems.length) {
         ctx.save();
@@ -528,13 +544,14 @@ function draw(size, items, backgroundItems, windowFrame, windowTitles, outerFram
             const isLeftDrag = elementResizeState.side === 'left';
             let ghostText, ghostCol;
             if (isLeftDrag) {
-                ghostText = newLength >= item.name.length
-                    ? ' '.repeat(newLength - item.name.length) + item.name
-                    : item.name.slice(item.name.length - newLength);
+                // Only constants have a left handle; item.text is their text as shown ('' once).
+                ghostText = newLength >= item.text.length
+                    ? ' '.repeat(newLength - item.text.length) + item.text
+                    : item.text.slice(item.text.length - newLength);
                 ghostCol = item.col + item.length - newLength;
             } else {
                 ghostText = item.kind === 'constant'
-                    ? (newLength >= item.name.length ? item.name + ' '.repeat(newLength - item.name.length) : item.name.slice(0, newLength))
+                    ? (newLength >= item.text.length ? item.text + ' '.repeat(newLength - item.text.length) : item.text.slice(0, newLength))
                     : (item.text.charAt(0) || ' ').repeat(newLength);
                 ghostCol = item.col;
             }
@@ -777,7 +794,14 @@ function pasteFits(hover) {
     if (minDetailRow !== null) {
         minRow = Math.max(minRow, minDetailRow);
     }
+    if (placementLimits && typeof placementLimits.lastElementRow === 'number') {
+        maxRow = Math.min(maxRow, placementLimits.lastElementRow);
+    }
     const existing = [...currentItems, ...currentHiddenItems].filter(item => !item.isBackground);
+    const existingRows = existing.filter(item => item.kind === 'field' || item.kind === 'constant').map(item => item.row);
+    if (!fitsControlRecordSide(pasteSpans.map(span => hover.row + span.row), existingRows)) {
+        return false;
+    }
     return pasteSpans.every(span => {
         const row = hover.row + span.row;
         const col = hover.col + span.col;
@@ -792,6 +816,28 @@ function pasteFits(hover) {
             return item.row === row && item.col < col + span.width && col < item.col + width;
         });
     });
+}
+
+/**
+ * In a subfile control record: none of the rows on the subfile's lines, and all of them on the
+ * same side of it as the record's other elements (all above or all below). Mirrors
+ * placementRefusal on the host, which checks again.
+ */
+function fitsControlRecordSide(newRows, otherRows) {
+    const subfile = placementLimits && placementLimits.subfileRows;
+    if (!subfile) {
+        return true;
+    }
+    if (newRows.some(row => row >= subfile.first && row <= subfile.last)) {
+        return false;
+    }
+    const above = otherRows.some(row => row < subfile.first);
+    const below = otherRows.some(row => row > subfile.last);
+    if (above && below) {
+        return true;
+    }
+    const rows = [...otherRows, ...newRows];
+    return !(rows.some(row => row < subfile.first) && rows.some(row => row > subfile.last));
 }
 
 /** While pasting, what the copied elements take, under the cursor: red where they don't fit. */
@@ -1640,6 +1686,32 @@ window.addEventListener('mousemove', (ev) => {
         if (minDetailRow !== null && !item.isBackground) {
             itemMinRow = Math.max(itemMinRow, minDetailRow);
         }
+        if (!item.isBackground && placementLimits) {
+            // Not onto a window's message line
+            if (typeof placementLimits.lastElementRow === 'number') {
+                itemMaxRow = Math.min(itemMaxRow, placementLimits.lastElementRow);
+            }
+            // A control record's element stays on its side of the subfile: the side the others
+            // are on, or its own when they're on neither; free when they're already on both
+            const subfile = placementLimits.subfileRows;
+            if (subfile) {
+                const moving = new Set(dragState.items.map(d => d.item.lineIndex));
+                const others = [...currentItems, ...currentHiddenItems]
+                    .filter(other => !other.isBackground && (other.kind === 'field' || other.kind === 'constant') && !moving.has(other.lineIndex))
+                    .map(other => other.row);
+                const above = others.some(row => row < subfile.first);
+                const below = others.some(row => row > subfile.last);
+                const side = above && below ? null : above ? 'above' : below ? 'below' : (startRow < subfile.first ? 'above' : 'below');
+                if (side === 'above') {
+                    itemMaxRow = Math.min(itemMaxRow, subfile.first - 1);
+                } else if (side === 'below') {
+                    itemMinRow = Math.max(itemMinRow, subfile.last + 1);
+                }
+            }
+            if (itemMinRow > itemMaxRow) {
+                itemMinRow = itemMaxRow = startRow;
+            }
+        }
 
         minRowDelta = Math.max(minRowDelta, itemMinRow - startRow);
         maxRowDelta = Math.min(maxRowDelta, itemMaxRow - startRow);
@@ -1937,6 +2009,7 @@ window.addEventListener('message', (event) => {
 
         maxSize = message.maxSize || null;
         minDetailRow = typeof message.minDetailRow === 'number' ? message.minDetailRow : null;
+        placementLimits = message.placementLimits || null;
         const availableFormats = message.availableFormats || [];
         // A menu image is always 24x80 (DSPMOD(*DS3)) and only takes constants, as in SDA
         formatBar.style.display = (availableFormats.length > 0 && !message.isMenu) ? 'inline-flex' : 'none';

@@ -23,6 +23,10 @@ Double-click anywhere on the dimmed counterpart — the header while previewing 
 
 Detail rows can't be dragged up over the header record's own content, keeping the preview physically consistent with how the subfile actually renders. The same boundary applies when adding a new field or constant to the detail record — whether by clicking in the preview or via the tree's **Add field**/**Add constant** — so it can't be placed on top of the header either.
 
+## Above or below the subfile
+
+A subfile control record's fields and constants must be all above its subfile or all below it, never on both sides, even with free lines in between: CRTDSPF rejects it with `CPD7812` ("Subfile control record overlaps subfile record"). In the preview, they can't be dragged, added or pasted onto the subfile's lines or onto the other side of them from the rest of the record. Function keys below a subfile whose control record has a header above go in a record of their own, with `OVERLAY` — see [Adding a commands record](#adding-a-commands-record). A control record already on both sides is shown as an error in the **Problems** panel, and its elements can be moved to one side in the preview to fix it.
+
 ## Fold and truncate (SFLDROP/SFLFOLD)
 
 When the `SFLCTL` record declares `SFLDROP(CAnn|CFnn)` or `SFLFOLD(CAnn|CFnn)` — the key that lets the workstation user switch a multi-line subfile record between a compact, one-line-per-record "truncated" form and its full "folded" form — that key shows in the preview's function-key legend on its own, after a `|` separator, in blue. Filled blue means the subfile is currently folded; outlined means truncated.

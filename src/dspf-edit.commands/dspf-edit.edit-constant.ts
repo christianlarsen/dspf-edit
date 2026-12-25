@@ -10,7 +10,7 @@ import { findRecord, getPositionBounds } from '../dspf-edit.model/dspf-edit.mode
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { extractMultiLineConstant, splitConstantValueAndKeywords } from '../dspf-edit.parser/dspf-edit.parser';
 import { menuPlacementRefusal } from './dspf-edit.menu-members';
-import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine, getSpecArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { DDS_COL, KEYWORD_LINE_PREFIX, positionLine, getSpecArea, getRowArea, getColArea, escapeDdsQuotes, unescapeDdsQuotes } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { findRecordEndInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 
@@ -89,8 +89,8 @@ async function handleEditConstantCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        // Get the current value without quotes for editing
-        const currentValueNoQuotes = element.name.slice(1, -1);
+        // Get the current value without quotes for editing, as it shows on screen ('' once)
+        const currentValueNoQuotes = unescapeDdsQuotes(element.name.slice(1, -1));
         
         // Get new text from user
         const newText = await getConstantTextFromUser(
@@ -560,14 +560,14 @@ function validateColumnInput(value: string, maxCols: number): string | null {
  * Updates an existing constant in the DDS file.
  * @param editor - The active text editor
  * @param element - The constant element to update
- * @param newText - The new text for the constant
+ * @param newText - The new text for the constant, as it shows on screen: each ' is written as ''
  */
 export async function updateExistingConstant(
     editor: vscode.TextEditor,
     element: { lineIndex: number },
     newText: string
 ): Promise<boolean> {
-    const newValue = `'${newText}'`;
+    const newValue = `'${escapeDdsQuotes(newText)}'`;
     const uri = editor.document.uri;
     const document = editor.document;
     const workspaceEdit = new vscode.WorkspaceEdit();
@@ -598,7 +598,8 @@ export async function updateExistingConstant(
  * @param constantInfo - Information about the new constant
  */
 export async function insertNewConstant(editor: vscode.TextEditor, constantInfo: NewConstantInfo): Promise<boolean> {
-    const newValue = `'${constantInfo.text}'`;
+    // constantInfo.text is the text as it shows on screen: each ' is written as ''
+    const newValue = `'${escapeDdsQuotes(constantInfo.text)}'`;
     const uri = editor.document.uri;
     const workspaceEdit = new vscode.WorkspaceEdit();
 

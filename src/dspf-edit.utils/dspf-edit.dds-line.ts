@@ -137,6 +137,25 @@ export function positionLine(row: number, col: number): string {
     return POSITION_LINE_PREFIX + formatPositionNumber(row) + formatPositionNumber(col);
 };
 
+// QUOTED LITERALS
+
+/**
+ * The text a quoted DDS literal shows on screen: inside the quotes, each single quote is coded
+ * twice ('Avenant d''annulation' shows Avenant d'annulation).
+ * @param coded - The literal's text as coded between its quotes
+ */
+export function unescapeDdsQuotes(coded: string): string {
+    return coded.replace(/''/g, "'");
+};
+
+/**
+ * The reverse of unescapeDdsQuotes: the text to write between a literal's quotes so it shows `text`.
+ * @param text - The text as it shows on screen
+ */
+export function escapeDdsQuotes(text: string): string {
+    return text.replace(/'/g, "''");
+};
+
 // LINE KINDS
 
 /** Whether a line starts a record: an "A" spec with 'R' as the type of name (manual position 17). */

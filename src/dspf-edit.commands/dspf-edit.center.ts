@@ -10,7 +10,7 @@ import { getRecordSize, getAvailableDisplayFormats, SYSTEM_FIELD_PLACEHOLDER, Dd
 import { resolveRecordSizeForFormat } from '../dspf-edit.parser/dspf-edit.parser';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { pickDisplayFormat } from '../dspf-edit.utils/dspf-edit.display-size';
-import { setPosition } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { setPosition, unescapeDdsQuotes } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // POSITION CENTERING FUNCTIONALITY
@@ -211,7 +211,7 @@ function getElementDisplayWidth(name: string): number {
         return systemPlaceholder.length;
     };
 
-    return name.length >= 2 && name.startsWith("'") && name.endsWith("'") ? name.length - 2 : name.length;
+    return name.length >= 2 && name.startsWith("'") && name.endsWith("'") ? unescapeDdsQuotes(name.slice(1, -1)).length : name.length;
 };
 
 // FILE MODIFICATION FUNCTIONS

@@ -112,7 +112,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
 **File**
   - New record.
   - Command keys: add, change, remove or condition with indicators. Keys that won't compile are caught: the same key as CA in one place and CF in another, or at both file and record level.
-  - Add Display Size: a second standard size (`*DS3`/`*DS4`) for a file that declares only one.
+  - Display Sizes: which standard sizes (`*DS3`/`*DS4`) the file declares and which one is the primary, the one a display that can show both uses. Add a size, remove one, or change their order.
   - Change Input Default (`CHGINPDFT`): removes the automatic underline of input fields.
   - Reference File (`REF`): the database file referenced fields take their definition from.
 
@@ -173,6 +173,7 @@ The menus created with `CRTMNU TYPE(*DSPF)`: the menu image (`MNUDDS` member) an
   - Mistakes the compiler would reject are underlined and listed in the **Problems** panel, with the compiler's message ID where confirmed and a Quick Fix where it's clear what was meant:
     - Indicators in the wrong columns (e.g. `50` typed one column early), and display size names such as `*DS4` out of place.
     - `SFLDROP`/`SFLFOLD` on a subfile where `SFLPAG` equals `SFLSIZ` (`CPF7885`).
+    - A field or constant on a window's message line or below the window (`CPD7830`), and a subfile control record with fields both above and below its subfile (`CPD7812`).
 
 📖 Manual: [Column ruler](https://christianlarsen.github.io/dspf-edit/guides/column-ruler/) · [Indicators in the wrong columns](https://christianlarsen.github.io/dspf-edit/guides/indicators/#indicators-in-the-wrong-columns) · [SFLPAG equal to SFLSIZ](https://christianlarsen.github.io/dspf-edit/guides/subfiles/#sflpag-equal-to-sflsiz)
 
@@ -218,7 +219,6 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 ## 📝 To Do
 
 - Bug fixes.  
-- Support removing a declared display size.  
 - Many new features to come!  
 
 ---
