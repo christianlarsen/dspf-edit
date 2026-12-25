@@ -15,7 +15,7 @@ Right-click the file node for:
 
 - **Create new records.**
 - **Command keys** — lists the file-level keys, to add, change, remove or condition them with indicators. Keys that won't compile are refused or flagged; see [Command Keys](/dspf-edit/guides/command-keys/).
-- **Add Display Size** — adds a second standard screen size (`*DS3`/`*DS4`) to a file that currently declares only one. See [Multiple Display Sizes](/dspf-edit/guides/display-sizes/).
+- **Display Sizes...** — which standard screen sizes (`*DS3`/`*DS4`) the file declares, and which one is the primary: adds a size, removes one, or changes their order. See [Multiple Display Sizes](/dspf-edit/guides/display-sizes/).
 - **Reference File** — adds, changes, or removes the file-level `REF` keyword. See [Referenced Fields](/dspf-edit/guides/referenced-fields/#reference-file-ref).
 
 ## Records level

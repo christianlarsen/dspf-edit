@@ -4,7 +4,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+### Added
+- File: **Display Sizes...**, in place of **Add Display Size**. It lists 24x80 (`*DS3`) and 27x132 (`*DS4`) like STRSDA's display size screen: check the sizes the file declares, and change their order with the arrows on each row. The first one checked is the **primary** size, the one a display that can show both sizes uses: a 27x132 session shows a file with `DSPSIZ(24 80 *DS3 27 132 *DS4)` in 24x80, so a window moved only for `*DS4` doesn't show there. From the same window:
+  - Adding a size, as before, now also as the primary one.
+  - Changing the primary size. A keyword with a line for each size keeps both values: its line without a condition gets the old primary's condition (`*DS3 WINDOW(...)` and `*DS4 WINDOW(...)`), as STRSDA writes it.
+  - Removing a size, which wasn't possible before. Its lines are deleted, and fields or constants shown only on it go with their keywords. Where the size that stays had its own line, that line replaces the one without a condition. The lines to delete are listed to confirm first.
+  
+  A field or constant with its own position for the other size, on a line of its own below it, isn't supported yet: with one in the file, removing a size or changing the primary one does nothing and says so.
+- Source checks: a field or constant on a window's message line (its last line, unless `WINDOW` has `*NOMSGLIN`) or below the window is shown as an error, with the compiler's message ID, `CPD7830` ("Start line number too large"). And a subfile control record with fields or constants both above and below its subfile, with `CPD7812` ("Subfile control record overlaps subfile record"): they must all be above it or all below it, however many lines are free between. With several display sizes, each size is checked with its own `WINDOW`, `SFLPAG` and positions.
+- Preview: a window's message line is hatched, and the window's own fields and constants can't be dragged, added or pasted onto it. In a subfile control record, they can't go onto the subfile's lines, or onto the other side of the subfile from the rest of the record.
+
 ### Fixed
+- Preview, with several display sizes: moving or resizing a window for one size only, when its `WINDOW` was on the record's own line (`R WIN01   WINDOW(8 20 6 36)`), copied the whole line for the other size, so the record was defined twice (`*DS4    R WIN01   WINDOW(19 91 6 36)`). The other size now gets a line of its own with only the keyword: `*DS4   WINDOW(19 91 6 36)`. The same goes for `SFLPAG` and `SFLSIZ` when they shared their line with another keyword, which was copied too.
 - A single quote inside a constant, written twice in the source (`'Avenant d''annulation'`), is shown once in the preview and takes one column, so a `+n` position after it lands in the right place ([#150](https://github.com/christianlarsen/dspf-edit/issues/150)). **Edit Constant** and **New Constant** show and take the text as it appears on screen and write each `'` as `''`; resizing, **Fill Constant** and **Center** count it once too.
 
 ## [1.25.0] - 2026-12-16

@@ -140,8 +140,8 @@
         "title": "New Record"
       },
       {
-        "command": "dspf-edit.add-display-size",
-        "title": "Add Display Size"
+        "command": "dspf-edit.display-sizes",
+        "title": "Display Sizes..."
       },
       {
         "command": "dspf-edit.add-buttons",
@@ -575,7 +575,7 @@
           "group": "file_navigation2@1"
         },
         {
-          "command": "dspf-edit.add-display-size",
+          "command": "dspf-edit.display-sizes",
           "when": "view == dspf-edit.schema-view && viewItem == file && !dspf-edit.isMenu",
           "group": "file_navigation2@2"
         },

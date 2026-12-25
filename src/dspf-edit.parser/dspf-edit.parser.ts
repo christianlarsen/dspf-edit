@@ -856,7 +856,7 @@ export function splitConstantValueAndKeywords(raw: string): { value: string; key
  * (*DSPATR RI)) — comes back as one token instead of being shredded into fragments.
  * @param text - Keyword text: zero or more keywords separated by spaces
  */
-function tokenizeKeywordText(text: string): string[] {
+export function tokenizeKeywordText(text: string): string[] {
     const tokens: string[] = [];
     let i = 0;
 

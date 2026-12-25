@@ -108,6 +108,8 @@ An active `ERRMSG()` on a window shows on the window's own reserved message line
 
 ![An active ERRMSG on the window's own message line, with the field in reverse image](/dspf-edit/screenshots/preview-window-error-message.png)
 
+That line is hatched in the preview, and the window's own fields and constants can't be dragged, added or pasted onto it: CRTDSPF rejects them with `CPD7830` ("Start line number too large"). With `*NOMSGLIN` the line is free. A field or constant already on that line, or below the window, is shown as an error in the **Problems** panel, for each display size with its own `WINDOW`.
+
 ## Windows and subfiles
 
 A subfile control (`SFLCTL`) record commonly shares a window with a separate "commands" record holding its function-key legend. See [Add Commands Record](/dspf-edit/guides/records/#add-commands-record) and [Subfiles](/dspf-edit/guides/subfiles/).

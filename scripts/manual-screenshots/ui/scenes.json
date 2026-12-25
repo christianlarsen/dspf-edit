@@ -208,12 +208,12 @@
     "select": {
       "file": true
     },
-    "command": "add-display-size",
+    "command": "display-sizes",
     "crop": [
       0,
       0,
       0.715,
-      0.42
+      0.16
     ]
   },
   {

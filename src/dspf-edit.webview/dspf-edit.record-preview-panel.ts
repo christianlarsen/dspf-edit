@@ -37,6 +37,7 @@ import { copyFormat, pasteFormat, getCopiedFormat } from '../dspf-edit.commands/
 import { HorizontalAlignment, WindowAlignment, WINDOW_ALIGNMENTS, computeAlignedColumns, computeWindowAlignedPosition } from '../dspf-edit.utils/dspf-edit.alignment';
 import { menuOptionOfConstant, findCmdPromptConstantLine, menuBottomLayout, menuLastTextRow, MenuCommandLine } from '../dspf-edit.utils/dspf-edit.menu';
 import { DDS_COL, formatRowField, formatPositionNumber, getRowArea, unescapeDdsQuotes } from '../dspf-edit.utils/dspf-edit.dds-line';
+import { PlacementLimits, placementRefusal } from './dspf-edit.preview-placement';
 import { getMenuCommandsFor, getMenuCreateOptions, setMenuCreateOptions, menuPlacementRefusal } from '../dspf-edit.commands/dspf-edit.menu-members';
 import { getIndicatorSets, saveIndicatorSet, deleteIndicatorSet } from '../dspf-edit.utils/dspf-edit.indicator-sets';
 import { getEditingMask } from './dspf-edit.preview-edit-masks';
@@ -572,6 +573,7 @@ export class RecordPreviewPanel {
         rowOffset: number;
         colOffset: number;
         minDetailRow: number | null;
+        limits: PlacementLimits;
     } | null {
         const recordInfo = this.lastRecordInfo;
         if (!recordInfo || !this.lastSize) {
@@ -631,7 +633,39 @@ export class RecordPreviewPanel {
             };
         };
 
-        return { recordInfo, size, isWindow, rowOffset, colOffset, minDetailRow };
+        // A window's last line is its message line, unless WINDOW has *NOMSGLIN
+        const windowInfo = isWindow ? findWindowAttribute(this.resolveWindowRecordName(), this.activeDisplayFormat) : undefined;
+        const lastElementRow = windowInfo?.hasOwnMessageLine ? rowOffset + size.rows - 1 : null;
+
+        // A subfile control record's subfile, as drawn behind it
+        let subfileRows: PlacementLimits['subfileRows'] = null;
+        if (isSflCtlRecordInfo(recordInfo)) {
+            const sflName = findSubfilePairRecordName(this.recordName);
+            const subfileItems = sflName ? this.buildBackgroundItemsFor(sflName) : undefined;
+            if (subfileItems && subfileItems.length > 0) {
+                subfileRows = { first: Math.min(...subfileItems.map(item => item.row)), last: Math.max(...subfileItems.map(item => item.row)) };
+            };
+        };
+
+        return { recordInfo, size, isWindow, rowOffset, colOffset, minDetailRow, limits: { lastElementRow, subfileRows, rowOffset } };
+    };
+
+    /**
+     * Why the previewed record's elements can't start on these rows (canvas rows), or undefined:
+     * a window's message line, or a control record's subfile lines and the other side of them.
+     * @param newRows - Rows the elements would start on
+     * @param movedLineIndexes - Source lines of elements being moved, left out of the ones staying
+     */
+    private placementRefusalFor(newRows: number[], movedLineIndexes: number[] = []): string | undefined {
+        const geometry = this.resolveActiveGeometry();
+        if (!geometry) {
+            return undefined;
+        };
+        const moved = new Set(movedLineIndexes);
+        const otherRows = [...this.lastItems, ...this.lastHiddenItems]
+            .filter(item => !item.isBackground && (item.kind === 'field' || item.kind === 'constant') && !moved.has(item.lineIndex))
+            .map(item => item.row);
+        return placementRefusal(geometry.limits, newRows, otherRows);
     };
 
     /**
@@ -794,6 +828,7 @@ export class RecordPreviewPanel {
             availableFormats,
             activeDisplayFormat: this.activeDisplayFormat ?? null,
             minDetailRow,
+            placementLimits: geometry.limits,
             items,
             hiddenItems,
             backgroundItems,
@@ -2016,7 +2051,8 @@ export class RecordPreviewPanel {
     private async moveElementsIfAllowed(moves: PreviewMove[]): Promise<void> {
         // On a menu, nothing goes on the rows the created menu keeps for itself
         const refusal = this.menuPlacementRefusalFor(moves.map(move =>
-            ({ lineIndex: move.lineIndex, row: move.newRow - move.rowOffset, col: move.newCol - move.colOffset })));
+            ({ lineIndex: move.lineIndex, row: move.newRow - move.rowOffset, col: move.newCol - move.colOffset })))
+            ?? this.placementRefusalFor(moves.map(move => move.newRow), moves.map(move => move.lineIndex));
         if (refusal) {
             vscode.window.showWarningMessage(refusal);
             this.render();
@@ -2637,6 +2673,11 @@ export class RecordPreviewPanel {
             vscode.window.showWarningMessage(
                 `Cannot place a ${kind} on row ${row} — it's occupied by the subfile header (rows below ${minDetailRow - rowOffset} only).`
             );
+            return null;
+        };
+        const refusal = this.placementRefusalFor([screenRow]);
+        if (refusal) {
+            vscode.window.showWarningMessage(refusal);
             return null;
         };
 
@@ -3381,7 +3422,8 @@ export class RecordPreviewPanel {
             );
             return;
         };
-        const refusal = this.menuPlacementRefusalFor(placed.map(p => ({ row: p.row, col: p.col })));
+        const refusal = this.menuPlacementRefusalFor(placed.map(p => ({ row: p.row, col: p.col })))
+            ?? this.placementRefusalFor(spans.map(s => s.row + rowOffset));
         if (refusal) {
             vscode.window.showWarningMessage(refusal);
             return;
