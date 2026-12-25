@@ -227,12 +227,12 @@ No known blocking issues right now. Please [open an issue](https://github.com/ch
 See the full changelog [here](./CHANGELOG.md).
 
 ### Latest
-**1.25.0** - 2026-12-16
-- Added: a "Hidden Fields..." window per record, to see, add, edit, copy and remove its hidden fields (`H`). From the tree, or from the preview's "⋮ Actions" with nothing selected.
-- Added: "Copy" and "Paste" of fields and constants in the preview, one or several, into the same record, another record in another tab, or another source. Also with `Ctrl`/`Cmd`+`C` and `Ctrl`/`Cmd`+`V`.
-- Added: a [Keyboard shortcuts](https://christianlarsen.github.io/dspf-edit/guides/screen-preview/#keyboard-shortcuts) table in the manual, with every key of the preview.
-- Changed: new hidden fields go after the hidden fields at the top of the record, and "Sort Elements" puts them first, in alphabetical order.
-- Removed: "Copy Field" and "Copy Constant" in the tree: fields and constants are copied in the preview.
+**1.26.0** - 2026-12-25
+- Added: "Display Sizes..." in place of "Add Display Size", to add a display size, remove one, or choose which one is the primary (the one a display that can show both uses), with the arrows on each row.
+- Added: source checks for two compile errors: a field or constant on a window's message line or below the window (`CPD7830`), and a subfile control record with elements both above and below its subfile (`CPD7812`).
+- Added: in the preview, a window's message line is hatched and nothing can be put on it, and a subfile control record's elements stay on one side of the subfile.
+- Fixed: moving a window for one display size only no longer defines its record twice.
+- Fixed: a quote written twice in a constant (`d''annulation`) shows once in the preview ([#150](https://github.com/christianlarsen/dspf-edit/issues/150)).
 
 ---
 
