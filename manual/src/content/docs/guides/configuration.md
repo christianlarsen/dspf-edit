@@ -3,7 +3,7 @@ title: Configuration
 description: Numeric formatting, new window and subfile records, preview overlay, source editor and preview color settings.
 ---
 
-![The Configuration panel: preview colors and decimal format](/dspf-edit/screenshots/ui-configuration.png)
+![The Configuration panel, with the Colors section open and the current value of each closed section on its right](/dspf-edit/screenshots/ui-configuration.png)
 
 The panel's settings are in sections that open and close with a click on their name: **New Records** (**Windows**, **Subfiles**), **Preview** (**Colors**, **Display Type**, **Overlay**, **Moving Elements**), **Numbers and Dates** (**Decimal Format**, **Date Separator**) and **Source Editor**. A closed section shows its current value on the right, and the panel remembers which ones you left open.
 
@@ -42,6 +42,10 @@ Without asking, the window is then sized and moved with the mouse in the [Screen
 ## New subfile records
 
 **New Records > Subfiles** in the **⚙ Configuration** panel says what **New Record** writes on the control record (`SFLCTL`) of a subfile, in a window or not. It only affects subfiles created from then on.
+
+![The Subfiles section: a row for each keyword and, below, the source New Record will write](/dspf-edit/screenshots/ui-configuration-subfiles.png)
+
+**What New Record will write**, at the bottom, shows the resulting control record and changes with each setting saved. `SFLCTL` and `SFL` stand for the names you give the records, and `SFLSIZ(....)` or `SFLPAG(....)` for a value with no proposal. A subfile in a window also gets the window's keywords.
 
 | Row | By default | What can change |
 |---|---|---|

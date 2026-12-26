@@ -12,7 +12,7 @@ import { fileSizeAttributes, getAvailableDisplayFormats, recordExists } from '..
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
-import { getNewSubfileSettings, newSubfileNeedsPaging, subfileControlFieldNames, subfileControlLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { getNewSubfileSettings, newSubfileNeedsPaging, subfileControlFieldNames, subfileControlLines, subfileControlRecordLine, subfileSizeLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
@@ -702,23 +702,21 @@ function generateRecordLines(config: NewRecordConfig): string[] {
 
         case 'SFL':
             if (config.subfileConfig) {
-                lines.push(generateSubfileControlLine(config.name, config.subfileConfig));
-                lines.push(generateSubfileSizeLine(config.subfileConfig.size));
-                lines.push(generateSubfilePageLine(config.subfileConfig.page));
+                lines.push(subfileControlRecordLine(config.name, config.subfileConfig.controlRecordName));
+                lines.push(...subfileSizeLines(String(config.subfileConfig.size), String(config.subfileConfig.page)));
                 lines.push(...subfileControlLines(getNewSubfileSettings()));
             }
             break;
 
         case 'SFLWDW':
             if (config.subfileConfig && config.windowConfig) {
-                lines.push(generateSubfileControlLine(config.name, config.subfileConfig));
+                lines.push(subfileControlRecordLine(config.name, config.subfileConfig.controlRecordName));
                 lines.push(...generateWindowLines(config.windowConfig.dimensionsByFormat));
                 if (config.windowConfig.title) {
                     lines.push(...generateWindowTitleLines(config.windowConfig.title));
                 }
                 lines.push(...generateWindowBorderLines());
-                lines.push(generateSubfileSizeLine(config.subfileConfig.size));
-                lines.push(generateSubfilePageLine(config.subfileConfig.page));
+                lines.push(...subfileSizeLines(String(config.subfileConfig.size), String(config.subfileConfig.page)));
                 lines.push(...subfileControlLines(getNewSubfileSettings()));
                 lines.push(...windowPositionFieldLinesOf(config.windowConfig));
             }
@@ -824,35 +822,6 @@ function generateWindowBorderLines(): string[] {
     const baseLine = ' '.repeat(5) + 'A' + ' '.repeat(38) + 'WDWBORDER((*COLOR BLU) (*DSPATR RI)-';
     const continuationLine = ' '.repeat(5) + 'A' + ' '.repeat(39) + "(*CHAR '" + ' '.repeat(8) + "')) ";
     return [baseLine, continuationLine];
-};
-
-/**
- * Generates a subfile control record line.
- * @param subfileName - Name of the subfile record
- * @param config - Subfile configuration
- * @returns Formatted subfile control line
- */
-function generateSubfileControlLine(subfileName: string, config: SubfileConfig): string {
-    return ' '.repeat(5) + 'A' + ' '.repeat(10) + 'R ' + config.controlRecordName.padEnd(10, ' ') + 
-           ' '.repeat(16) + 'SFLCTL(' + subfileName.trim() + ')';
-};
-
-/**
- * Generates a subfile size specification line.
- * @param size - Subfile size
- * @returns Formatted SFLSIZ line
- */
-function generateSubfileSizeLine(size: number): string {
-    return ' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLSIZ(' + String(size).padStart(4, '0') + ')';
-};
-
-/**
- * Generates a subfile page specification line.
- * @param page - Page size
- * @returns Formatted SFLPAG line
- */
-function generateSubfilePageLine(page: number): string {
-    return ' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLPAG(' + String(page).padStart(4, '0') + ')';
 };
 
 // DOCUMENT INSERTION FUNCTIONS

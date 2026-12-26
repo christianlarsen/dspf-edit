@@ -15,6 +15,8 @@ Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [S
 
 **Subfile Settings...** shows what a subfile control record (`SFLCTL`) has in one window: its size and page, its keywords with their indicators, and its hidden fields. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
 
+![The Subfile Settings window for a subfile control record](/dspf-edit/screenshots/ui-subfile-settings.png)
+
 - The rows are those of [New subfile records](/dspf-edit/guides/configuration/#new-subfile-records), with this subfile's values. Uncheck a keyword to take it out, or check one to add it.
 - Below them are the record's hidden fields that no keyword uses, such as `NRR` and `NBR`: change their name, or uncheck them to remove them. **New fields** adds more, as `4S 0`. To change a field's size or kind, use [Hidden Fields...](/dspf-edit/guides/fields/#hidden-fields).
 - A new name for a field also changes in the keywords that use it.

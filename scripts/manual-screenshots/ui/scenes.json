@@ -269,6 +269,21 @@
     ]
   },
   {
+    "name": "ui-subfile-settings",
+    "select": {
+      "record": "SFLCTL02"
+    },
+    "command": "subfile-settings",
+    "await": true,
+    "closeEditor": true,
+    "crop": [
+      0.62,
+      0.05,
+      1,
+      0.97
+    ]
+  },
+  {
     "name": "ui-column-ruler",
     "select": {
       "record": "DATA01"
@@ -286,7 +301,31 @@
   },
   {
     "name": "ui-configuration",
+    "openSections": [
+      "groupNewRecords",
+      "groupPreview",
+      "colors",
+      "groupNumbersDates"
+    ],
     "command": "configure-preview-colors",
+    "argument": "configuration",
+    "await": true,
+    "closeEditor": true,
+    "crop": [
+      0.62,
+      0.05,
+      1,
+      0.97
+    ]
+  },
+  {
+    "name": "ui-configuration-subfiles",
+    "openSections": [
+      "groupNewRecords",
+      "newSubfiles"
+    ],
+    "command": "configure-preview-colors",
+    "argument": "configuration",
     "await": true,
     "closeEditor": true,
     "crop": [

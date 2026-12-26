@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import {
-    DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, newSubfileNeedsPaging, subfileControlFieldNames, subfileControlLines
+    DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, newSubfileNeedsPaging, newSubfilePreviewLines, subfileControlFieldNames, subfileControlLines
 } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { newSubfileFormValues, readNewSubfileForm } from '../dspf-edit.webview/dspf-edit.new-subfile-form';
 
@@ -22,6 +22,21 @@ suite('New subfile settings', () => {
             '     A            WSFLDNAM      10A  H',
             '     A            WSFLRRN        5S 0H'
         ]);
+    });
+
+    test('the preview is the whole control record', () => {
+        const start = (settings: NewSubfileSettings) => newSubfilePreviewLines(settings).slice(0, 3);
+        assert.deepStrictEqual(start(DEFAULT_NEW_SUBFILE_SETTINGS), [
+            '     A          R SFLCTL                    SFLCTL(SFL)',
+            '     A                                      SFLSIZ(....)',
+            '     A                                      SFLPAG(....)'
+        ]);
+        const sized = withSettings({ size: '15', page: '14' });
+        assert.deepStrictEqual(start(sized).slice(1), [
+            '     A                                      SFLSIZ(0015)',
+            '     A                                      SFLPAG(0014)'
+        ]);
+        assert.deepStrictEqual(newSubfilePreviewLines(sized).slice(3), subfileControlLines(sized));
     });
 
     test('leaving out a keyword leaves out its hidden fields', () => {

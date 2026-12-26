@@ -17,7 +17,7 @@ import { getColumnRulerEnabled, setColumnRulerEnabled } from '../dspf-edit.utils
 import { NEW_WINDOW_MODE_OPTIONS, NewWindowMode, getNewWindowMode, setNewWindowMode } from '../dspf-edit.utils/dspf-edit.new-window-settings';
 import { refreshColumnRuler } from '../dspf-edit.listeners/dspf-edit.column-ruler';
 import { getOpenConfigurationSections, setOpenConfigurationSections } from '../dspf-edit.utils/dspf-edit.configuration-sections';
-import { DEFAULT_NEW_SUBFILE_SETTINGS, getNewSubfileSettings, setNewSubfileSettings } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { DEFAULT_NEW_SUBFILE_SETTINGS, getNewSubfileSettings, newSubfilePreviewLines, setNewSubfileSettings } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { NewSubfileFormValues, SUBFILE_FORM_SCRIPT, SUBFILE_FORM_STYLES, newSubfileFormHtml, newSubfileFormValues, readNewSubfileForm } from './dspf-edit.new-subfile-form';
 import { DISPLAY_TYPE_OPTIONS, DisplayType, getDisplayType, setDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settings';
 
@@ -157,8 +157,14 @@ export class PreviewColorsPanel {
         this.panel.webview.postMessage({
             type: 'updateNewSubfile', sent, errors: errors ?? {},
             values: errors ? undefined : newSubfileFormValues(getNewSubfileSettings()),
-            summary: this.newSubfileSummary()
+            summary: this.newSubfileSummary(),
+            preview: this.newSubfilePreview()
         });
+    };
+
+    /** The source New Record would write with the saved settings, from the 'A' column on. */
+    private newSubfilePreview(): string[] {
+        return newSubfilePreviewLines(getNewSubfileSettings()).map(line => line.substring(5));
     };
 
     private newSubfileSummary(): string {
@@ -378,6 +384,10 @@ ${newWindowModeRows}
 <div id="newSubfileForm" data-summary="${this.newSubfileSummary()}">${newSubfileFormHtml(getNewSubfileSettings())}</div>
 <p class="error" id="newSubfileNotSaved" hidden>Not saved: correct the values marked above.</p>
 <button id="resetNewSubfile" class="btn-secondary">Reset to Default</button>
+<div class="source-preview">
+<p class="hint">What New Record will write:</p>
+<pre id="newSubfilePreview" tabindex="0">${this.newSubfilePreview().map(line => `<div>${line.replace(/&/g, '&amp;')}</div>`).join('')}</pre>
+</div>
 `),
             displayTypeSection: block('section', 'displayTypeSection', 'Display Type', `
 <p class="hint">The kind of display the preview draws for. Selection fields (single and multiple choice) look different on each.</p>
@@ -482,6 +492,28 @@ ${SUBFILE_FORM_STYLES}
     }
     .section > .content {
         padding: 4px 4px 14px 22px;
+    }
+    /* Stays in sight while the form above it is scrolled. */
+    .source-preview {
+        position: sticky;
+        bottom: 0;
+        margin-top: 16px;
+        padding: 8px 0;
+        background: var(--vscode-editor-background);
+        border-top: 1px solid var(--vscode-input-border, #555555);
+    }
+    .source-preview p.hint {
+        margin-bottom: 6px;
+    }
+    .source-preview pre {
+        margin: 0;
+        padding: 6px 8px;
+        max-height: 35vh;
+        overflow: auto;
+        font-family: var(--vscode-editor-font-family, monospace);
+        font-size: 11px;
+        line-height: 1.35;
+        background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
     }
     p.hint {
         font-size: 12px;
@@ -685,7 +717,21 @@ ${SUBFILE_FORM_SCRIPT}
         vscode.postMessage({ type: 'resetNewSubfile' });
     });
 
-    function updateNewSubfile({ sent, values, errors, summary }) {
+    // Shows the new source, and brings its first changed line into view.
+    function updateNewSubfilePreview(lines) {
+        const preview = document.getElementById('newSubfilePreview');
+        const before = [...preview.children].map(line => line.textContent);
+        const changed = lines.findIndex((line, index) => line !== before[index]);
+        if (changed < 0 && lines.length === before.length) {
+            return;
+        };
+        preview.replaceChildren(...lines.map(text => Object.assign(document.createElement('div'), { textContent: text })));
+        const line = preview.children[changed < 0 ? lines.length - 1 : changed];
+        preview.scrollTop = line.offsetTop - preview.offsetTop - preview.clientHeight / 2;
+    }
+
+    function updateNewSubfile({ sent, values, errors, summary, preview }) {
+        updateNewSubfilePreview(preview);
         subfileControls.forEach(control => {
             const key = control.dataset.subfile;
             // What was typed since the form was sent stays.

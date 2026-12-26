@@ -190,3 +190,26 @@ export function subfileControlLines(settings: NewSubfileSettings): string[] {
     }));
     return lines;
 };
+
+/** A subfile control record's first line. */
+export function subfileControlRecordLine(subfileName: string, controlName: string): string {
+    return `${' '.repeat(5)}A${' '.repeat(10)}R ${controlName.padEnd(10)}${' '.repeat(16)}SFLCTL(${subfileName.trim()})`;
+};
+
+/** SFLSIZ and SFLPAG, written with four digits. */
+export function subfileSizeLines(size: string, page: string): string[] {
+    return [keywordLine(`SFLSIZ(${size.padStart(4, '0')})`), keywordLine(`SFLPAG(${page.padStart(4, '0')})`)];
+};
+
+/**
+ * The control record New Record would write with these settings, for the Configuration panel. The
+ * record names are examples, and a size or page without a proposed value shows as '....', since
+ * New Record asks for them.
+ */
+export function newSubfilePreviewLines(settings: NewSubfileSettings): string[] {
+    return [
+        subfileControlRecordLine('SFL', 'SFLCTL'),
+        ...subfileSizeLines(settings.size || '....', settings.page || '....'),
+        ...subfileControlLines(settings)
+    ];
+};
