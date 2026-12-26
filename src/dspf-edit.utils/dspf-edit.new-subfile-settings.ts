@@ -16,10 +16,13 @@ export interface SubfileKeywordSetting {
 };
 
 /**
- * What New Record writes on a subfile control record, besides its name, SFLSIZ and SFLPAG, which
- * are asked for each time.
+ * What New Record writes on a subfile control record. Its name, SFLSIZ and SFLPAG are asked for each
+ * time; for those two, these are the values proposed.
  */
 export interface NewSubfileSettings {
+    /** The SFLSIZ and SFLPAG proposed, '1' to '9999', or '' to propose none. */
+    size: string;
+    page: string;
     overlay: SubfileKeywordSetting;
     /** RTNCSRLOC(&recordField &nameField), with its two hidden fields. */
     cursorLocation: { include: boolean; recordField: string; nameField: string };
@@ -40,6 +43,8 @@ export interface NewSubfileSettings {
 };
 
 export const DEFAULT_NEW_SUBFILE_SETTINGS: NewSubfileSettings = {
+    size: '',
+    page: '',
     overlay: { include: true, condition: '' },
     cursorLocation: { include: true, recordField: 'WSRECNAM', nameField: 'WSFLDNAM' },
     cursorRecordNumber: { include: true, field: 'WSFLRRN' },

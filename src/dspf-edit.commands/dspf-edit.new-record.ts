@@ -633,11 +633,13 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         return null;
     };
 
-    const needsPaging = newSubfileNeedsPaging(getNewSubfileSettings());
+    const settings = getNewSubfileSettings();
+    const needsPaging = newSubfileNeedsPaging(settings);
     const minSize = needsPaging ? 2 : 1;
     const size = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Size',
         prompt: `Enter total records in subfile (${minSize}-9999)`,
+        value: settings.size,
         placeHolder: '10',
         validateInput: (value) => validateNumericRange(value, minSize, 9999, "Subfile size")
     });
@@ -650,6 +652,7 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         prompt: needsPaging
             ? `Enter records per page, fewer than the subfile's ${Number(size)}, as SFLDROP and SFLFOLD need it`
             : 'Enter records per page (1-9999)',
+        value: settings.page,
         placeHolder: '9',
         validateInput: (value) => validateNumericRange(value, 1, needsPaging ? Number(size) - 1 : 9999, "Page size")
     });

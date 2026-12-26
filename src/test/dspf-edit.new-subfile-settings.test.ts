@@ -94,6 +94,17 @@ suite('New subfile settings: the Configuration form', () => {
         };
     });
 
+    test('proposed SFLSIZ and SFLPAG', () => {
+        const { settings } = read({ size: '0011', page: ' 10 ' });
+        assert.deepStrictEqual([settings?.size, settings?.page], ['11', '10']);
+        for (const wrong of ['0', '10000', '-1', '1.5', 'x']) {
+            assert.deepStrictEqual(Object.keys(read({ size: wrong }).errors ?? {}), ['size']);
+        };
+        assert.ok(read({ size: '10', page: '10' }).settings);
+        assert.deepStrictEqual(Object.keys(read({ size: '10', page: '10', 'drop.include': true }).errors ?? {}), ['page']);
+        assert.ok(read({ page: '10', 'drop.include': true }).settings);
+    });
+
     test('an unchecked keyword is not checked: a wrong value goes back to its default', () => {
         const { settings } = read({ 'clear.include': false, 'clear.condition': '', 'cursorRecordNumber.include': false, programFields: 'WSFLRRN' });
         assert.deepStrictEqual(settings?.clear, { include: false, condition: '80' });

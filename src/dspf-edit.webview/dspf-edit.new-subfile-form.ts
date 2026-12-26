@@ -6,7 +6,7 @@
 
 import { parseIndicatorInput } from '../dspf-edit.commands/dspf-edit.add-indicators';
 import { validateFieldNameFormat } from '../dspf-edit.commands/dspf-edit.edit-field';
-import { DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, SUBFILE_END_TYPES } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, SUBFILE_END_TYPES, newSubfileNeedsPaging } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 
 /** The Subfiles form's controls as the page sends them: text boxes and lists as text, check boxes as booleans. */
 export type NewSubfileFormValues = Record<string, string | boolean>;
@@ -22,10 +22,17 @@ interface FormRow {
     description: string;
     /** Its check box; without one, it's always written. */
     include?: string;
-    controls: { key: string; label: string; kind: 'indicator' | 'name' | 'names' | 'endType' | 'key' }[];
+    controls: { key: string; label: string; kind: 'indicator' | 'name' | 'names' | 'endType' | 'key' | 'number' }[];
 };
 
 const ROWS: FormRow[] = [
+    {
+        title: 'SFLSIZ, SFLPAG', description: 'Proposed when asking for them. Blank for no proposal',
+        controls: [
+            { key: 'size', label: 'Size', kind: 'number' },
+            { key: 'page', label: 'Page', kind: 'number' }
+        ]
+    },
     {
         title: 'OVERLAY', description: 'Shown without erasing the screen first', include: 'overlay.include',
         controls: [{ key: 'overlay.condition', label: 'Indicator', kind: 'indicator' }]
@@ -83,6 +90,8 @@ const ROWS: FormRow[] = [
 /** The value of each control of the form for these settings. */
 export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFormValues {
     return {
+        'size': settings.size,
+        'page': settings.page,
         'overlay.include': settings.overlay.include,
         'overlay.condition': settings.overlay.condition,
         'cursorLocation.include': settings.cursorLocation.include,
@@ -149,6 +158,15 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
         return String(defaults[key]);
     };
 
+    const recordCount = (key: string): string => {
+        const typed = text(key);
+        if (typed === '' || (/^\d{1,4}$/.test(typed) && Number(typed) > 0)) {
+            return typed && String(Number(typed));
+        };
+        errors[key] = 'Type a number from 1 to 9999, or leave it blank.';
+        return '';
+    };
+
     const commandKey = (key: string, included: boolean): string => {
         const match = /^(CA|CF)0?([1-9]|1\d|2[0-4])$/.exec(text(key));
         if (match) {
@@ -163,6 +181,8 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
     const included = (key: string) => values[`${key}.include`] === true;
     const endType = text('end.type');
     const settings: NewSubfileSettings = {
+        size: recordCount('size'),
+        page: recordCount('page'),
         overlay: { include: included('overlay'), condition: indicator('overlay.condition', included('overlay')) },
         cursorLocation: {
             include: included('cursorLocation'),
@@ -190,6 +210,10 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
         errors['fold.key'] ??= `SFLDROP and SFLFOLD must use the same key (${settings.drop.key}).`;
     };
 
+    if (newSubfileNeedsPaging(settings) && settings.size && settings.page && Number(settings.page) >= Number(settings.size)) {
+        errors['page'] ??= 'With SFLDROP or SFLFOLD, the page must be smaller than the size.';
+    };
+
     return Object.keys(errors).length > 0 ? { errors } : { settings };
 };
 
@@ -203,7 +227,7 @@ export function newSubfileFormHtml(settings: NewSubfileSettings): string {
             const value = escapeHtml(String(values[key]));
             const input = kind === 'endType'
                 ? `<select data-subfile="${key}">${SUBFILE_END_TYPES.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
-                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
+                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' || kind === 'number' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
             return `<label>${label} ${input}</label>`;
         }).join('\n');
         const checkbox = row.include

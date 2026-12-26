@@ -41,10 +41,11 @@ Without asking, the window is then sized and moved with the mouse in the [Screen
 
 ## New subfile records
 
-**New Records > Subfiles** in the **⚙ Configuration** panel says what **New Record** writes on the control record (`SFLCTL`) of a subfile, in a window or not. It only affects subfiles created from then on. `SFLSIZ` and `SFLPAG` aren't here: they are asked for each time.
+**New Records > Subfiles** in the **⚙ Configuration** panel says what **New Record** writes on the control record (`SFLCTL`) of a subfile, in a window or not. It only affects subfiles created from then on.
 
 | Row | By default | What can change |
 |---|---|---|
+| `SFLSIZ`, `SFLPAG` | No proposal | The values proposed. **New Record** still asks for both, with these already typed: `Enter` accepts them |
 | `OVERLAY` | Written, no indicator | Leave it out, indicator |
 | `RTNCSRLOC` | `&WSRECNAM &WSFLDNAM` | Leave it out, names of its two fields |
 | `SFLCSRRRN` | `&WSFLRRN` | Leave it out, name of its field |

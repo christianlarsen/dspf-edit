@@ -374,7 +374,7 @@ ${dateSeparatorRows}
 ${newWindowModeRows}
 `),
             newSubfiles: block('section', 'newSubfiles', 'Subfiles', `
-<p class="hint">What New Record writes on the control record of a subfile, in a window or not. Its size and page are asked for each time. Unchecking a keyword also leaves out its hidden fields. Indicators: 80 for on, N80 for off, blank for none.</p>
+<p class="hint">What New Record writes on the control record of a subfile, in a window or not. Its size and page are asked for each time, starting from the ones here. Unchecking a keyword also leaves out its hidden fields. Indicators: 80 for on, N80 for off, blank for none.</p>
 <div id="newSubfileForm" data-summary="${this.newSubfileSummary()}">${newSubfileFormHtml(getNewSubfileSettings())}</div>
 <p class="error" id="newSubfileNotSaved" hidden>Not saved: correct the values marked above.</p>
 <button id="resetNewSubfile" class="btn-secondary">Reset to Default</button>
@@ -510,7 +510,7 @@ ${displayTypeRows}
         text-transform: uppercase;
     }
     .subfile-row input.indicator { width: 4ch; }
-    .subfile-row input.key { width: 5ch; }
+    .subfile-row input.key, .subfile-row input.number { width: 5ch; }
     .subfile-row input.name { width: 11ch; }
     .subfile-row input.names { width: 24ch; }
     .subfile-row :disabled { opacity: 0.4; }
