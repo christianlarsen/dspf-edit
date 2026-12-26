@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import {
-    DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, subfileControlFieldNames, subfileControlLines
+    DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, newSubfileNeedsPaging, subfileControlFieldNames, subfileControlLines
 } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { newSubfileFormValues, readNewSubfileForm } from '../dspf-edit.webview/dspf-edit.new-subfile-form';
 
@@ -76,6 +76,22 @@ suite('New subfile settings: the Configuration form', () => {
         };
         assert.deepStrictEqual(Object.keys(read({ 'cursorLocation.recordField': '1ABC' }).errors ?? {}), ['cursorLocation.recordField']);
         assert.deepStrictEqual(Object.keys(read({ programFields: 'NRR, wsflrrn' }).errors ?? {}), ['programFields']);
+    });
+
+    test('SFLDROP and SFLFOLD: their key, the same for both, and their lines', () => {
+        const both = { 'drop.include': true, 'fold.include': true, 'fold.condition': '41' };
+        const { settings } = read({ ...both, 'drop.key': 'cf4', 'fold.key': 'CF04' });
+        const lines = subfileControlLines(settings!);
+        assert.ok(lines.includes(' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLDROP(CF04)'));
+        assert.ok(lines.includes('     A  41'.padEnd(44, ' ') + 'SFLFOLD(CF04)'));
+        assert.strictEqual(newSubfileNeedsPaging(settings!), true);
+        assert.strictEqual(newSubfileNeedsPaging(DEFAULT_NEW_SUBFILE_SETTINGS), false);
+
+        assert.deepStrictEqual(Object.keys(read({ ...both, 'fold.key': 'CF05' }).errors ?? {}), ['fold.key']);
+        assert.ok(read({ 'drop.include': true, 'fold.key': 'CF05' }).settings);
+        for (const wrong of ['', 'F10', 'CF00', 'CF25', 'CB01']) {
+            assert.deepStrictEqual(Object.keys(read({ 'drop.include': true, 'drop.key': wrong }).errors ?? {}), ['drop.key']);
+        };
     });
 
     test('an unchecked keyword is not checked: a wrong value goes back to its default', () => {

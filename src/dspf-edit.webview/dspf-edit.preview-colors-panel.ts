@@ -510,6 +510,7 @@ ${displayTypeRows}
         text-transform: uppercase;
     }
     .subfile-row input.indicator { width: 4ch; }
+    .subfile-row input.key { width: 5ch; }
     .subfile-row input.name { width: 11ch; }
     .subfile-row input.names { width: 24ch; }
     .subfile-row :disabled { opacity: 0.4; }

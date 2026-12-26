@@ -52,10 +52,13 @@ Without asking, the window is then sized and moved with the mouse in the [Screen
 | `SFLDSPCTL` | `N80` | Leave it out, indicator |
 | `SFLCLR` | `80` | Leave it out, indicator (required) |
 | `SFLEND` | `*MORE`, `N80` | Leave it out, type (`*MORE`, `*PLUS`, `*SCRBAR`), indicator (required) |
+| `SFLDROP` | Not written | Add it, key (`CF10`), indicator |
+| `SFLFOLD` | Not written | Add it, key (`CF10`), indicator |
 | Program fields | `NRR, NBR` | Names of the hidden `4S 0` fields for your program, or none |
 
 - An indicator is typed as `80` (on) or `N80` (off). Leave it blank for none.
 - Leaving out `RTNCSRLOC` or `SFLCSRRRN` leaves out their hidden fields too, and a renamed field changes in the keyword and in its definition.
+- `SFLDROP` and `SFLFOLD` must use the same key if both are written. With either of them, **New Record** only takes an `SFLPAG` smaller than `SFLSIZ`, since the file doesn't compile when they're equal. They only make a difference on a subfile whose records take more than one line. See [Fold and truncate](/dspf-edit/guides/subfiles/#fold-and-truncate-sfldropsflfold).
 - Changes save immediately, unless a value isn't valid: it's marked with the reason, and nothing is saved until it's corrected.
 - **Reset to Default** goes back to the values in the table.
 

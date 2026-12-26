@@ -22,7 +22,7 @@ interface FormRow {
     description: string;
     /** Its check box; without one, it's always written. */
     include?: string;
-    controls: { key: string; label: string; kind: 'indicator' | 'name' | 'names' | 'endType' }[];
+    controls: { key: string; label: string; kind: 'indicator' | 'name' | 'names' | 'endType' | 'key' }[];
 };
 
 const ROWS: FormRow[] = [
@@ -61,6 +61,20 @@ const ROWS: FormRow[] = [
         ]
     },
     {
+        title: 'SFLDROP', description: 'Starts truncated, one line per record. The key folds it', include: 'drop.include',
+        controls: [
+            { key: 'drop.key', label: 'Key', kind: 'key' },
+            { key: 'drop.condition', label: 'Indicator', kind: 'indicator' }
+        ]
+    },
+    {
+        title: 'SFLFOLD', description: 'Starts folded, records in full. The key truncates it', include: 'fold.include',
+        controls: [
+            { key: 'fold.key', label: 'Key', kind: 'key' },
+            { key: 'fold.condition', label: 'Indicator', kind: 'indicator' }
+        ]
+    },
+    {
         title: 'Program fields', description: 'Hidden 4S 0 fields for the program, separated by commas. Blank for none',
         controls: [{ key: 'programFields', label: 'Names', kind: 'names' }]
     }
@@ -84,6 +98,12 @@ export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFo
         'end.include': settings.end.include,
         'end.condition': settings.end.condition,
         'end.type': settings.end.type,
+        'drop.include': settings.drop.include,
+        'drop.condition': settings.drop.condition,
+        'drop.key': settings.drop.key,
+        'fold.include': settings.fold.include,
+        'fold.condition': settings.fold.condition,
+        'fold.key': settings.fold.key,
         'programFields': settings.programFields.join(', ')
     };
 };
@@ -129,6 +149,17 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
         return String(defaults[key]);
     };
 
+    const commandKey = (key: string, included: boolean): string => {
+        const match = /^(CA|CF)0?([1-9]|1\d|2[0-4])$/.exec(text(key));
+        if (match) {
+            return match[1] + match[2].padStart(2, '0');
+        };
+        if (included) {
+            errors[key] = 'Type a key from CF01 to CF24, or CA01 to CA24.';
+        };
+        return String(defaults[key]);
+    };
+
     const included = (key: string) => values[`${key}.include`] === true;
     const endType = text('end.type');
     const settings: NewSubfileSettings = {
@@ -150,7 +181,13 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
             condition: indicator('end.condition', included('end'), true),
             type: SUBFILE_END_TYPES.includes(endType) ? endType : DEFAULT_NEW_SUBFILE_SETTINGS.end.type
         },
+        drop: { include: included('drop'), condition: indicator('drop.condition', included('drop')), key: commandKey('drop.key', included('drop')) },
+        fold: { include: included('fold'), condition: indicator('fold.condition', included('fold')), key: commandKey('fold.key', included('fold')) },
         programFields: text('programFields').split(/[\s,]+/).filter(Boolean).map(name => fieldName('programFields', true, name))
+    };
+
+    if (settings.drop.include && settings.fold.include && settings.drop.key !== settings.fold.key) {
+        errors['fold.key'] ??= `SFLDROP and SFLFOLD must use the same key (${settings.drop.key}).`;
     };
 
     return Object.keys(errors).length > 0 ? { errors } : { settings };
@@ -166,7 +203,7 @@ export function newSubfileFormHtml(settings: NewSubfileSettings): string {
             const value = escapeHtml(String(values[key]));
             const input = kind === 'endType'
                 ? `<select data-subfile="${key}">${SUBFILE_END_TYPES.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
-                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
+                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
             return `<label>${label} ${input}</label>`;
         }).join('\n');
         const checkbox = row.include

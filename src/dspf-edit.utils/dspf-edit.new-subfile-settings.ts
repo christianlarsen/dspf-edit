@@ -32,6 +32,9 @@ export interface NewSubfileSettings {
     clear: SubfileKeywordSetting;
     /** SFLEND(type). It always needs an indicator. */
     end: SubfileKeywordSetting & { type: string };
+    /** SFLDROP(key) and SFLFOLD(key), the key written as 'CF10'. With both, they must use the same one. */
+    drop: SubfileKeywordSetting & { key: string };
+    fold: SubfileKeywordSetting & { key: string };
     /** Hidden 4S 0 fields for the program's own use; no keyword uses them. */
     programFields: string[];
 };
@@ -44,6 +47,8 @@ export const DEFAULT_NEW_SUBFILE_SETTINGS: NewSubfileSettings = {
     displayControl: { include: true, condition: 'N80' },
     clear: { include: true, condition: '80' },
     end: { include: true, condition: 'N80', type: '*MORE' },
+    drop: { include: false, condition: '', key: 'CF10' },
+    fold: { include: false, condition: '', key: 'CF10' },
     programFields: ['NRR', 'NBR']
 };
 
@@ -64,6 +69,14 @@ export function getNewSubfileSettings(): NewSubfileSettings {
  */
 export async function setNewSubfileSettings(settings: NewSubfileSettings | undefined): Promise<void> {
     await ExtensionState.context.globalState.update(NEW_SUBFILE_STORAGE_KEY, settings);
+};
+
+/**
+ * Whether a new subfile's SFLPAG must be less than its SFLSIZ: with SFLDROP or SFLFOLD, the file
+ * doesn't compile when they're equal (see validation/dspf-edit.subfile-keywords.ts).
+ */
+export function newSubfileNeedsPaging(settings: NewSubfileSettings): boolean {
+    return settings.drop.include || settings.fold.include;
 };
 
 /** A hidden field of the control record: its name and its length, type and decimals. */
@@ -131,6 +144,8 @@ export function subfileControlLines(settings: NewSubfileSettings): string[] {
     add('SFLDSPCTL', settings.displayControl);
     add('SFLCLR', settings.clear);
     add(`SFLEND(${settings.end.type})`, settings.end);
+    add(`SFLDROP(${settings.drop.key})`, settings.drop);
+    add(`SFLFOLD(${settings.fold.key})`, settings.fold);
 
     lines.push(...subfileControlFields(settings).map(hiddenFieldLine));
     return lines;

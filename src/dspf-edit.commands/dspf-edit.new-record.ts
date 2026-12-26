@@ -12,7 +12,7 @@ import { fileSizeAttributes, getAvailableDisplayFormats, recordExists } from '..
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
-import { getNewSubfileSettings, subfileControlFieldNames, subfileControlLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { getNewSubfileSettings, newSubfileNeedsPaging, subfileControlFieldNames, subfileControlLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
@@ -633,11 +633,13 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         return null;
     };
 
+    const needsPaging = newSubfileNeedsPaging(getNewSubfileSettings());
+    const minSize = needsPaging ? 2 : 1;
     const size = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Size',
-        prompt: 'Enter total records in subfile (1-9999)',
+        prompt: `Enter total records in subfile (${minSize}-9999)`,
         placeHolder: '10',
-        validateInput: (value) => validateNumericRange(value, 1, 9999, "Subfile size")
+        validateInput: (value) => validateNumericRange(value, minSize, 9999, "Subfile size")
     });
     if (!size) {
         return null;
@@ -645,9 +647,11 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
 
     const page = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Page Size',
-        prompt: 'Enter records per page (1-9999)',
+        prompt: needsPaging
+            ? `Enter records per page, fewer than the subfile's ${Number(size)}, as SFLDROP and SFLFOLD need it`
+            : 'Enter records per page (1-9999)',
         placeHolder: '9',
-        validateInput: (value) => validateNumericRange(value, 1, 9999, "Page size")
+        validateInput: (value) => validateNumericRange(value, 1, needsPaging ? Number(size) - 1 : 9999, "Page size")
     });
     if (!page) {
         return null;
