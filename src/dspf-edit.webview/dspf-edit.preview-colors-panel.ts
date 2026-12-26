@@ -17,6 +17,8 @@ import { getColumnRulerEnabled, setColumnRulerEnabled } from '../dspf-edit.utils
 import { NEW_WINDOW_MODE_OPTIONS, NewWindowMode, getNewWindowMode, setNewWindowMode } from '../dspf-edit.utils/dspf-edit.new-window-settings';
 import { refreshColumnRuler } from '../dspf-edit.listeners/dspf-edit.column-ruler';
 import { getOpenConfigurationSections, setOpenConfigurationSections } from '../dspf-edit.utils/dspf-edit.configuration-sections';
+import { DEFAULT_NEW_SUBFILE_SETTINGS, getNewSubfileSettings, setNewSubfileSettings } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { NewSubfileFormValues, newSubfileFormHtml, newSubfileFormValues, readNewSubfileForm } from './dspf-edit.new-subfile-form';
 import { DISPLAY_TYPE_OPTIONS, DisplayType, getDisplayType, setDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settings';
 
 /** The messages the Configuration panel's page posts to the extension. */
@@ -36,7 +38,9 @@ type ConfigurationMessage =
     | { type: 'setDateSeparator'; value: DateSeparatorFormat }
     | { type: 'resetDateSeparator' }
     | { type: 'fetchDateSeparatorFromIBMi' }
-    | { type: 'setOpenSections'; value: string[] };
+    | { type: 'setOpenSections'; value: string[] }
+    | { type: 'setNewSubfile'; values: NewSubfileFormValues }
+    | { type: 'resetNewSubfile' };
 
 /**
  * The extension's "⚙ Configuration" webview panel. Lets the user pick the record preview's colors
@@ -143,6 +147,25 @@ export class PreviewColorsPanel {
         this.panel.webview.postMessage({ type: 'updateDateSeparator', value: getDateSeparatorFormat() });
     };
 
+    /**
+     * Tells the page's Subfiles form what came of it: the values as saved (an indicator typed 'n5'
+     * is saved as 'N05'), or what has to be corrected before it's saved.
+     * @param sent - The values the page sent, or undefined to replace whatever it shows
+     * @param errors - What's wrong, by control; nothing was saved then
+     */
+    private updateNewSubfileForm(sent?: NewSubfileFormValues, errors?: Record<string, string>): void {
+        this.panel.webview.postMessage({
+            type: 'updateNewSubfile', sent, errors: errors ?? {},
+            values: errors ? undefined : newSubfileFormValues(getNewSubfileSettings()),
+            summary: this.newSubfileSummary()
+        });
+    };
+
+    private newSubfileSummary(): string {
+        const [saved, defaults] = [getNewSubfileSettings(), DEFAULT_NEW_SUBFILE_SETTINGS].map(settings => JSON.stringify(newSubfileFormValues(settings)));
+        return saved === defaults ? 'Default' : 'Customized';
+    };
+
     private async onDidReceiveMessage(message: ConfigurationMessage): Promise<void> {
         switch (message?.type) {
             case 'setColor':
@@ -221,6 +244,18 @@ export class PreviewColorsPanel {
             case 'setOverlaySubfilePair':
                 await setOverlaySubfilePair(!!message.value);
                 RecordPreviewPanel.refreshOverlays();
+                break;
+            case 'setNewSubfile': {
+                const { settings, errors } = readNewSubfileForm(message.values);
+                if (settings) {
+                    await setNewSubfileSettings(settings);
+                };
+                this.updateNewSubfileForm(message.values, errors);
+                break;
+            };
+            case 'resetNewSubfile':
+                await setNewSubfileSettings(undefined);
+                this.updateNewSubfileForm();
                 break;
             case 'setOpenSections':
                 await setOpenConfigurationSections(message.value);
@@ -338,6 +373,12 @@ ${dateSeparatorRows}
 <p class="hint">How New Record creates a window, or a subfile in a window. Without asking, the window is created at its default size, to be sized and moved with the mouse in the preview, and its title is set afterwards with Change Window Title.</p>
 ${newWindowModeRows}
 `),
+            newSubfiles: block('section', 'newSubfiles', 'Subfiles', `
+<p class="hint">What New Record writes on the control record of a subfile, in a window or not. Its size and page are asked for each time. Unchecking a keyword also leaves out its hidden fields. Indicators: 80 for on, N80 for off, blank for none.</p>
+<div id="newSubfileForm" data-summary="${this.newSubfileSummary()}">${newSubfileFormHtml(getNewSubfileSettings())}</div>
+<p class="error" id="newSubfileNotSaved" hidden>Not saved: correct the values marked above.</p>
+<button id="resetNewSubfile" class="btn-secondary">Reset to Default</button>
+`),
             displayTypeSection: block('section', 'displayTypeSection', 'Display Type', `
 <p class="hint">The kind of display the preview draws for. Selection fields (single and multiple choice) look different on each.</p>
 ${displayTypeRows}
@@ -431,6 +472,53 @@ ${displayTypeRows}
         overflow: hidden;
         text-overflow: ellipsis;
     }
+    .subfile-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        padding: 6px 0;
+        font-size: 12px;
+    }
+    .subfile-row .keyword {
+        flex: 1 1 200px;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .subfile-row small {
+        opacity: 0.7;
+    }
+    .subfile-row .no-check {
+        flex: none;
+        width: 21px;
+    }
+    .subfile-row .controls {
+        margin-left: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+    .subfile-row input[type="text"], .subfile-row select {
+        background: var(--vscode-input-background, #3c3c3c);
+        color: var(--vscode-input-foreground, inherit);
+        border: 1px solid var(--vscode-input-border, #555555);
+        border-radius: 2px;
+        padding: 2px 4px;
+        font-family: var(--vscode-editor-font-family, monospace);
+        font-size: 12px;
+        text-transform: uppercase;
+    }
+    .subfile-row input.indicator { width: 4ch; }
+    .subfile-row input.name { width: 11ch; }
+    .subfile-row input.names { width: 24ch; }
+    .subfile-row :disabled { opacity: 0.4; }
+    .subfile-row input.invalid { border-color: var(--vscode-inputValidation-errorBorder, #be1100); }
+    .error {
+        font-size: 12px;
+        color: var(--vscode-errorForeground, #f48771);
+    }
+    .subfile-row .error { flex-basis: 100%; }
     .group {
         border-bottom: 1px solid var(--vscode-input-border, #555555);
         padding: 4px 0;
@@ -506,7 +594,7 @@ ${displayTypeRows}
 </style>
 </head>
 <body>
-${block('group', 'groupNewRecords', 'New Records', sections.newWindows)}
+${block('group', 'groupNewRecords', 'New Records', sections.newWindows + sections.newSubfiles)}
 ${block('group', 'groupPreview', 'Preview', sections.colors + sections.displayTypeSection + sections.overlay + sections.moving)}
 ${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalFormatSection + sections.dateSeparatorSection)}
 <div class="group">${sections.sourceEditor}</div>
@@ -518,6 +606,7 @@ ${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalForma
     const isChecked = id => document.getElementById(id).checked;
     const summaries = {
         newWindows: () => checkedOption('newWindowMode'),
+        newSubfiles: () => document.getElementById('newSubfileForm').dataset.summary,
         colors: () => {
             const changed = [...document.querySelectorAll('input[type="color"]')]
                 .filter(input => input.value.toLowerCase() !== input.dataset.default.toLowerCase()).length;
@@ -630,6 +719,56 @@ ${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalForma
         });
     });
 
+    const subfileControls = [...document.querySelectorAll('[data-subfile]')];
+    const subfileValue = control => control.type === 'checkbox' ? control.checked : control.value;
+
+    // The controls of an unchecked keyword are disabled: it isn't written.
+    function updateSubfileRows() {
+        document.querySelectorAll('.subfile-row').forEach(row => {
+            const checkbox = row.querySelector('input[type="checkbox"]');
+            row.querySelectorAll('.controls [data-subfile]').forEach(control => {
+                control.disabled = !!checkbox && !checkbox.checked;
+            });
+        });
+    }
+    updateSubfileRows();
+
+    subfileControls.forEach(control => {
+        control.addEventListener('change', () => {
+            updateSubfileRows();
+            const values = Object.fromEntries(subfileControls.map(each => [each.dataset.subfile, subfileValue(each)]));
+            vscode.postMessage({ type: 'setNewSubfile', values });
+        });
+    });
+
+    document.getElementById('resetNewSubfile').addEventListener('click', () => {
+        vscode.postMessage({ type: 'resetNewSubfile' });
+    });
+
+    function updateNewSubfile({ sent, values, errors, summary }) {
+        subfileControls.forEach(control => {
+            const key = control.dataset.subfile;
+            // What was typed since the form was sent stays.
+            if (values && (!sent || subfileValue(control) === sent[key])) {
+                if (control.type === 'checkbox') {
+                    control.checked = values[key];
+                } else {
+                    control.value = values[key];
+                };
+            };
+            control.classList.toggle('invalid', key in errors);
+        });
+        document.querySelectorAll('.subfile-row').forEach(row => {
+            const invalid = row.querySelector('.invalid');
+            const error = row.querySelector('.error');
+            error.textContent = invalid ? errors[invalid.dataset.subfile] : '';
+            error.hidden = !invalid;
+        });
+        document.getElementById('newSubfileNotSaved').hidden = Object.keys(errors).length === 0;
+        document.getElementById('newSubfileForm').dataset.summary = summary;
+        updateSubfileRows();
+    }
+
     // Reset/Fetch don't reload the panel's html (see updateDecimalFormatRadio's comment on the
     // extension side for why) — they instead send this message so the already-live radios get
     // updated directly, without depending on a reload happening at all.
@@ -655,6 +794,9 @@ ${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalForma
             document.querySelectorAll('input[name="dateSeparator"]').forEach(input => {
                 input.checked = input.value === event.data.value;
             });
+        };
+        if (event.data?.type === 'updateNewSubfile') {
+            updateNewSubfile(event.data);
         };
         updateSummaries();
     });

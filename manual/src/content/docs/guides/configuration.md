@@ -1,11 +1,11 @@
 ---
 title: Configuration
-description: Numeric formatting, new window records, preview overlay, source editor and preview color settings.
+description: Numeric formatting, new window and subfile records, preview overlay, source editor and preview color settings.
 ---
 
 ![The Configuration panel: preview colors and decimal format](/dspf-edit/screenshots/ui-configuration.png)
 
-The panel's settings are in sections that open and close with a click on their name: **New Records** (**Windows**), **Preview** (**Colors**, **Display Type**, **Overlay**, **Moving Elements**), **Numbers and Dates** (**Decimal Format**, **Date Separator**) and **Source Editor**. A closed section shows its current value on the right, and the panel remembers which ones you left open.
+The panel's settings are in sections that open and close with a click on their name: **New Records** (**Windows**, **Subfiles**), **Preview** (**Colors**, **Display Type**, **Overlay**, **Moving Elements**), **Numbers and Dates** (**Decimal Format**, **Date Separator**) and **Source Editor**. A closed section shows its current value on the right, and the panel remembers which ones you left open.
 
 ## Numeric (decimal) formatting
 
@@ -38,6 +38,26 @@ This only affects how numeric fields are *rendered in the preview* — it doesn'
 - **Create relative to the cursor**: the same, as `WINDOW(*DFT 10 40)`.
 
 Without asking, the window is then sized and moved with the mouse in the [Screen Preview](/dspf-edit/guides/screen-preview/), and its title set with **Change Window Title**. A subfile in a window still asks for what belongs to the subfile. To place a window at the line and position in fields (`WINDOW(&LIN &POS ...)`), use **Change Window Size** afterwards. See [Windows](/dspf-edit/guides/windows/).
+
+## New subfile records
+
+**New Records > Subfiles** in the **⚙ Configuration** panel says what **New Record** writes on the control record (`SFLCTL`) of a subfile, in a window or not. It only affects subfiles created from then on. `SFLSIZ` and `SFLPAG` aren't here: they are asked for each time.
+
+| Row | By default | What can change |
+|---|---|---|
+| `OVERLAY` | Written, no indicator | Leave it out, indicator |
+| `RTNCSRLOC` | `&WSRECNAM &WSFLDNAM` | Leave it out, names of its two fields |
+| `SFLCSRRRN` | `&WSFLRRN` | Leave it out, name of its field |
+| `SFLDSP` | `N80` | Indicator. It's always written, as a subfile needs it |
+| `SFLDSPCTL` | `N80` | Leave it out, indicator |
+| `SFLCLR` | `80` | Leave it out, indicator (required) |
+| `SFLEND` | `*MORE`, `N80` | Leave it out, type (`*MORE`, `*PLUS`, `*SCRBAR`), indicator (required) |
+| Program fields | `NRR, NBR` | Names of the hidden `4S 0` fields for your program, or none |
+
+- An indicator is typed as `80` (on) or `N80` (off). Leave it blank for none.
+- Leaving out `RTNCSRLOC` or `SFLCSRRRN` leaves out their hidden fields too, and a renamed field changes in the keyword and in its definition.
+- Changes save immediately, unless a value isn't valid: it's marked with the reason, and nothing is saved until it's corrected.
+- **Reset to Default** goes back to the values in the table.
 
 ## Display type
 

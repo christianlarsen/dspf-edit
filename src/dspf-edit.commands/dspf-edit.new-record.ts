@@ -12,7 +12,7 @@ import { fileSizeAttributes, getAvailableDisplayFormats, recordExists } from '..
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
-import { DEFAULT_NEW_SUBFILE_SETTINGS, subfileControlFieldNames, subfileControlLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { getNewSubfileSettings, subfileControlFieldNames, subfileControlLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
@@ -179,7 +179,7 @@ async function collectRecordConfiguration(needsDspsiz: boolean): Promise<NewReco
     let subfileConfig: SubfileConfig | undefined | null;
 
     if (recordType === 'WINDOW' || recordType === 'SFLWDW') {
-        windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? subfileControlFieldNames(DEFAULT_NEW_SUBFILE_SETTINGS) : []);
+        windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? subfileControlFieldNames(getNewSubfileSettings()) : []);
         if (!windowConfig) {
             return null;
         };
@@ -698,7 +698,7 @@ function generateRecordLines(config: NewRecordConfig): string[] {
                 lines.push(generateSubfileControlLine(config.name, config.subfileConfig));
                 lines.push(generateSubfileSizeLine(config.subfileConfig.size));
                 lines.push(generateSubfilePageLine(config.subfileConfig.page));
-                lines.push(...subfileControlLines(DEFAULT_NEW_SUBFILE_SETTINGS));
+                lines.push(...subfileControlLines(getNewSubfileSettings()));
             }
             break;
 
@@ -712,7 +712,7 @@ function generateRecordLines(config: NewRecordConfig): string[] {
                 lines.push(...generateWindowBorderLines());
                 lines.push(generateSubfileSizeLine(config.subfileConfig.size));
                 lines.push(generateSubfilePageLine(config.subfileConfig.page));
-                lines.push(...subfileControlLines(DEFAULT_NEW_SUBFILE_SETTINGS));
+                lines.push(...subfileControlLines(getNewSubfileSettings()));
                 lines.push(...windowPositionFieldLinesOf(config.windowConfig));
             }
             break;

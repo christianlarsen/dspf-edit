@@ -7,6 +7,10 @@ Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [S
 
 ![A subfile preview with header and detail rows](/dspf-edit/screenshots/captura9.png)
 
+## Creating a subfile
+
+**New Record** creates the subfile record and its control record, asking for the control record's name, `SFLSIZ` and `SFLPAG`. The other keywords, indicators and hidden fields of the control record are set in the **⚙ Configuration** panel. See [New subfile records](/dspf-edit/guides/configuration/#new-subfile-records).
+
 ## Subfile page rows
 
 The preview shows all `SFLPAG` rows for the subfile (in several columns for a [horizontal subfile](#subfile-columns-sfllin)), and pairs the subfile detail record with its `SFLCTL` header record so both preview together as they'd actually appear on screen. The other half appears checked and locked in the [Overlay](/dspf-edit/guides/screen-preview/#overlay) list, and checking a subfile record as an overlay brings its other half too.

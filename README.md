@@ -187,6 +187,7 @@ Through the [Code for i](https://marketplace.visualstudio.com/items?itemName=Hal
 ### 🎛️ Configuration panel
   - Preview colors, decimal format and date separator, and **Display Type** (graphical or text only).
   - How **New Record** creates windows: asking, at a fixed position, or relative to the cursor.
+  - What **New Record** writes on a subfile's control record: keywords, indicators and hidden fields.
   - Which records the preview overlays on its own, whether moving an element keeps its relative ("+n") position, and the column ruler.
 
 📖 Manual: [Configuration](https://christianlarsen.github.io/dspf-edit/guides/configuration/)

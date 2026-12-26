@@ -2,6 +2,7 @@ import * as assert from 'assert';
 import {
     DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, subfileControlFieldNames, subfileControlLines
 } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { newSubfileFormValues, readNewSubfileForm } from '../dspf-edit.webview/dspf-edit.new-subfile-form';
 
 const withSettings = (changes: Partial<NewSubfileSettings>): NewSubfileSettings => ({ ...DEFAULT_NEW_SUBFILE_SETTINGS, ...changes });
 
@@ -45,5 +46,41 @@ suite('New subfile settings', () => {
         }));
         assert.ok(lines.includes(' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLDSP'));
         assert.ok(lines.includes('     A  91'.padEnd(44, ' ') + 'SFLEND(*PLUS)'));
+    });
+});
+
+suite('New subfile settings: the Configuration form', () => {
+    const read = (changes: Record<string, string | boolean>) =>
+        readNewSubfileForm({ ...newSubfileFormValues(DEFAULT_NEW_SUBFILE_SETTINGS), ...changes });
+
+    test('settings survive the form unchanged', () => {
+        assert.deepStrictEqual(read({}).settings, DEFAULT_NEW_SUBFILE_SETTINGS);
+    });
+
+    test('indicators and names are tidied up', () => {
+        const { settings } = read({ 'end.condition': 'n5', 'overlay.condition': ' 7 ', 'cursorRecordNumber.field': 'rrn', programFields: 'a b,, c' });
+        assert.strictEqual(settings?.end.condition, 'N05');
+        assert.strictEqual(settings?.overlay.condition, '07');
+        assert.strictEqual(settings?.cursorRecordNumber.field, 'RRN');
+        assert.deepStrictEqual(settings?.programFields, ['A', 'B', 'C']);
+        assert.deepStrictEqual(read({ programFields: '' }).settings?.programFields, []);
+    });
+
+    test('SFLCLR and SFLEND need an indicator, SFLDSP does not', () => {
+        assert.deepStrictEqual(Object.keys(read({ 'clear.condition': '', 'end.condition': '', 'display.condition': '' }).errors ?? {}), ['clear.condition', 'end.condition']);
+    });
+
+    test('wrong indicators and names, and a field defined twice', () => {
+        for (const wrong of ['00', 'X80', 'N']) {
+            assert.deepStrictEqual(Object.keys(read({ 'display.condition': wrong }).errors ?? {}), ['display.condition']);
+        };
+        assert.deepStrictEqual(Object.keys(read({ 'cursorLocation.recordField': '1ABC' }).errors ?? {}), ['cursorLocation.recordField']);
+        assert.deepStrictEqual(Object.keys(read({ programFields: 'NRR, wsflrrn' }).errors ?? {}), ['programFields']);
+    });
+
+    test('an unchecked keyword is not checked: a wrong value goes back to its default', () => {
+        const { settings } = read({ 'clear.include': false, 'clear.condition': '', 'cursorRecordNumber.include': false, programFields: 'WSFLRRN' });
+        assert.deepStrictEqual(settings?.clear, { include: false, condition: '80' });
+        assert.deepStrictEqual(subfileControlFieldNames(settings!), ['WSFLRRN', 'WSRECNAM', 'WSFLDNAM']);
     });
 });

@@ -4,7 +4,10 @@
     utils/dspf-edit.new-subfile-settings.ts
 */
 
+import { ExtensionState } from '../dspf-edit.states/state';
 import { DDS_COL, KEYWORD_LINE_PREFIX, replaceAt } from './dspf-edit.dds-line';
+
+const NEW_SUBFILE_STORAGE_KEY = 'dspf-edit.newSubfileSettings';
 
 /** A keyword that can be left out, and the indicator it's conditioned on ('80', 'N80', or '' for none). */
 export interface SubfileKeywordSetting {
@@ -25,6 +28,7 @@ export interface NewSubfileSettings {
     /** SFLDSP can't be left out: a subfile control record needs it. */
     display: { condition: string };
     displayControl: SubfileKeywordSetting;
+    /** SFLCLR. It always needs an indicator: without one it would clear the subfile on every output. */
     clear: SubfileKeywordSetting;
     /** SFLEND(type). It always needs an indicator. */
     end: SubfileKeywordSetting & { type: string };
@@ -41,6 +45,25 @@ export const DEFAULT_NEW_SUBFILE_SETTINGS: NewSubfileSettings = {
     clear: { include: true, condition: '80' },
     end: { include: true, condition: 'N80', type: '*MORE' },
     programFields: ['NRR', 'NBR']
+};
+
+/** What SFLEND can show; after *SCRBAR, what displays without graphics show instead of the scroll bar. */
+export const SUBFILE_END_TYPES = ['*MORE', '*PLUS', '*SCRBAR', '*SCRBAR *PLUS', '*SCRBAR *MORE'];
+
+/**
+ * What New Record writes on a subfile control record, as set in the Configuration panel. Stored in
+ * the extension's own global storage, like the panel's other settings.
+ */
+export function getNewSubfileSettings(): NewSubfileSettings {
+    return { ...DEFAULT_NEW_SUBFILE_SETTINGS, ...ExtensionState.context.globalState.get<Partial<NewSubfileSettings>>(NEW_SUBFILE_STORAGE_KEY) };
+};
+
+/**
+ * Saves what New Record writes on a subfile control record.
+ * @param settings - The new settings, or undefined to go back to the default ones
+ */
+export async function setNewSubfileSettings(settings: NewSubfileSettings | undefined): Promise<void> {
+    await ExtensionState.context.globalState.update(NEW_SUBFILE_STORAGE_KEY, settings);
 };
 
 /** A hidden field of the control record: its name and its length, type and decimals. */
