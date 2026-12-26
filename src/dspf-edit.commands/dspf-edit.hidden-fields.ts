@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import { FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
+import { keywordUsesField } from '../dspf-edit.utils/dspf-edit.field-references';
 import { findElementInsertionPoint } from '../dspf-edit.utils/dspf-edit.source-lines';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { generateNewFieldLine } from './dspf-edit.edit-field';
@@ -60,7 +61,7 @@ export function describeFieldDefinition(field: FieldInfo): string {
 export function isNamedByRecordKeywords(editor: vscode.TextEditor, recordName: string, name: string): boolean {
     parseDocument(editor.document.getText());
     const attributes = findRecord(recordName)?.attributes ?? [];
-    return attributes.some(attr => new RegExp(`&${name.replace(/[$#@]/g, '\\$&')}(?![A-Z0-9@#$_])`, 'i').test(attr.value));
+    return attributes.some(attr => keywordUsesField(attr.value, name));
 };
 
 // EDITING

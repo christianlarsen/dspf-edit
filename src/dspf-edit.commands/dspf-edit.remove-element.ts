@@ -9,6 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { FieldInfo, ConstantInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { parseIndicatorsFromLine } from '../dspf-edit.utils/dspf-edit.source-lines';
+import { findKeywordsUsingField } from '../dspf-edit.utils/dspf-edit.field-references';
 import { isMenuCmdPromptLine } from '../dspf-edit.utils/dspf-edit.document';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
@@ -148,7 +149,7 @@ export async function removeElements(editor: vscode.TextEditor, nodes: DdsNode[]
     const names = plans.map(p => `${p.elementType} ${p.element.name}`).join(', ');
     const choice = await vscode.window.showWarningMessage(
         `Delete ${plans.length} elements: ${names}?`,
-        { modal: true },
+        { modal: true, detail: usedFieldsWarning(plans) },
         "Delete",
         "Cancel"
     );
@@ -318,6 +319,20 @@ function createDeletionPlan(
 };
 
 /**
+ * What to say about the fields to delete that keywords staying in the record use, or undefined when
+ * there are none.
+ */
+function usedFieldsWarning(plans: ElementDeletionPlan[]): string | undefined {
+    const lines = plans.filter(plan => plan.elementType === 'field').flatMap(plan => {
+        const record = findRecord(plan.recordName);
+        const removedLines = new Set(plans.filter(other => other.recordName === plan.recordName).map(other => other.element.lineIndex));
+        const keywords = record ? findKeywordsUsingField(record, plan.element.name, removedLines) : [];
+        return keywords.length > 0 ? [`${plan.element.name} is used by ${keywords.map(keyword => keyword.value).join(', ')}.`] : [];
+    });
+    return lines.length > 0 ? [...lines, 'The file will not compile until that is changed too.'].join('\n') : undefined;
+};
+
+/**
  * Shows a confirmation dialog with details about what will be deleted.
  * @param deletionPlan - The deletion plan to show
  * @returns True if user confirms deletion, false otherwise
@@ -325,12 +340,12 @@ function createDeletionPlan(
 async function showDeletionConfirmation(deletionPlan: ElementDeletionPlan): Promise<boolean> {
     const { element, elementType, ranges, totalLines } = deletionPlan;
     
-    let message = `Are you sure you want to delete ${elementType} ${element.name}?`;
+    const message = `Are you sure you want to delete ${elementType} ${element.name}?`;
     
     // Show confirmation dialog
     const choice = await vscode.window.showWarningMessage(
         message,
-        { modal: true },
+        { modal: true, detail: usedFieldsWarning([deletionPlan]) },
         "Delete",
         "Cancel"
     );

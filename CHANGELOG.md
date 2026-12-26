@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **⚙ Configuration** panel: its settings are now in sections that open and close, grouped as **New Records**, **Preview**, **Numbers and Dates** and **Source Editor**. A closed section shows its current value, and the panel remembers which ones were left open. **Configure Preview Colors...** opens it at the colors. The settings themselves and their saved values don't change.
 
 ### Fixed
+- Renaming a field, with **Rename** or **Edit Field**, left its old name in the keywords that use it, such as `RTNCSRLOC`, `SFLCSRRRN`, `WINDOW` or `CSRLOC`, and the file didn't compile. The name now changes there too, in the record's keywords and in those of its fields and constants. Removing a field that a keyword uses says which one before deleting it.
 - **⚙ Configuration** panel: after switching to another tab in the same editor group and back, it could show the values it was opened with instead of the ones chosen since.
 
 ## [1.26.0] - 2026-12-25
