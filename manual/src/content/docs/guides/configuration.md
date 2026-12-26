@@ -5,6 +5,8 @@ description: Numeric formatting, new window records, preview overlay, source edi
 
 ![The Configuration panel: preview colors and decimal format](/dspf-edit/screenshots/ui-configuration.png)
 
+The panel's settings are in sections that open and close with a click on their name: **New Records** (**Windows**), **Preview** (**Colors**, **Display Type**, **Overlay**, **Moving Elements**), **Numbers and Dates** (**Decimal Format**, **Date Separator**) and **Source Editor**. A closed section shows its current value on the right, and the panel remembers which ones you left open.
+
 ## Numeric (decimal) formatting
 
 The decimal point and thousands-separator convention used to preview `EDTCDE()`-edited numeric fields — for example `1,234.56` (US) versus `1.234,56` (European) — is configurable from the **⚙ Configuration** panel in the [Screen Preview](/dspf-edit/guides/screen-preview/).
@@ -29,7 +31,7 @@ This only affects how numeric fields are *rendered in the preview* — it doesn'
 
 ## New window records
 
-The **New Window Records** section of the **⚙ Configuration** panel says how **New Record** creates a window record, or a subfile in a window. Changes save immediately.
+**New Records > Windows** in the **⚙ Configuration** panel says how **New Record** creates a window record, or a subfile in a window. Changes save immediately.
 
 - **Ask for size and position** (the default): it asks for the window's size, its position and its title.
 - **Create at a fixed position**: it asks nothing about the window and creates it as `WINDOW(2 2 10 40)`.
@@ -39,7 +41,7 @@ Without asking, the window is then sized and moved with the mouse in the [Screen
 
 ## Display type
 
-The **Display Type** section of the **⚙ Configuration** panel says what kind of display the [Screen Preview](/dspf-edit/guides/screen-preview/) draws for. The same display file looks different on each, and changes apply to an open preview at once.
+**Preview > Display Type** in the **⚙ Configuration** panel says what kind of display the [Screen Preview](/dspf-edit/guides/screen-preview/) draws for. The same display file looks different on each, and changes apply to an open preview at once.
 
 - **Graphical** (the default): how most emulators show a screen, on a display that supports the enhanced interface. A selection field shows a radio button (`SNGCHCFLD`) or a check box (`MLTCHCFLD`) before each choice, starting at the field's position, without its input field or choice numbers, and each choice's mnemonic is underlined. With `*NOSLTIND` there are none, and the text starts at the field's position.
 - **Text only**: as the screen designer shows it. A selection field shows its input field, with the choices numbered after it (`1. DEV`).
@@ -48,7 +50,7 @@ See [Selection fields](/dspf-edit/guides/fields/#selection-fields).
 
 ## Preview overlay
 
-Two settings in the **Preview Overlay** section of the **⚙ Configuration** panel control the [Overlay](/dspf-edit/guides/screen-preview/#overlay) list of the Screen Preview. Both are on by default, and changes save immediately.
+Two settings in **Preview > Overlay**, in the **⚙ Configuration** panel, control the [Overlay](/dspf-edit/guides/screen-preview/#overlay) list of the Screen Preview. Both are on by default, and changes save immediately.
 
 - **Show a subfile's detail and control records together**: while on, previewing a subfile record, or checking one as an overlay, also shows its other half, checked and locked. Turn it off to preview a subfile record on its own, and check its other half yourself when you want it.
 - **Keep checked overlays when switching to another record**: while on, the overlays you checked stay checked when you switch to another record of the same file. Turn it off to start each record with only what's added on its own: its subfile pair (if the setting above is on) and the record named in its `WINDOW(record-name)`.
@@ -57,7 +59,7 @@ The record named in `WINDOW(record-name)` is always shown, whatever these settin
 
 ## Moving elements
 
-**Change relative positions to fixed ones when moving an element** (on by default) decides what happens when a field or constant with a relative position (a "+n" Position, or a blank Line) is dragged in the preview. On, it gets a fixed position. Off, it stays relative: it can only be moved along its row, and its "+n" is written again. See [Repositioning by drag](/dspf-edit/guides/screen-preview/#repositioning-by-drag).
+**Change relative positions to fixed ones when moving an element** (in **Preview > Moving Elements**, on by default) decides what happens when a field or constant with a relative position (a "+n" Position, or a blank Line) is dragged in the preview. On, it gets a fixed position. Off, it stays relative: it can only be moved along its row, and its "+n" is written again. See [Repositioning by drag](/dspf-edit/guides/screen-preview/#repositioning-by-drag).
 
 ## Source editor
 
@@ -69,7 +71,7 @@ The **Source Editor** section of the **⚙ Configuration** panel has one setting
 
 The colors used to render the green-screen preview itself can be customized:
 
-- **Configure Preview Colors...** opens the color configuration.
+- **Configure Preview Colors...** opens the **⚙ Configuration** panel at **Preview > Colors**.
 - **Reset Preview Colors to Default** restores the built-in defaults.
 
 This is separate from the DDS `DSPATR`/color keywords you apply to fields and constants — see [Colors and Attributes](/dspf-edit/guides/colors-attributes/).

@@ -1,0 +1,114 @@
+/*
+    Christian Larsen, 2026
+    "Display file DDS edit"
+    utils/dspf-edit.new-subfile-settings.ts
+*/
+
+import { DDS_COL, KEYWORD_LINE_PREFIX, replaceAt } from './dspf-edit.dds-line';
+
+/** A keyword that can be left out, and the indicator it's conditioned on ('80', 'N80', or '' for none). */
+export interface SubfileKeywordSetting {
+    include: boolean;
+    condition: string;
+};
+
+/**
+ * What New Record writes on a subfile control record, besides its name, SFLSIZ and SFLPAG, which
+ * are asked for each time.
+ */
+export interface NewSubfileSettings {
+    overlay: SubfileKeywordSetting;
+    /** RTNCSRLOC(&recordField &nameField), with its two hidden fields. */
+    cursorLocation: { include: boolean; recordField: string; nameField: string };
+    /** SFLCSRRRN(&field), with its hidden field. */
+    cursorRecordNumber: { include: boolean; field: string };
+    /** SFLDSP can't be left out: a subfile control record needs it. */
+    display: { condition: string };
+    displayControl: SubfileKeywordSetting;
+    clear: SubfileKeywordSetting;
+    /** SFLEND(type). It always needs an indicator. */
+    end: SubfileKeywordSetting & { type: string };
+    /** Hidden 4S 0 fields for the program's own use; no keyword uses them. */
+    programFields: string[];
+};
+
+export const DEFAULT_NEW_SUBFILE_SETTINGS: NewSubfileSettings = {
+    overlay: { include: true, condition: '' },
+    cursorLocation: { include: true, recordField: 'WSRECNAM', nameField: 'WSFLDNAM' },
+    cursorRecordNumber: { include: true, field: 'WSFLRRN' },
+    display: { condition: 'N80' },
+    displayControl: { include: true, condition: 'N80' },
+    clear: { include: true, condition: '80' },
+    end: { include: true, condition: 'N80', type: '*MORE' },
+    programFields: ['NRR', 'NBR']
+};
+
+/** A hidden field of the control record: its name and its length, type and decimals. */
+interface HiddenField {
+    name: string;
+    length: number;
+    dataType: string;
+    decimals?: number;
+};
+
+/** The hidden fields a new subfile control record gets, in the order they're written. */
+function subfileControlFields(settings: NewSubfileSettings): HiddenField[] {
+    const fields: HiddenField[] = settings.programFields.map(name => ({ name, length: 4, dataType: 'S', decimals: 0 }));
+    if (settings.cursorLocation.include) {
+        fields.push(
+            { name: settings.cursorLocation.recordField, length: 10, dataType: 'A' },
+            { name: settings.cursorLocation.nameField, length: 10, dataType: 'A' }
+        );
+    };
+    if (settings.cursorRecordNumber.include) {
+        fields.push({ name: settings.cursorRecordNumber.field, length: 5, dataType: 'S', decimals: 0 });
+    };
+    return fields;
+};
+
+/** The names of the hidden fields a new subfile control record gets. */
+export function subfileControlFieldNames(settings: NewSubfileSettings): string[] {
+    return subfileControlFields(settings).map(field => field.name);
+};
+
+/** A keyword line, conditioned on one indicator ('80', 'N80') or on none (''). */
+function keywordLine(keyword: string, condition: string = ''): string {
+    // The first indicator takes positions 8-10, its N (or a blank) in position 8.
+    return replaceAt(KEYWORD_LINE_PREFIX, DDS_COL.CONDITION_START + 1, condition.padStart(3, ' ')) + keyword;
+};
+
+function hiddenFieldLine(field: HiddenField): string {
+    let line = replaceAt('     A', DDS_COL.NAME_START, field.name);
+    line = replaceAt(line, DDS_COL.LENGTH_START, String(field.length).padStart(DDS_COL.LENGTH_END - DDS_COL.LENGTH_START, ' '));
+    line = replaceAt(line, DDS_COL.DATA_TYPE, field.dataType);
+    line = replaceAt(line, DDS_COL.DECIMALS_START, (field.decimals === undefined ? '' : String(field.decimals)).padStart(2, ' '));
+    return replaceAt(line, DDS_COL.USAGE, 'H');
+};
+
+/**
+ * The lines of a new subfile control record that follow SFLSIZ and SFLPAG: its other keywords, then
+ * the hidden fields those keywords and the program use.
+ */
+export function subfileControlLines(settings: NewSubfileSettings): string[] {
+    const lines: string[] = [];
+    const add = (keyword: string, setting: SubfileKeywordSetting) => {
+        if (setting.include) {
+            lines.push(keywordLine(keyword, setting.condition));
+        };
+    };
+
+    add('OVERLAY', settings.overlay);
+    if (settings.cursorLocation.include) {
+        lines.push(keywordLine(`RTNCSRLOC(&${settings.cursorLocation.recordField} &${settings.cursorLocation.nameField})`));
+    };
+    if (settings.cursorRecordNumber.include) {
+        lines.push(keywordLine(`SFLCSRRRN(&${settings.cursorRecordNumber.field})`));
+    };
+    lines.push(keywordLine('SFLDSP', settings.display.condition));
+    add('SFLDSPCTL', settings.displayControl);
+    add('SFLCLR', settings.clear);
+    add(`SFLEND(${settings.end.type})`, settings.end);
+
+    lines.push(...subfileControlFields(settings).map(hiddenFieldLine));
+    return lines;
+};

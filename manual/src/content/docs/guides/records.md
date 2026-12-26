@@ -11,7 +11,7 @@ Right-click the **Records** node, or the **File** node, and choose **New Record*
 
 ![Creating a new record: step 1 asks for its name](/dspf-edit/screenshots/ui-new-record.png)
 
-For a window, or a subfile in a window, it asks for the window's size, position and title — unless the **New Window Records** setting says to create it without asking, at its default size. See [Configuration](/dspf-edit/guides/configuration/#new-window-records).
+For a window, or a subfile in a window, it asks for the window's size, position and title — unless the **New Records > Windows** setting says to create it without asking, at its default size. See [Configuration](/dspf-edit/guides/configuration/#new-window-records).
 
 ## Copy / Delete a record
 

@@ -12,6 +12,7 @@ import { fileSizeAttributes, getAvailableDisplayFormats, recordExists } from '..
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
+import { DEFAULT_NEW_SUBFILE_SETTINGS, subfileControlFieldNames, subfileControlLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
@@ -178,7 +179,7 @@ async function collectRecordConfiguration(needsDspsiz: boolean): Promise<NewReco
     let subfileConfig: SubfileConfig | undefined | null;
 
     if (recordType === 'WINDOW' || recordType === 'SFLWDW') {
-        windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? SUBFILE_CONTROL_FIELD_NAMES : []);
+        windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? subfileControlFieldNames(DEFAULT_NEW_SUBFILE_SETTINGS) : []);
         if (!windowConfig) {
             return null;
         };
@@ -697,7 +698,7 @@ function generateRecordLines(config: NewRecordConfig): string[] {
                 lines.push(generateSubfileControlLine(config.name, config.subfileConfig));
                 lines.push(generateSubfileSizeLine(config.subfileConfig.size));
                 lines.push(generateSubfilePageLine(config.subfileConfig.page));
-                lines.push(...generateSubfileOtherLines());
+                lines.push(...subfileControlLines(DEFAULT_NEW_SUBFILE_SETTINGS));
             }
             break;
 
@@ -711,7 +712,7 @@ function generateRecordLines(config: NewRecordConfig): string[] {
                 lines.push(...generateWindowBorderLines());
                 lines.push(generateSubfileSizeLine(config.subfileConfig.size));
                 lines.push(generateSubfilePageLine(config.subfileConfig.page));
-                lines.push(...generateSubfileOtherLines());
+                lines.push(...subfileControlLines(DEFAULT_NEW_SUBFILE_SETTINGS));
                 lines.push(...windowPositionFieldLinesOf(config.windowConfig));
             }
             break;
@@ -845,41 +846,6 @@ function generateSubfileSizeLine(size: number): string {
  */
 function generateSubfilePageLine(page: number): string {
     return ' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLPAG(' + String(page).padStart(4, '0') + ')';
-};
-
-/**
- * Generates rest of subfile control lines.
- * @returns Formatted lines with RTVCSRLOC, OVERLAY, SFLCSRRRN, SFLDSP, SFLDSPCTL, SFLCLR, SLFEND(*MORE)
- */
-/** The hidden fields generateSubfileOtherLines gives a new subfile control record. */
-const SUBFILE_CONTROL_FIELD_NAMES = ['NRR', 'NBR', 'WSRECNAM', 'WSFLDNAM', 'WSFLRRN'];
-
-function generateSubfileOtherLines(): string[] {
-    let lines : string[] = [];
-    const lineStart = ' '.repeat(5) + 'A' + ' '.repeat(38);
-    const lineStartField = ' '.repeat(5) + 'A' + ' '.repeat(12);
-
-    // Define lines
-    lines[0] = lineStart + 'OVERLAY';
-    lines[1] = lineStart + 'RTNCSRLOC(&WSRECNAM &WSFLDNAM)';
-    lines[2] = lineStart + 'SFLCSRRRN(&WSFLRRN)';
-    lines[3] = lineStart + 'SFLDSP';
-    lines[4] = lineStart + 'SFLDSPCTL';
-    lines[5] = lineStart + 'SFLCLR';
-    lines[6] = lineStart + 'SFLEND(*MORE)';
-    // Add indicators to SFLDSP, SFLDSPCTL, SFLCLR, SFLEND
-    lines[3] = lines[3].substring(0, 7) + 'N80' + lines[3].substring(10);
-    lines[4] = lines[4].substring(0, 7) + 'N80' + lines[4].substring(10);
-    lines[6] = lines[6].substring(0, 7) + 'N80' + lines[6].substring(10);
-    lines[5] = lines[5].substring(0, 8) + '80' + lines[5].substring(10);
-    // Add lines with hidden fields
-    lines[7] = lineStartField + 'NRR' + ' '.repeat(12) + '4S 0H';
-    lines[8] = lineStartField + 'NBR' + ' '.repeat(12) + '4S 0H';
-    lines[9] = lineStartField + 'WSRECNAM' + ' '.repeat(6) + '10A  H';
-    lines[10] = lineStartField + 'WSFLDNAM' + ' '.repeat(6) + '10A  H';
-    lines[11] = lineStartField + 'WSFLRRN' + ' '.repeat(8) + '5S 0H';
-
-    return lines;
 };
 
 // DOCUMENT INSERTION FUNCTIONS
