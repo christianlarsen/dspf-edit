@@ -5,7 +5,7 @@
 */
 
 import { ExtensionState } from '../dspf-edit.states/state';
-import { DDS_COL, KEYWORD_LINE_PREFIX, replaceAt } from './dspf-edit.dds-line';
+import { DDS_COL, KEYWORD_LINE_PREFIX, padToKeywordArea, replaceAt } from './dspf-edit.dds-line';
 
 const NEW_SUBFILE_STORAGE_KEY = 'dspf-edit.newSubfileSettings';
 
@@ -33,11 +33,17 @@ export interface NewSubfileSettings {
     displayControl: SubfileKeywordSetting;
     /** SFLCLR. It always needs an indicator: without one it would clear the subfile on every output. */
     clear: SubfileKeywordSetting;
+    /** SFLINZ, or SFLINZ and SFLRNA (which has no indicator, and needs SFLINZ). */
+    initialize: SubfileKeywordSetting & { type: string };
+    /** SFLDLT. It always needs an indicator. */
+    delete: SubfileKeywordSetting;
     /** SFLEND(type). It always needs an indicator. */
     end: SubfileKeywordSetting & { type: string };
     /** SFLDROP(key) and SFLFOLD(key), the key written as 'CF10'. With both, they must use the same one. */
     drop: SubfileKeywordSetting & { key: string };
     fold: SubfileKeywordSetting & { key: string };
+    /** SFLRCDNBR(options), a keyword of a field: one of the program's, or one of its own. */
+    recordNumber: { include: boolean; field: string; options: string };
     /** Hidden 4S 0 fields for the program's own use; no keyword uses them. */
     programFields: string[];
 };
@@ -51,14 +57,28 @@ export const DEFAULT_NEW_SUBFILE_SETTINGS: NewSubfileSettings = {
     display: { condition: 'N80' },
     displayControl: { include: true, condition: 'N80' },
     clear: { include: true, condition: '80' },
+    initialize: { include: false, condition: '81', type: 'SFLINZ' },
+    delete: { include: false, condition: '82' },
     end: { include: true, condition: 'N80', type: '*MORE' },
     drop: { include: false, condition: '', key: 'CF10' },
     fold: { include: false, condition: '', key: 'CF10' },
+    recordNumber: { include: false, field: 'NBR', options: 'CURSOR' },
     programFields: ['NRR', 'NBR']
 };
 
 /** What SFLEND can show; after *SCRBAR, what displays without graphics show instead of the scroll bar. */
 export const SUBFILE_END_TYPES = ['*MORE', '*PLUS', '*SCRBAR', '*SCRBAR *PLUS', '*SCRBAR *MORE'];
+
+/** SFLINZ on its own, or with SFLRNA: the records it initializes aren't active then. */
+export const SUBFILE_INITIALIZE_TYPES = ['SFLINZ', 'SFLINZ SFLRNA'];
+
+/** SFLRCDNBR's options: the cursor on that record, and that record first on the page. */
+export const SUBFILE_RECORD_NUMBER_OPTIONS = ['', 'CURSOR', '*TOP', 'CURSOR *TOP'];
+
+/** SFLRCDNBR with its options. */
+export function recordNumberKeyword(options: string): string {
+    return options ? `SFLRCDNBR(${options})` : 'SFLRCDNBR';
+};
 
 /**
  * What New Record writes on a subfile control record, as set in the Configuration panel. Stored in
@@ -97,10 +117,17 @@ export const CURSOR_RECORD_NUMBER_FIELD: HiddenFieldFormat = { length: 5, dataTy
 export const PROGRAM_FIELD: HiddenFieldFormat = { length: 4, dataType: 'S', decimals: 0 };
 
 /** The hidden fields a new subfile control record gets, in the order they're written. */
-function subfileControlFields(settings: NewSubfileSettings): { name: string; format: HiddenFieldFormat }[] {
-    const { cursorLocation, cursorRecordNumber } = settings;
+function subfileControlFields(settings: NewSubfileSettings): { name: string; format: HiddenFieldFormat; keyword?: string }[] {
+    const { cursorLocation, cursorRecordNumber, recordNumber } = settings;
+    const programFields = [...settings.programFields];
+    if (recordNumber.include && !programFields.includes(recordNumber.field)) {
+        programFields.push(recordNumber.field);
+    };
     return [
-        ...settings.programFields.map(name => ({ name, format: PROGRAM_FIELD })),
+        ...programFields.map(name => ({
+            name, format: PROGRAM_FIELD,
+            keyword: recordNumber.include && name === recordNumber.field ? recordNumberKeyword(recordNumber.options) : undefined
+        })),
         ...(cursorLocation.include ? [cursorLocation.recordField, cursorLocation.nameField].map(name => ({ name, format: CURSOR_NAME_FIELD })) : []),
         ...(cursorRecordNumber.include ? [{ name: cursorRecordNumber.field, format: CURSOR_RECORD_NUMBER_FIELD }] : [])
     ];
@@ -148,10 +175,18 @@ export function subfileControlLines(settings: NewSubfileSettings): string[] {
     lines.push(keywordLine('SFLDSP', settings.display.condition));
     add('SFLDSPCTL', settings.displayControl);
     add('SFLCLR', settings.clear);
+    add('SFLINZ', settings.initialize);
+    if (settings.initialize.include && settings.initialize.type.includes('SFLRNA')) {
+        lines.push(keywordLine('SFLRNA'));
+    };
+    add('SFLDLT', settings.delete);
     add(`SFLEND(${settings.end.type})`, settings.end);
     add(`SFLDROP(${settings.drop.key})`, settings.drop);
     add(`SFLFOLD(${settings.fold.key})`, settings.fold);
 
-    lines.push(...subfileControlFields(settings).map(({ name, format }) => hiddenFieldSourceLine(name, format)));
+    lines.push(...subfileControlFields(settings).map(({ name, format, keyword }) => {
+        const line = hiddenFieldSourceLine(name, format);
+        return keyword ? padToKeywordArea(line) + keyword : line;
+    }));
     return lines;
 };

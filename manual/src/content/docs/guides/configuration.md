@@ -52,14 +52,19 @@ Without asking, the window is then sized and moved with the mouse in the [Screen
 | `SFLDSP` | `N80` | Indicator. It's always written, as a subfile needs it |
 | `SFLDSPCTL` | `N80` | Leave it out, indicator |
 | `SFLCLR` | `80` | Leave it out, indicator (required) |
+| `SFLINZ` | Not written | Add it, with or without `SFLRNA`, indicator (`81`) |
+| `SFLDLT` | Not written | Add it, indicator (`82`, required) |
 | `SFLEND` | `*MORE`, `N80` | Leave it out, type (`*MORE`, `*PLUS`, `*SCRBAR`), indicator (required) |
 | `SFLDROP` | Not written | Add it, key (`CF10`), indicator |
 | `SFLFOLD` | Not written | Add it, key (`CF10`), indicator |
+| `SFLRCDNBR` | Not written | Add it, options (`CURSOR`, `*TOP`, both or none), its field (`NBR`) |
 | Program fields | `NRR, NBR` | Names of the hidden `4S 0` fields for your program, or none |
 
 - An indicator is typed as `80` (on) or `N80` (off). Leave it blank for none.
 - Leaving out `RTNCSRLOC` or `SFLCSRRRN` leaves out their hidden fields too, and a renamed field changes in the keyword and in its definition.
 - `SFLDROP` and `SFLFOLD` must use the same key if both are written. With either of them, **New Record** only takes an `SFLPAG` smaller than `SFLSIZ`, since the file doesn't compile when they're equal. They only make a difference on a subfile whose records take more than one line. See [Fold and truncate](/dspf-edit/guides/subfiles/#fold-and-truncate-sfldropsflfold).
+- `SFLINZ` fills the subfile with blank records each time it's in effect, over what was written before. Without an indicator, that's on every output of the control record. `SFLRNA`, which needs `SFLINZ`, leaves those records not active until something is written in them.
+- `SFLRCDNBR` goes on a hidden `4S 0` field: one of the program fields if it has the same name, as `NBR` does by default, or one of its own.
 - Changes save immediately, unless a value isn't valid: it's marked with the reason, and nothing is saved until it's corrected.
 - **Reset to Default** goes back to the values in the table.
 

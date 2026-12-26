@@ -94,6 +94,21 @@ suite('New subfile settings: the Configuration form', () => {
         };
     });
 
+    test('SFLINZ, SFLDLT and SFLRCDNBR', () => {
+        const all = { 'initialize.include': true, 'initialize.type': 'SFLINZ SFLRNA', 'delete.include': true, 'recordNumber.include': true };
+        const lines = subfileControlLines(read(all).settings!);
+        const start = lines.indexOf('     A  81'.padEnd(44) + 'SFLINZ');
+        assert.deepStrictEqual(lines.slice(start + 1, start + 3), [' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLRNA', '     A  82'.padEnd(44) + 'SFLDLT']);
+        // On the program's NBR field, which isn't written twice.
+        assert.deepStrictEqual(lines.filter(line => line.includes('NBR ')), ['     A            NBR            4S 0H'.padEnd(44) + 'SFLRCDNBR(CURSOR)']);
+
+        const own = read({ ...all, 'recordNumber.field': 'RCD', 'recordNumber.options': 'NONE' }).settings!;
+        assert.ok(subfileControlLines(own).includes('     A            RCD            4S 0H'.padEnd(44) + 'SFLRCDNBR'));
+        assert.deepStrictEqual(Object.keys(read({ 'delete.include': true, 'delete.condition': '' }).errors ?? {}), ['delete.condition']);
+        assert.ok(read({ 'initialize.include': true, 'initialize.condition': '' }).settings);
+        assert.deepStrictEqual(Object.keys(read({ 'recordNumber.include': true, 'recordNumber.field': 'WSFLRRN' }).errors ?? {}), ['recordNumber.field']);
+    });
+
     test('proposed SFLSIZ and SFLPAG', () => {
         const { settings } = read({ size: '0011', page: ' 10 ' });
         assert.deepStrictEqual([settings?.size, settings?.page], ['11', '10']);

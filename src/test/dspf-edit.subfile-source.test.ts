@@ -132,6 +132,59 @@ suite('Subfile Settings: applying', () => {
     });
 });
 
+suite('Subfile Settings: SFLINZ, SFLDLT and SFLRCDNBR', () => {
+    const NBR = '     A            NBR            4S 0H';
+
+    test('SFLINZ with or without SFLRNA, and SFLDLT', () => {
+        const both = apply(source, s => {
+            s.initialize = { include: true, condition: '81', type: 'SFLINZ SFLRNA' };
+            s.delete = { include: true, condition: '82' };
+        });
+        assert.deepStrictEqual(difference(both, source), [conditioned('81', 'SFLINZ'), conditioned('82', 'SFLDLT'), KW + 'SFLRNA']);
+        const { settings } = readSubfile(both, 'CTL', D)!;
+        assert.deepStrictEqual([settings.initialize, settings.delete], [{ include: true, condition: '81', type: 'SFLINZ SFLRNA' }, { include: true, condition: '82' }]);
+        assert.deepStrictEqual(difference(both, apply(both, s => { s.initialize.type = 'SFLINZ'; })), [KW + 'SFLRNA']);
+        assert.deepStrictEqual(difference(both, apply(both, s => { s.initialize.include = false; })), [conditioned('81', 'SFLINZ'), KW + 'SFLRNA']);
+        assert.deepStrictEqual(apply(both, () => undefined), both);
+    });
+
+    test('SFLRCDNBR goes on a field already there, or on a new one', () => {
+        const added = apply(source, s => { s.recordNumber = { include: true, field: 'NBR', options: 'CURSOR' }; });
+        assert.deepStrictEqual(added, source.map(line => line === NBR ? NBR.padEnd(44) + 'SFLRCDNBR(CURSOR)' : line));
+        const subfile = readSubfile(added, 'CTL', D)!;
+        assert.deepStrictEqual(subfile.settings.recordNumber, { include: true, field: 'NBR', options: 'CURSOR' });
+        assert.deepStrictEqual(subfile.programFields.map(field => field.name), ['NRR']);
+
+        const created = apply(source, s => { s.recordNumber = { include: true, field: 'RCDNBR', options: '' }; });
+        assert.deepStrictEqual(difference(created, source), ['     A            RCDNBR         4S 0H'.padEnd(44) + 'SFLRCDNBR']);
+
+        const withKeyword = source.flatMap(line => line === NBR ? [NBR.padEnd(44) + "TEXT('Number')"] : [line]);
+        assert.deepStrictEqual(difference(apply(withKeyword, s => { s.recordNumber = { include: true, field: 'NBR', options: '*TOP' }; }), withKeyword), [KW + 'SFLRCDNBR(*TOP)']);
+    });
+
+    test('SFLRCDNBR changes its options and field, and is taken out', () => {
+        const added = source.map(line => line === NBR ? NBR.padEnd(44) + 'SFLRCDNBR(CURSOR)' : line);
+        assert.deepStrictEqual(difference(apply(added, s => { s.recordNumber = { include: true, field: 'RCD', options: 'CURSOR *TOP' }; }), added),
+            ['     A            RCD            4S 0H'.padEnd(44) + 'SFLRCDNBR(CURSOR *TOP)']);
+        const without = structuredClone(readSubfile(added, 'CTL', D)!.settings);
+        without.recordNumber.include = false;
+        assert.deepStrictEqual(fieldsLeftUnused(added, 'CTL', without), ['NBR']);
+        assert.deepStrictEqual(apply(added, s => { s.recordNumber.include = false; }), source);
+    });
+
+    test('a field that does not fit SFLRCDNBR', () => {
+        const problems = (field: string, programFields: string[] = []) => {
+            const settings = structuredClone(readSubfile(source, 'CTL', D)!.settings);
+            settings.recordNumber = { include: true, field, options: '' };
+            settings.programFields = programFields;
+            return Object.keys(findSubfileNameProblems(source, 'CTL', { settings, renamedFields: {}, removedFields: [] }));
+        };
+        assert.deepStrictEqual(problems('NBR'), []);
+        assert.deepStrictEqual(problems('WSRECNAM'), ['recordNumber.field']);
+        assert.deepStrictEqual(problems('NEW', ['NEW']), []);
+    });
+});
+
 suite('Subfile Settings: names', () => {
     const problems = (change: (settings: NewSubfileSettings) => void, more: Partial<SubfileChanges> = {}, lines = source) => {
         const settings = structuredClone(readSubfile(lines, 'CTL', D)!.settings);

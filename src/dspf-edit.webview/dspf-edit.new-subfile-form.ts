@@ -6,7 +6,7 @@
 
 import { parseIndicatorInput } from '../dspf-edit.commands/dspf-edit.add-indicators';
 import { validateFieldNameFormat } from '../dspf-edit.commands/dspf-edit.edit-field';
-import { DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, SUBFILE_END_TYPES, newSubfileNeedsPaging } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { DEFAULT_NEW_SUBFILE_SETTINGS, NewSubfileSettings, SUBFILE_END_TYPES, SUBFILE_INITIALIZE_TYPES, SUBFILE_RECORD_NUMBER_OPTIONS, newSubfileNeedsPaging } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 
 /** The Subfiles form's controls as the page sends them: text boxes and lists as text, check boxes as booleans. */
 export type NewSubfileFormValues = Record<string, string | boolean>;
@@ -22,8 +22,11 @@ interface FormRow {
     description: string;
     /** Its check box; without one, it's always written. */
     include?: string;
-    controls: { key: string; label: string; kind: 'indicator' | 'name' | 'names' | 'endType' | 'key' | 'number' }[];
+    controls: { key: string; label: string; kind: 'indicator' | 'name' | 'names' | 'select' | 'key' | 'number'; options?: string[] }[];
 };
+
+/** What the list shows for SFLRCDNBR without options, which are written as nothing. */
+const NO_OPTIONS = 'NONE';
 
 const ROWS: FormRow[] = [
     {
@@ -61,9 +64,20 @@ const ROWS: FormRow[] = [
         controls: [{ key: 'clear.condition', label: 'Indicator', kind: 'indicator' }]
     },
     {
+        title: 'SFLINZ', description: 'Fills the subfile with blank records. With SFLRNA, not active until written', include: 'initialize.include',
+        controls: [
+            { key: 'initialize.type', label: 'Write', kind: 'select', options: SUBFILE_INITIALIZE_TYPES },
+            { key: 'initialize.condition', label: 'Indicator', kind: 'indicator' }
+        ]
+    },
+    {
+        title: 'SFLDLT', description: 'Deletes the subfile. Needs an indicator', include: 'delete.include',
+        controls: [{ key: 'delete.condition', label: 'Indicator', kind: 'indicator' }]
+    },
+    {
         title: 'SFLEND', description: 'Tells whether there are more records. Needs an indicator', include: 'end.include',
         controls: [
-            { key: 'end.type', label: 'Type', kind: 'endType' },
+            { key: 'end.type', label: 'Type', kind: 'select', options: SUBFILE_END_TYPES },
             { key: 'end.condition', label: 'Indicator', kind: 'indicator' }
         ]
     },
@@ -79,6 +93,13 @@ const ROWS: FormRow[] = [
         controls: [
             { key: 'fold.key', label: 'Key', kind: 'key' },
             { key: 'fold.condition', label: 'Indicator', kind: 'indicator' }
+        ]
+    },
+    {
+        title: 'SFLRCDNBR', description: 'Shows the page with the record whose number is in this 4S 0 field', include: 'recordNumber.include',
+        controls: [
+            { key: 'recordNumber.options', label: 'Options', kind: 'select', options: SUBFILE_RECORD_NUMBER_OPTIONS.map(options => options || NO_OPTIONS) },
+            { key: 'recordNumber.field', label: 'Field', kind: 'name' }
         ]
     },
     {
@@ -104,6 +125,11 @@ export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFo
         'displayControl.condition': settings.displayControl.condition,
         'clear.include': settings.clear.include,
         'clear.condition': settings.clear.condition,
+        'initialize.include': settings.initialize.include,
+        'initialize.condition': settings.initialize.condition,
+        'initialize.type': settings.initialize.type,
+        'delete.include': settings.delete.include,
+        'delete.condition': settings.delete.condition,
         'end.include': settings.end.include,
         'end.condition': settings.end.condition,
         'end.type': settings.end.type,
@@ -113,6 +139,9 @@ export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFo
         'fold.include': settings.fold.include,
         'fold.condition': settings.fold.condition,
         'fold.key': settings.fold.key,
+        'recordNumber.include': settings.recordNumber.include,
+        'recordNumber.field': settings.recordNumber.field,
+        'recordNumber.options': settings.recordNumber.options || NO_OPTIONS,
         'programFields': settings.programFields.join(', ')
     };
 };
@@ -128,7 +157,7 @@ export function readNewSubfileForm(values: NewSubfileFormValues, asRead?: NewSub
     const errors: Record<string, string> = {};
     const defaults = newSubfileFormValues(DEFAULT_NEW_SUBFILE_SETTINGS);
     const text = (key: string) => String(values[key] ?? '').trim().toUpperCase();
-    const usedNames = new Set<string>();
+    const allNames = new Set<string>();
     const isAsRead = (key: string) => {
         const include = `${key.split('.')[0]}.include`;
         return !!asRead && values[key] === asRead[key] && asRead[include] !== false;
@@ -152,7 +181,7 @@ export function readNewSubfileForm(values: NewSubfileFormValues, asRead?: NewSub
         return String(defaults[key]);
     };
 
-    const fieldName = (key: string, included: boolean, name: string = text(key)): string => {
+    const fieldName = (key: string, included: boolean, name: string = text(key), usedNames: Set<string> = allNames): string => {
         const error = (isAsRead(key) ? null : validateFieldNameFormat(name))
             ?? (included && usedNames.has(name) ? `${name} is already used by another field.` : null);
         if (included) {
@@ -198,7 +227,8 @@ export function readNewSubfileForm(values: NewSubfileFormValues, asRead?: NewSub
     };
 
     const included = (key: string) => values[`${key}.include`] === true;
-    const endType = text('end.type');
+    const oneOf = (key: string, options: string[]): string =>
+        options.includes(text(key)) || isAsRead(key) ? text(key) : String(defaults[key]);
     const settings: NewSubfileSettings = {
         size: recordCount('size'),
         page: recordCount('page'),
@@ -215,13 +245,25 @@ export function readNewSubfileForm(values: NewSubfileFormValues, asRead?: NewSub
         display: { condition: indicator('display.condition', true) },
         displayControl: { include: included('displayControl'), condition: indicator('displayControl.condition', included('displayControl')) },
         clear: { include: included('clear'), condition: indicator('clear.condition', included('clear'), true) },
+        initialize: {
+            include: included('initialize'),
+            condition: indicator('initialize.condition', included('initialize')),
+            type: oneOf('initialize.type', SUBFILE_INITIALIZE_TYPES)
+        },
+        delete: { include: included('delete'), condition: indicator('delete.condition', included('delete'), true) },
         end: {
             include: included('end'),
             condition: indicator('end.condition', included('end'), true),
-            type: SUBFILE_END_TYPES.includes(endType) || isAsRead('end.type') ? endType : DEFAULT_NEW_SUBFILE_SETTINGS.end.type
+            type: oneOf('end.type', SUBFILE_END_TYPES)
         },
         drop: { include: included('drop'), condition: indicator('drop.condition', included('drop')), key: commandKey('drop.key', included('drop')) },
         fold: { include: included('fold'), condition: indicator('fold.condition', included('fold')), key: commandKey('fold.key', included('fold')) },
+        recordNumber: {
+            include: included('recordNumber'),
+            // It can be one of the program's fields, so it isn't checked against those.
+            field: fieldName('recordNumber.field', included('recordNumber'), undefined, new Set(allNames)),
+            options: SUBFILE_RECORD_NUMBER_OPTIONS.find(options => options === text('recordNumber.options')) ?? (text('recordNumber.options') === NO_OPTIONS ? '' : DEFAULT_NEW_SUBFILE_SETTINGS.recordNumber.options)
+        },
         programFields: text('programFields').split(/[\s,]+/).filter(Boolean).map(name => fieldName('programFields', true, name))
     };
 
@@ -262,13 +304,13 @@ export function newSubfileFormHtml(settings: NewSubfileSettings, existing?: Exis
         const reasonOf = (key: string) => existing?.locked[key.split('.')[0]];
         const reasons = [...new Set(row.controls.map(({ key }) => reasonOf(key)).filter(Boolean))];
         const before = existing && row.controls[0].key === 'programFields' ? existing.beforeProgramFields : '';
-        const controls = row.controls.map(({ key, label, kind }) => {
+        const controls = row.controls.map(({ key, label, kind, options = [] }) => {
             const value = escapeHtml(String(values[key]));
             // A locked value can be longer than what can be typed there, as several indicators are.
             const lock = reasonOf(key) ? `data-locked disabled style="min-width: ${value.length + 1}ch"` : '';
-            const endTypes = SUBFILE_END_TYPES.includes(settings.end.type) ? SUBFILE_END_TYPES : [settings.end.type, ...SUBFILE_END_TYPES];
-            const input = kind === 'endType'
-                ? `<select data-subfile="${key}" ${lock}>${endTypes.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
+            const listed = options.includes(String(values[key])) ? options : [value, ...options];
+            const input = kind === 'select'
+                ? `<select data-subfile="${key}" ${lock}>${listed.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
                 : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" ${lock} spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' || kind === 'number' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
             return `<label>${label} ${input}</label>`;
         }).join('\n');
