@@ -1,6 +1,6 @@
 ---
 title: Subfiles
-description: Previewing SFL/SFLCTL records, their paired header/detail record, horizontal subfiles, subfile messages, and adding a commands record.
+description: Previewing SFL/SFLCTL records, their paired header/detail record, horizontal subfiles, subfile messages, changing a subfile's settings, and adding a commands record.
 ---
 
 Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [Screen Preview](/dspf-edit/guides/screen-preview/).
@@ -10,6 +10,18 @@ Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [S
 ## Creating a subfile
 
 **New Record** creates the subfile record and its control record, asking for the control record's name, `SFLSIZ` and `SFLPAG`. The other keywords, indicators and hidden fields of the control record are set in the **⚙ Configuration** panel. See [New subfile records](/dspf-edit/guides/configuration/#new-subfile-records).
+
+## Subfile settings
+
+**Subfile Settings...** shows what a subfile control record (`SFLCTL`) has in one window: its size and page, its keywords with their indicators, and its hidden fields. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
+
+- The rows are those of [New subfile records](/dspf-edit/guides/configuration/#new-subfile-records), with this subfile's values. Uncheck a keyword to take it out, or check one to add it.
+- Below them are the record's hidden fields that no keyword uses, such as `NRR` and `NBR`: change their name, or uncheck them to remove them. **New fields** adds more, as `4S 0`. To change a field's size or kind, use [Hidden Fields...](/dspf-edit/guides/fields/#hidden-fields).
+- A new name for a field also changes in the keywords that use it.
+- Nothing is written until you press **Apply**, which makes all the changes at once: one undo takes them all back. Values that aren't valid are marked, and nothing is applied until they're corrected. **Discard Changes** goes back to what the source has.
+- Taking out `RTNCSRLOC` or `SFLCSRRRN` asks whether to delete the hidden fields that are left unused, since your program may still use them.
+- Some keywords can only be changed in the source, and the window says why: one with several indicators, one written more than once, one that depends on the display size, or an `SFLSIZ` set by the program in a field.
+- If the source changes while the window is open, it shows the new values.
 
 ## Subfile page rows
 

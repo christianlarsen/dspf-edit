@@ -48,14 +48,24 @@ export function isAttributeLine(line: string): boolean {
  * @returns Line index for insertion or -1 if not found
  */
 export function findElementInsertionPoint(editor: vscode.TextEditor, element: { lineIndex: number }): number {
-    const elementLineIndex = element.lineIndex;
+    return findElementEnd(editor.document.lineCount, index => editor.document.lineAt(index).text, element.lineIndex);
+};
+
+/**
+ * The line below the last one of an element (a record's keywords, a field or a constant), on any
+ * source: findElementInsertionPoint for one that isn't in an editor.
+ * @param lineCount - The source's number of lines
+ * @param lineText - Gives the text of a line
+ * @param elementLineIndex - The element's own line
+ */
+export function findElementEnd(lineCount: number, lineText: (index: number) => string, elementLineIndex: number): number {
 
     // Look for the last line that belongs to the field/constant
     // Skip commented lines
     let insertionPoint = elementLineIndex + 1;
     
-    while (insertionPoint < editor.document.lineCount) {
-        const line = editor.document.lineAt(insertionPoint).text;
+    while (insertionPoint < lineCount) {
+        const line = lineText(insertionPoint);
 
         // Skip commented lines (column 7 = '*', regardless of column 6 being 'A' or blank)
         if (line.length > 6 && line.charAt(6) === '*') {

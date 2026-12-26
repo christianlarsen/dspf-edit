@@ -248,6 +248,10 @@
         "title": "Change Window Title"
       },
       {
+        "command": "dspf-edit.subfile-settings",
+        "title": "Subfile Settings..."
+      },
+      {
         "command": "dspf-edit.hidden-fields",
         "title": "Hidden Fields..."
       },
@@ -483,6 +487,11 @@
           "command": "dspf-edit.add-buttons",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/ && !dspf-edit.isMenu",
           "group": "records_navigation2@1"
+        },
+        {
+          "command": "dspf-edit.subfile-settings",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\bsflctl\\b/",
+          "group": "records_navigation0@4"
         },
         {
           "command": "dspf-edit.add-commands-record",

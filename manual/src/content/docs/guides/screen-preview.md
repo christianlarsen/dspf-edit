@@ -88,7 +88,7 @@ Right-clicking a field or constant opens this same **⋮ Actions** menu directly
 
 ### Record actions
 
-With nothing selected, **⋮ Actions** offers the actions of the record itself: **Hidden Fields...** lists its hidden fields (`H`), which have no position and so don't show on the screen, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields). It also offers **Paste** when something was copied. On a menu image, with nothing selected, **⋮ Actions** only offers **Paste**.
+With nothing selected, **⋮ Actions** offers the actions of the record itself: on a subfile control record, **Subfile Settings...** opens [its settings](/dspf-edit/guides/subfiles/#subfile-settings); **Hidden Fields...** lists its hidden fields (`H`), which have no position and so don't show on the screen, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields). It also offers **Paste** when something was copied. On a menu image, with nothing selected, **⋮ Actions** only offers **Paste**.
 
 ### Copying and pasting elements
 

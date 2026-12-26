@@ -121,6 +121,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
   - Add field, add constant, add "buttons" (constants for the record's command keys).
   - Command keys and indicators, as at file level; Change Input Default for the record.
   - Overlay (`OVERLAY`) and Return Cursor Location (`RTNCSRLOC`, and `SFLCSRRRN` on subfiles), creating and deleting their hidden fields.
+  - Subfile Settings: a subfile control record's size, page, keywords, indicators and hidden fields in one window, applied in one go.
   - Subfile control records: Add Commands Record, Subfile Drop/Fold (`SFLDROP`/`SFLFOLD`), Subfile End (`SFLEND`), Subfile Record Number (`SFLRCDNBR`), Subfile Columns (`SFLLIN`) and Subfile Messages (`SFLMSG`).
   - Window records: Change Window Size (every display size at once), Change Window Position and Change Window Title.
 

@@ -121,15 +121,24 @@ export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFo
  * Reads the form into settings, checking what wouldn't compile: indicators, field names, and the
  * same field defined twice. What's wrong in an unchecked row doesn't count, as it isn't written: it
  * goes back to its default value.
+ * @param asRead - For a subfile of the source, the values it has: they're taken as they are, right
+ * or wrong, so that something else can be changed. Its SFLSIZ and SFLPAG can't be left blank.
  */
-export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileFormResult {
+export function readNewSubfileForm(values: NewSubfileFormValues, asRead?: NewSubfileFormValues): NewSubfileFormResult {
     const errors: Record<string, string> = {};
     const defaults = newSubfileFormValues(DEFAULT_NEW_SUBFILE_SETTINGS);
     const text = (key: string) => String(values[key] ?? '').trim().toUpperCase();
     const usedNames = new Set<string>();
+    const isAsRead = (key: string) => {
+        const include = `${key.split('.')[0]}.include`;
+        return !!asRead && values[key] === asRead[key] && asRead[include] !== false;
+    };
 
     const indicator = (key: string, included: boolean, required: boolean = false): string => {
         const typed = text(key);
+        if (isAsRead(key)) {
+            return typed;
+        };
         const parsed = typed ? parseIndicatorInput(typed, 1)?.indicator : '';
         const error = parsed === undefined ? 'Type an indicator from 01 to 99, with an N before it for "off" (80, N80).'
             : required && !parsed ? 'This keyword needs an indicator.'
@@ -144,7 +153,7 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
     };
 
     const fieldName = (key: string, included: boolean, name: string = text(key)): string => {
-        const error = validateFieldNameFormat(name)
+        const error = (isAsRead(key) ? null : validateFieldNameFormat(name))
             ?? (included && usedNames.has(name) ? `${name} is already used by another field.` : null);
         if (included) {
             usedNames.add(name);
@@ -160,6 +169,13 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
 
     const recordCount = (key: string): string => {
         const typed = text(key);
+        if (isAsRead(key)) {
+            return typed;
+        };
+        if (typed === '' && asRead) {
+            errors[key] = 'Type a number from 1 to 9999.';
+            return '';
+        };
         if (typed === '' || (/^\d{1,4}$/.test(typed) && Number(typed) > 0)) {
             return typed && String(Number(typed));
         };
@@ -168,6 +184,9 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
     };
 
     const commandKey = (key: string, included: boolean): string => {
+        if (isAsRead(key)) {
+            return text(key);
+        };
         const match = /^(CA|CF)0?([1-9]|1\d|2[0-4])$/.exec(text(key));
         if (match) {
             return match[1] + match[2].padStart(2, '0');
@@ -199,18 +218,20 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
         end: {
             include: included('end'),
             condition: indicator('end.condition', included('end'), true),
-            type: SUBFILE_END_TYPES.includes(endType) ? endType : DEFAULT_NEW_SUBFILE_SETTINGS.end.type
+            type: SUBFILE_END_TYPES.includes(endType) || isAsRead('end.type') ? endType : DEFAULT_NEW_SUBFILE_SETTINGS.end.type
         },
         drop: { include: included('drop'), condition: indicator('drop.condition', included('drop')), key: commandKey('drop.key', included('drop')) },
         fold: { include: included('fold'), condition: indicator('fold.condition', included('fold')), key: commandKey('fold.key', included('fold')) },
         programFields: text('programFields').split(/[\s,]+/).filter(Boolean).map(name => fieldName('programFields', true, name))
     };
 
-    if (settings.drop.include && settings.fold.include && settings.drop.key !== settings.fold.key) {
+    const changed = (...keys: string[]) => !asRead || keys.some(key => values[key] !== asRead[key]);
+    if (settings.drop.include && settings.fold.include && settings.drop.key !== settings.fold.key
+        && changed('drop.include', 'fold.include', 'drop.key', 'fold.key')) {
         errors['fold.key'] ??= `SFLDROP and SFLFOLD must use the same key (${settings.drop.key}).`;
     };
 
-    if (newSubfileNeedsPaging(settings) && settings.size && settings.page && Number(settings.page) >= Number(settings.size)) {
+    if (newSubfileNeedsPaging(settings) && changed('drop.include', 'fold.include', 'size', 'page') && settings.size && settings.page && Number(settings.page) >= Number(settings.size)) {
         errors['page'] ??= 'With SFLDROP or SFLFOLD, the page must be smaller than the size.';
     };
 
@@ -219,25 +240,126 @@ export function readNewSubfileForm(values: NewSubfileFormValues): NewSubfileForm
 
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+/** What's different in the form of a subfile of the source. */
+export interface ExistingSubfileForm {
+    /** The rows that can't be changed, by the first part of their controls' keys, with the reason. */
+    locked: Partial<Record<string, string>>;
+    /** Html to go before the program's fields row, which there adds new ones. */
+    beforeProgramFields: string;
+};
+
+/** The rows whose text is different for a subfile of the source. */
+const EXISTING_ROWS: Record<string, Pick<FormRow, 'title' | 'description'>> = {
+    size: { title: 'SFLSIZ, SFLPAG', description: 'Records in the subfile, and in each page' },
+    programFields: { title: 'New fields', description: 'Hidden 4S 0 fields to add for the program, separated by commas' }
+};
+
 /** The form's rows. Each control carries its key in data-subfile, which the page's script reads. */
-export function newSubfileFormHtml(settings: NewSubfileSettings): string {
+export function newSubfileFormHtml(settings: NewSubfileSettings, existing?: ExistingSubfileForm): string {
     const values = newSubfileFormValues(settings);
-    return ROWS.map(row => {
+    return ROWS.map(eachRow => {
+        const row = existing ? { ...eachRow, ...EXISTING_ROWS[eachRow.controls[0].key] } : eachRow;
+        const reasonOf = (key: string) => existing?.locked[key.split('.')[0]];
+        const reasons = [...new Set(row.controls.map(({ key }) => reasonOf(key)).filter(Boolean))];
+        const before = existing && row.controls[0].key === 'programFields' ? existing.beforeProgramFields : '';
         const controls = row.controls.map(({ key, label, kind }) => {
             const value = escapeHtml(String(values[key]));
+            // A locked value can be longer than what can be typed there, as several indicators are.
+            const lock = reasonOf(key) ? `data-locked disabled style="min-width: ${value.length + 1}ch"` : '';
+            const endTypes = SUBFILE_END_TYPES.includes(settings.end.type) ? SUBFILE_END_TYPES : [settings.end.type, ...SUBFILE_END_TYPES];
             const input = kind === 'endType'
-                ? `<select data-subfile="${key}">${SUBFILE_END_TYPES.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
-                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' || kind === 'number' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
+                ? `<select data-subfile="${key}" ${lock}>${endTypes.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
+                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" ${lock} spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' || kind === 'number' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
             return `<label>${label} ${input}</label>`;
         }).join('\n');
         const checkbox = row.include
-            ? `<input type="checkbox" data-subfile="${row.include}" ${values[row.include] ? 'checked' : ''}>`
+            ? `<input type="checkbox" data-subfile="${row.include}" ${reasons.length > 0 ? 'disabled' : ''} ${values[row.include] ? 'checked' : ''}>`
             : '<span class="no-check"></span>';
-        return `
+        return `${before}
 <div class="subfile-row">
     <label class="keyword">${checkbox}<span><span class="hex">${row.title}</span><br><small>${row.description}</small></span></label>
     <div class="controls">${controls}</div>
+    ${reasons.length > 0 ? `<div class="locked">${reasons.join(' ')}</div>` : ''}
     <div class="error" hidden></div>
 </div>`;
     }).join('');
 };
+
+/** The form's styles, for the <style> of the page that shows it. */
+export const SUBFILE_FORM_STYLES = `    .subfile-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        padding: 6px 0;
+        font-size: 12px;
+    }
+    .subfile-row .keyword {
+        flex: 1 1 200px;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .subfile-row small {
+        opacity: 0.7;
+    }
+    .subfile-row .no-check {
+        flex: none;
+        width: 21px;
+    }
+    .subfile-row .controls {
+        margin-left: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+    .subfile-row input[type="text"], .subfile-row select {
+        background: var(--vscode-input-background, #3c3c3c);
+        color: var(--vscode-input-foreground, inherit);
+        border: 1px solid var(--vscode-input-border, #555555);
+        border-radius: 2px;
+        padding: 2px 4px;
+        font-family: var(--vscode-editor-font-family, monospace);
+        font-size: 12px;
+        text-transform: uppercase;
+    }
+    .subfile-row input.indicator { width: 4ch; }
+    .subfile-row input.key, .subfile-row input.number { width: 5ch; }
+    .subfile-row input.name { width: 11ch; }
+    .subfile-row input.names { width: 24ch; }
+    .subfile-row :disabled { opacity: 0.4; }
+    .subfile-row input.invalid { border-color: var(--vscode-inputValidation-errorBorder, #be1100); }
+    .error {
+        font-size: 12px;
+        color: var(--vscode-errorForeground, #f48771);
+    }
+    .subfile-row .locked { flex-basis: 100%; padding-left: 27px; opacity: 0.8; font-style: italic; }
+    .subfile-row .error { flex-basis: 100%; }`;
+
+/** What the form's page needs to work with it: its controls, their values, and showing what's wrong with them. */
+export const SUBFILE_FORM_SCRIPT = `    const subfileControls = [...document.querySelectorAll('[data-subfile]')];
+    const subfileValue = control => control.type === 'checkbox' ? control.checked : control.value;
+
+    // The controls of an unchecked keyword are disabled: it isn't written.
+    function updateSubfileRows() {
+        document.querySelectorAll('.subfile-row').forEach(row => {
+            const checkbox = row.querySelector('input[type="checkbox"]');
+            row.querySelectorAll('.controls [data-subfile]').forEach(control => {
+                control.disabled = 'locked' in control.dataset || (!!checkbox && !checkbox.checked);
+            });
+        });
+    }
+    updateSubfileRows();
+
+    const subfileFormValues = () => Object.fromEntries(subfileControls.map(control => [control.dataset.subfile, subfileValue(control)]));
+
+    // Marks the wrong controls, and says why below each row.
+    function showSubfileErrors(errors) {
+        subfileControls.forEach(control => control.classList.toggle('invalid', control.dataset.subfile in errors));
+        document.querySelectorAll('.subfile-row').forEach(row => {
+            const invalid = row.querySelector('.invalid');
+            const error = row.querySelector('.error');
+            error.textContent = invalid ? errors[invalid.dataset.subfile] : '';
+            error.hidden = !invalid;
+        });
+    }`;

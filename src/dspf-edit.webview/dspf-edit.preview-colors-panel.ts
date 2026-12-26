@@ -18,7 +18,7 @@ import { NEW_WINDOW_MODE_OPTIONS, NewWindowMode, getNewWindowMode, setNewWindowM
 import { refreshColumnRuler } from '../dspf-edit.listeners/dspf-edit.column-ruler';
 import { getOpenConfigurationSections, setOpenConfigurationSections } from '../dspf-edit.utils/dspf-edit.configuration-sections';
 import { DEFAULT_NEW_SUBFILE_SETTINGS, getNewSubfileSettings, setNewSubfileSettings } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
-import { NewSubfileFormValues, newSubfileFormHtml, newSubfileFormValues, readNewSubfileForm } from './dspf-edit.new-subfile-form';
+import { NewSubfileFormValues, SUBFILE_FORM_SCRIPT, SUBFILE_FORM_STYLES, newSubfileFormHtml, newSubfileFormValues, readNewSubfileForm } from './dspf-edit.new-subfile-form';
 import { DISPLAY_TYPE_OPTIONS, DisplayType, getDisplayType, setDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settings';
 
 /** The messages the Configuration panel's page posts to the extension. */
@@ -472,54 +472,7 @@ ${displayTypeRows}
         overflow: hidden;
         text-overflow: ellipsis;
     }
-    .subfile-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 12px;
-        padding: 6px 0;
-        font-size: 12px;
-    }
-    .subfile-row .keyword {
-        flex: 1 1 200px;
-        display: flex;
-        align-items: flex-start;
-        gap: 6px;
-    }
-    .subfile-row small {
-        opacity: 0.7;
-    }
-    .subfile-row .no-check {
-        flex: none;
-        width: 21px;
-    }
-    .subfile-row .controls {
-        margin-left: auto;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-    }
-    .subfile-row input[type="text"], .subfile-row select {
-        background: var(--vscode-input-background, #3c3c3c);
-        color: var(--vscode-input-foreground, inherit);
-        border: 1px solid var(--vscode-input-border, #555555);
-        border-radius: 2px;
-        padding: 2px 4px;
-        font-family: var(--vscode-editor-font-family, monospace);
-        font-size: 12px;
-        text-transform: uppercase;
-    }
-    .subfile-row input.indicator { width: 4ch; }
-    .subfile-row input.key, .subfile-row input.number { width: 5ch; }
-    .subfile-row input.name { width: 11ch; }
-    .subfile-row input.names { width: 24ch; }
-    .subfile-row :disabled { opacity: 0.4; }
-    .subfile-row input.invalid { border-color: var(--vscode-inputValidation-errorBorder, #be1100); }
-    .error {
-        font-size: 12px;
-        color: var(--vscode-errorForeground, #f48771);
-    }
-    .subfile-row .error { flex-basis: 100%; }
+${SUBFILE_FORM_STYLES}
     .group {
         border-bottom: 1px solid var(--vscode-input-border, #555555);
         padding: 4px 0;
@@ -720,25 +673,11 @@ ${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalForma
         });
     });
 
-    const subfileControls = [...document.querySelectorAll('[data-subfile]')];
-    const subfileValue = control => control.type === 'checkbox' ? control.checked : control.value;
-
-    // The controls of an unchecked keyword are disabled: it isn't written.
-    function updateSubfileRows() {
-        document.querySelectorAll('.subfile-row').forEach(row => {
-            const checkbox = row.querySelector('input[type="checkbox"]');
-            row.querySelectorAll('.controls [data-subfile]').forEach(control => {
-                control.disabled = !!checkbox && !checkbox.checked;
-            });
-        });
-    }
-    updateSubfileRows();
-
+${SUBFILE_FORM_SCRIPT}
     subfileControls.forEach(control => {
         control.addEventListener('change', () => {
             updateSubfileRows();
-            const values = Object.fromEntries(subfileControls.map(each => [each.dataset.subfile, subfileValue(each)]));
-            vscode.postMessage({ type: 'setNewSubfile', values });
+            vscode.postMessage({ type: 'setNewSubfile', values: subfileFormValues() });
         });
     });
 
@@ -757,14 +696,8 @@ ${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalForma
                     control.value = values[key];
                 };
             };
-            control.classList.toggle('invalid', key in errors);
         });
-        document.querySelectorAll('.subfile-row').forEach(row => {
-            const invalid = row.querySelector('.invalid');
-            const error = row.querySelector('.error');
-            error.textContent = invalid ? errors[invalid.dataset.subfile] : '';
-            error.hidden = !invalid;
-        });
+        showSubfileErrors(errors);
         document.getElementById('newSubfileNotSaved').hidden = Object.keys(errors).length === 0;
         document.getElementById('newSubfileForm').dataset.summary = summary;
         updateSubfileRows();

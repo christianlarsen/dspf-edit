@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 ### Added
+- **Subfile Settings...**: a window with what a subfile control record of the source has: `SFLSIZ` and `SFLPAG`, `OVERLAY`, `RTNCSRLOC`, `SFLCSRRRN`, `SFLDSP`, `SFLDSPCTL`, `SFLCLR`, `SFLEND`, `SFLDROP` and `SFLFOLD` with their indicators, and its hidden fields. Keywords are added, changed or taken out, and fields renamed, added or removed, all at once with **Apply**, and one undo takes it all back. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
 - **⚙ Configuration** panel: **New Records > Subfiles** sets what **New Record** writes on a subfile's control record, which was always the same until now. `OVERLAY`, `RTNCSRLOC`, `SFLCSRRRN`, `SFLDSPCTL`, `SFLCLR` and `SFLEND` can each be left out, every conditioned keyword has its own indicator (`SFLEND` no longer has to share the subfile's), `SFLEND` can be `*MORE`, `*PLUS` or `*SCRBAR`, and the hidden fields can be renamed, or left out for the program's own (`NRR` and `NBR`). What wouldn't compile isn't saved, such as the same field defined twice or `SFLEND` without an indicator. `SFLDROP` and `SFLFOLD` can be added, with their key: **New Record** then asks for an `SFLPAG` smaller than `SFLSIZ`, as they don't compile otherwise. The `SFLSIZ` and `SFLPAG` proposed when asking for them can be set too. By default, a new subfile is the same as before.
 
 ### Changed
@@ -12,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Renaming a field, with **Rename** or **Edit Field**, left its old name in the keywords that use it, such as `RTNCSRLOC`, `SFLCSRRRN`, `WINDOW` or `CSRLOC`, and the file didn't compile. The name now changes there too, in the record's keywords and in those of its fields and constants. Removing a field that a keyword uses says which one before deleting it.
+- Renaming a record left its old name in the keywords of the file that name it, such as the `SFLCTL` of its control record or the `WINDOW` of another record. It now changes there too.
 - **⚙ Configuration** panel: after switching to another tab in the same editor group and back, it could show the values it was opened with instead of the ones chosen since.
 
 ## [1.26.0] - 2026-12-25

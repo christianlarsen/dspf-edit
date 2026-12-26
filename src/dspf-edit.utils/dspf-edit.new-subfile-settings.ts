@@ -84,27 +84,26 @@ export function newSubfileNeedsPaging(settings: NewSubfileSettings): boolean {
     return settings.drop.include || settings.fold.include;
 };
 
-/** A hidden field of the control record: its name and its length, type and decimals. */
-interface HiddenField {
-    name: string;
+/** How a hidden field of the control record is defined. */
+export interface HiddenFieldFormat {
     length: number;
     dataType: string;
     decimals?: number;
 };
 
+/** The fields of RTNCSRLOC, the one of SFLCSRRRN, and the ones for the program's own use. */
+export const CURSOR_NAME_FIELD: HiddenFieldFormat = { length: 10, dataType: 'A' };
+export const CURSOR_RECORD_NUMBER_FIELD: HiddenFieldFormat = { length: 5, dataType: 'S', decimals: 0 };
+export const PROGRAM_FIELD: HiddenFieldFormat = { length: 4, dataType: 'S', decimals: 0 };
+
 /** The hidden fields a new subfile control record gets, in the order they're written. */
-function subfileControlFields(settings: NewSubfileSettings): HiddenField[] {
-    const fields: HiddenField[] = settings.programFields.map(name => ({ name, length: 4, dataType: 'S', decimals: 0 }));
-    if (settings.cursorLocation.include) {
-        fields.push(
-            { name: settings.cursorLocation.recordField, length: 10, dataType: 'A' },
-            { name: settings.cursorLocation.nameField, length: 10, dataType: 'A' }
-        );
-    };
-    if (settings.cursorRecordNumber.include) {
-        fields.push({ name: settings.cursorRecordNumber.field, length: 5, dataType: 'S', decimals: 0 });
-    };
-    return fields;
+function subfileControlFields(settings: NewSubfileSettings): { name: string; format: HiddenFieldFormat }[] {
+    const { cursorLocation, cursorRecordNumber } = settings;
+    return [
+        ...settings.programFields.map(name => ({ name, format: PROGRAM_FIELD })),
+        ...(cursorLocation.include ? [cursorLocation.recordField, cursorLocation.nameField].map(name => ({ name, format: CURSOR_NAME_FIELD })) : []),
+        ...(cursorRecordNumber.include ? [{ name: cursorRecordNumber.field, format: CURSOR_RECORD_NUMBER_FIELD }] : [])
+    ];
 };
 
 /** The names of the hidden fields a new subfile control record gets. */
@@ -113,16 +112,17 @@ export function subfileControlFieldNames(settings: NewSubfileSettings): string[]
 };
 
 /** A keyword line, conditioned on one indicator ('80', 'N80') or on none (''). */
-function keywordLine(keyword: string, condition: string = ''): string {
+export function keywordLine(keyword: string, condition: string = ''): string {
     // The first indicator takes positions 8-10, its N (or a blank) in position 8.
     return replaceAt(KEYWORD_LINE_PREFIX, DDS_COL.CONDITION_START + 1, condition.padStart(3, ' ')) + keyword;
 };
 
-function hiddenFieldLine(field: HiddenField): string {
-    let line = replaceAt('     A', DDS_COL.NAME_START, field.name);
-    line = replaceAt(line, DDS_COL.LENGTH_START, String(field.length).padStart(DDS_COL.LENGTH_END - DDS_COL.LENGTH_START, ' '));
-    line = replaceAt(line, DDS_COL.DATA_TYPE, field.dataType);
-    line = replaceAt(line, DDS_COL.DECIMALS_START, (field.decimals === undefined ? '' : String(field.decimals)).padStart(2, ' '));
+/** The source line of a hidden field. */
+export function hiddenFieldSourceLine(name: string, format: HiddenFieldFormat): string {
+    let line = replaceAt('     A', DDS_COL.NAME_START, name);
+    line = replaceAt(line, DDS_COL.LENGTH_START, String(format.length).padStart(DDS_COL.LENGTH_END - DDS_COL.LENGTH_START, ' '));
+    line = replaceAt(line, DDS_COL.DATA_TYPE, format.dataType);
+    line = replaceAt(line, DDS_COL.DECIMALS_START, (format.decimals === undefined ? '' : String(format.decimals)).padStart(2, ' '));
     return replaceAt(line, DDS_COL.USAGE, 'H');
 };
 
@@ -152,6 +152,6 @@ export function subfileControlLines(settings: NewSubfileSettings): string[] {
     add(`SFLDROP(${settings.drop.key})`, settings.drop);
     add(`SFLFOLD(${settings.fold.key})`, settings.fold);
 
-    lines.push(...subfileControlFields(settings).map(hiddenFieldLine));
+    lines.push(...subfileControlFields(settings).map(({ name, format }) => hiddenFieldSourceLine(name, format)));
     return lines;
 };
