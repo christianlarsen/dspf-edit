@@ -16,6 +16,9 @@ import { RecordPreviewPanel } from './dspf-edit.record-preview-panel';
 import { getColumnRulerEnabled, setColumnRulerEnabled } from '../dspf-edit.utils/dspf-edit.column-ruler-settings';
 import { NEW_WINDOW_MODE_OPTIONS, NewWindowMode, getNewWindowMode, setNewWindowMode } from '../dspf-edit.utils/dspf-edit.new-window-settings';
 import { refreshColumnRuler } from '../dspf-edit.listeners/dspf-edit.column-ruler';
+import { getOpenConfigurationSections, setOpenConfigurationSections } from '../dspf-edit.utils/dspf-edit.configuration-sections';
+import { DEFAULT_NEW_SUBFILE_SETTINGS, getNewSubfileSettings, newSubfilePreviewLines, setNewSubfileSettings } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
+import { NewSubfileFormValues, SUBFILE_FORM_SCRIPT, SUBFILE_FORM_STYLES, newSubfileFormHtml, newSubfileFormValues, readNewSubfileForm } from './dspf-edit.new-subfile-form';
 import { DISPLAY_TYPE_OPTIONS, DisplayType, getDisplayType, setDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settings';
 
 /** The messages the Configuration panel's page posts to the extension. */
@@ -34,7 +37,10 @@ type ConfigurationMessage =
     | { type: 'setOverlaySubfilePair'; value: boolean }
     | { type: 'setDateSeparator'; value: DateSeparatorFormat }
     | { type: 'resetDateSeparator' }
-    | { type: 'fetchDateSeparatorFromIBMi' };
+    | { type: 'fetchDateSeparatorFromIBMi' }
+    | { type: 'setOpenSections'; value: string[] }
+    | { type: 'setNewSubfile'; values: NewSubfileFormValues }
+    | { type: 'resetNewSubfile' };
 
 /**
  * The extension's "⚙ Configuration" webview panel. Lets the user pick the record preview's colors
@@ -65,6 +71,16 @@ export class PreviewColorsPanel {
         this.panel.webview.html = this.getHtml();
         this.panel.webview.onDidReceiveMessage(message => this.onDidReceiveMessage(message));
 
+        // A hidden webview is discarded, and loads the last html it was given when shown again: without
+        // this, it would come back with the settings and open sections it had when that html was built.
+        let wasVisible = this.panel.visible;
+        this.panel.onDidChangeViewState(() => {
+            if (this.panel.visible && !wasVisible) {
+                this.refresh();
+            };
+            wasVisible = this.panel.visible;
+        });
+
         this.panel.onDidDispose(() => {
             if (PreviewColorsPanel.current === this) {
                 PreviewColorsPanel.current = undefined;
@@ -72,8 +88,14 @@ export class PreviewColorsPanel {
         });
     }
 
-    /** Opens the panel, or reveals/refreshes it if it's already open. */
-    static show(): void {
+    /**
+     * Opens the panel, or reveals/refreshes it if it's already open.
+     * @param sections - Ids of groups and sections to open, besides those left open
+     */
+    static async show(sections: string[] = []): Promise<void> {
+        if (sections.length > 0) {
+            await setOpenConfigurationSections([...new Set([...getOpenConfigurationSections(), ...sections])]);
+        };
         if (PreviewColorsPanel.current) {
             PreviewColorsPanel.current.refresh();
             PreviewColorsPanel.current.panel.reveal(undefined, false);
@@ -123,6 +145,31 @@ export class PreviewColorsPanel {
     /** Same as updateDecimalFormatRadio, for the date separator's radios. */
     private updateDateSeparatorRadio(): void {
         this.panel.webview.postMessage({ type: 'updateDateSeparator', value: getDateSeparatorFormat() });
+    };
+
+    /**
+     * Tells the page's Subfiles form what came of it: the values as saved (an indicator typed 'n5'
+     * is saved as 'N05'), or what has to be corrected before it's saved.
+     * @param sent - The values the page sent, or undefined to replace whatever it shows
+     * @param errors - What's wrong, by control; nothing was saved then
+     */
+    private updateNewSubfileForm(sent?: NewSubfileFormValues, errors?: Record<string, string>): void {
+        this.panel.webview.postMessage({
+            type: 'updateNewSubfile', sent, errors: errors ?? {},
+            values: errors ? undefined : newSubfileFormValues(getNewSubfileSettings()),
+            summary: this.newSubfileSummary(),
+            preview: this.newSubfilePreview()
+        });
+    };
+
+    /** The source New Record would write with the saved settings, from the 'A' column on. */
+    private newSubfilePreview(): string[] {
+        return newSubfilePreviewLines(getNewSubfileSettings()).map(line => line.substring(5));
+    };
+
+    private newSubfileSummary(): string {
+        const [saved, defaults] = [getNewSubfileSettings(), DEFAULT_NEW_SUBFILE_SETTINGS].map(settings => JSON.stringify(newSubfileFormValues(settings)));
+        return saved === defaults ? 'Default' : 'Customized';
     };
 
     private async onDidReceiveMessage(message: ConfigurationMessage): Promise<void> {
@@ -204,6 +251,21 @@ export class PreviewColorsPanel {
                 await setOverlaySubfilePair(!!message.value);
                 RecordPreviewPanel.refreshOverlays();
                 break;
+            case 'setNewSubfile': {
+                const { settings, errors } = readNewSubfileForm(message.values);
+                if (settings) {
+                    await setNewSubfileSettings(settings);
+                };
+                this.updateNewSubfileForm(message.values, errors);
+                break;
+            };
+            case 'resetNewSubfile':
+                await setNewSubfileSettings(undefined);
+                this.updateNewSubfileForm();
+                break;
+            case 'setOpenSections':
+                await setOpenConfigurationSections(message.value);
+                break;
             case 'setDateSeparator':
                 await setDateSeparatorFormat(message.value);
                 RecordPreviewPanel.refreshTheme();
@@ -234,12 +296,22 @@ export class PreviewColorsPanel {
     };
 
     private getHtml(): string {
+        const openSections = new Set(getOpenConfigurationSections());
+
+        // A block that opens and closes: a group of sections, or a section with its settings. A
+        // section's summary (its current value, shown on its header) is filled in by the page's script.
+        const block = (kind: 'group' | 'section', id: string, title: string, content: string) => `
+<details class="${kind}" id="${id}" ${openSections.has(id) ? 'open' : ''}>
+<summary><span class="title">${title}</span>${kind === 'section' ? '<span class="value"></span>' : ''}</summary>
+<div class="content">${content}</div>
+</details>`;
+
         const rows = PREVIEW_COLOR_SETTINGS.map(setting => {
             const value = readColorSetting(setting.key, setting.defaultHex);
             return `
     <div class="row">
         <span class="label">${setting.label}</span>
-        <input type="color" value="${value}" data-key="${setting.key}">
+        <input type="color" value="${value}" data-key="${setting.key}" data-default="${setting.defaultHex}">
         <span class="hex">${value}</span>
         <button class="reset" data-key="${setting.key}" title="Reset to default">↺</button>
     </div>`;
@@ -249,7 +321,7 @@ export class PreviewColorsPanel {
         const decimalFormatRows = DECIMAL_FORMAT_OPTIONS.map(opt => `
     <div class="row">
         <label class="radio-label">
-            <input type="radio" name="decimalFormat" value="${opt.value}" ${opt.value === currentDecimalFormat ? 'checked' : ''}>
+            <input type="radio" name="decimalFormat" value="${opt.value}" data-summary="${opt.example}" ${opt.value === currentDecimalFormat ? 'checked' : ''}>
             ${opt.label} — <span class="hex">${opt.example}</span>
         </label>
     </div>`).join('');
@@ -258,7 +330,7 @@ export class PreviewColorsPanel {
         const newWindowModeRows = NEW_WINDOW_MODE_OPTIONS.map(opt => `
     <div class="row">
         <label class="radio-label">
-            <input type="radio" name="newWindowMode" value="${opt.value}" ${opt.value === currentNewWindowMode ? 'checked' : ''}>
+            <input type="radio" name="newWindowMode" value="${opt.value}" data-summary="${opt.label}" ${opt.value === currentNewWindowMode ? 'checked' : ''}>
             ${opt.label}
         </label>
     </div>`).join('');
@@ -267,7 +339,7 @@ export class PreviewColorsPanel {
         const displayTypeRows = DISPLAY_TYPE_OPTIONS.map(opt => `
     <div class="row">
         <label class="radio-label">
-            <input type="radio" name="displayType" value="${opt.value}" ${opt.value === currentDisplayType ? 'checked' : ''}>
+            <input type="radio" name="displayType" value="${opt.value}" data-summary="${opt.label.split(' — ')[0]}" ${opt.value === currentDisplayType ? 'checked' : ''}>
             ${opt.label}
         </label>
     </div>`).join('');
@@ -276,10 +348,86 @@ export class PreviewColorsPanel {
         const dateSeparatorRows = DATE_SEPARATOR_OPTIONS.map(opt => `
     <div class="row">
         <label class="radio-label">
-            <input type="radio" name="dateSeparator" value="${opt.value}" ${opt.value === currentDateSeparator ? 'checked' : ''}>
+            <input type="radio" name="dateSeparator" value="${opt.value}" data-summary="${opt.example}" ${opt.value === currentDateSeparator ? 'checked' : ''}>
             ${opt.label} — <span class="hex">${opt.example}</span>
         </label>
     </div>`).join('');
+
+        const sections = {
+            colors: block('section', 'colors', 'Colors', `
+<p class="hint">Changes save immediately and apply to any open preview panel.</p>
+${rows}
+<button id="resetAll" class="btn-secondary">Reset All to Default</button>
+`),
+            decimalFormatSection: block('section', 'decimalFormatSection', 'Decimal Format', `
+<p class="hint">Decimal point and thousands separator used when previewing EDTCDE()-edited numeric fields. "Fetch from IBM i" also reads the user-defined edit codes (EDTCDE(5) to EDTCDE(9)), which only exist on the IBM i.</p>
+${decimalFormatRows}
+<div class="row" style="gap: 8px; margin-top: 8px;">
+    <button id="fetchDecimalFormat" class="btn-secondary" style="margin-top: 0;">Fetch from IBM i</button>
+    <button id="resetDecimalFormat" class="btn-secondary" style="margin-top: 0;">Reset to Default</button>
+</div>
+`),
+            dateSeparatorSection: block('section', 'dateSeparatorSection', 'Date Separator', `
+<p class="hint">Separator used when previewing EDTCDE(W)/EDTCDE(Y)-edited numeric fields.</p>
+${dateSeparatorRows}
+<div class="row" style="gap: 8px; margin-top: 8px;">
+    <button id="fetchDateSeparator" class="btn-secondary" style="margin-top: 0;">Fetch from IBM i</button>
+    <button id="resetDateSeparator" class="btn-secondary" style="margin-top: 0;">Reset to Default</button>
+</div>
+`),
+            newWindows: block('section', 'newWindows', 'Windows', `
+<p class="hint">How New Record creates a window, or a subfile in a window. Without asking, the window is created at its default size, to be sized and moved with the mouse in the preview, and its title is set afterwards with Change Window Title.</p>
+${newWindowModeRows}
+`),
+            newSubfiles: block('section', 'newSubfiles', 'Subfiles', `
+<p class="hint">What New Record writes on the control record of a subfile, in a window or not. Its size and page are asked for each time, starting from the ones here. Unchecking a keyword also leaves out its hidden fields. Indicators: 80 for on, N80 for off, blank for none.</p>
+<div id="newSubfileForm" data-summary="${this.newSubfileSummary()}">${newSubfileFormHtml(getNewSubfileSettings())}</div>
+<p class="error" id="newSubfileNotSaved" hidden>Not saved: correct the values marked above.</p>
+<button id="resetNewSubfile" class="btn-secondary">Reset to Default</button>
+<div class="source-preview">
+<p class="hint">What New Record will write:</p>
+<pre id="newSubfilePreview" tabindex="0">${this.newSubfilePreview().map(line => `<div>${line.replace(/&/g, '&amp;')}</div>`).join('')}</pre>
+</div>
+`),
+            displayTypeSection: block('section', 'displayTypeSection', 'Display Type', `
+<p class="hint">The kind of display the preview draws for. Selection fields (single and multiple choice) look different on each.</p>
+${displayTypeRows}
+`),
+            overlay: block('section', 'overlay', 'Overlay', `
+<p class="hint">Records shown dimmed behind the one being previewed.</p>
+<div class="row">
+    <label class="radio-label">
+        <input type="checkbox" id="overlaySubfilePair" ${getOverlaySubfilePair() ? 'checked' : ''}>
+        Show a subfile's detail and control records together
+    </label>
+</div>
+<div class="row">
+    <label class="radio-label">
+        <input type="checkbox" id="overlayKeepOnSwitch" ${getOverlayKeepOnSwitch() ? 'checked' : ''}>
+        Keep checked overlays when switching to another record
+    </label>
+</div>
+`),
+            moving: block('section', 'moving', 'Moving Elements', `
+<p class="hint">Dragging fields and constants in the preview. A relative position is a "+n" Position (n positions after the end of the element before it) or a blank Line (on the same row as it).</p>
+<div class="row">
+    <label class="radio-label">
+        <input type="checkbox" id="moveRelativeToFixed" ${getMoveRelativeToFixed() ? 'checked' : ''}>
+        Change relative positions to fixed ones when moving an element
+    </label>
+</div>
+<p class="hint">When unchecked, an element with a relative position stays relative: it can only be moved along its row, after the element before it, and its "+n" is written again.</p>
+`),
+            sourceEditor: block('section', 'sourceEditor', 'Source Editor', `
+<p class="hint">Help while editing the DDS source by hand.</p>
+<div class="row">
+    <label class="radio-label">
+        <input type="checkbox" id="columnRuler" ${getColumnRulerEnabled() ? 'checked' : ''}>
+        Show a column ruler above the line being edited (Shift+F4)
+    </label>
+</div>
+`)
+        };
 
         return `<!DOCTYPE html>
 <html lang="en">
@@ -292,10 +440,80 @@ export class PreviewColorsPanel {
         background: var(--vscode-editor-background);
         padding: 12px 16px;
     }
-    h2 {
+    summary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 4px;
         font-size: 13px;
+        cursor: pointer;
+        list-style: none;
+        border-radius: 3px;
+    }
+    summary::-webkit-details-marker {
+        display: none;
+    }
+    summary::before {
+        content: '▸';
+        flex: none;
+        width: 10px;
+        opacity: 0.8;
+    }
+    details[open] > summary::before {
+        content: '▾';
+    }
+    summary:hover {
+        background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+    }
+    summary:focus-visible {
+        outline: 1px solid var(--vscode-focusBorder, #007fd4);
+    }
+    summary .title {
+        flex: none;
         font-weight: 600;
-        margin: 0 0 4px 0;
+    }
+    summary .value {
+        flex: 1;
+        min-width: 0;
+        text-align: right;
+        font-size: 12px;
+        opacity: 0.7;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+${SUBFILE_FORM_STYLES}
+    .group {
+        border-bottom: 1px solid var(--vscode-input-border, #555555);
+        padding: 4px 0;
+    }
+    .group > .content {
+        padding-left: 14px;
+    }
+    .section > .content {
+        padding: 4px 4px 14px 22px;
+    }
+    /* Stays in sight while the form above it is scrolled. */
+    .source-preview {
+        position: sticky;
+        bottom: 0;
+        margin-top: 16px;
+        padding: 8px 0;
+        background: var(--vscode-editor-background);
+        border-top: 1px solid var(--vscode-input-border, #555555);
+    }
+    .source-preview p.hint {
+        margin-bottom: 6px;
+    }
+    .source-preview pre {
+        margin: 0;
+        padding: 6px 8px;
+        max-height: 35vh;
+        overflow: auto;
+        font-family: var(--vscode-editor-font-family, monospace);
+        font-size: 11px;
+        line-height: 1.35;
+        background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
     }
     p.hint {
         font-size: 12px;
@@ -359,92 +577,54 @@ export class PreviewColorsPanel {
         align-items: center;
         gap: 6px;
     }
-    hr.section {
-        border: none;
-        border-top: 1px solid var(--vscode-input-border, #555555);
-        margin: 20px 0;
-    }
 </style>
 </head>
 <body>
-<h2>Preview Colors</h2>
-<p class="hint">Changes save immediately and apply to any open preview panel.</p>
-${rows}
-<button id="resetAll" class="btn-secondary">Reset All to Default</button>
-
-<hr class="section">
-
-<h2>Decimal Format</h2>
-<p class="hint">Decimal point and thousands separator used when previewing EDTCDE()-edited numeric fields. "Fetch from IBM i" also reads the user-defined edit codes (EDTCDE(5) to EDTCDE(9)), which only exist on the IBM i.</p>
-${decimalFormatRows}
-<div class="row" style="gap: 8px; margin-top: 8px;">
-    <button id="fetchDecimalFormat" class="btn-secondary" style="margin-top: 0;">Fetch from IBM i</button>
-    <button id="resetDecimalFormat" class="btn-secondary" style="margin-top: 0;">Reset to Default</button>
-</div>
-
-<hr class="section">
-
-<h2>Date Separator</h2>
-<p class="hint">Separator used when previewing EDTCDE(W)/EDTCDE(Y)-edited numeric fields.</p>
-${dateSeparatorRows}
-<div class="row" style="gap: 8px; margin-top: 8px;">
-    <button id="fetchDateSeparator" class="btn-secondary" style="margin-top: 0;">Fetch from IBM i</button>
-    <button id="resetDateSeparator" class="btn-secondary" style="margin-top: 0;">Reset to Default</button>
-</div>
-
-<hr class="section">
-
-<h2>New Window Records</h2>
-<p class="hint">How New Record creates a window, or a subfile in a window. Without asking, the window is created at its default size, to be sized and moved with the mouse in the preview, and its title is set afterwards with Change Window Title.</p>
-${newWindowModeRows}
-
-<hr class="section">
-
-<h2>Display Type</h2>
-<p class="hint">The kind of display the preview draws for. Selection fields (single and multiple choice) look different on each.</p>
-${displayTypeRows}
-
-<hr class="section">
-
-<h2>Preview Overlay</h2>
-<p class="hint">Records shown dimmed behind the one being previewed.</p>
-<div class="row">
-    <label class="radio-label">
-        <input type="checkbox" id="overlaySubfilePair" ${getOverlaySubfilePair() ? 'checked' : ''}>
-        Show a subfile's detail and control records together
-    </label>
-</div>
-<div class="row">
-    <label class="radio-label">
-        <input type="checkbox" id="overlayKeepOnSwitch" ${getOverlayKeepOnSwitch() ? 'checked' : ''}>
-        Keep checked overlays when switching to another record
-    </label>
-</div>
-
-<hr class="section">
-
-<h2>Moving Elements</h2>
-<p class="hint">Dragging fields and constants in the preview. A relative position is a "+n" Position (n positions after the end of the element before it) or a blank Line (on the same row as it).</p>
-<div class="row">
-    <label class="radio-label">
-        <input type="checkbox" id="moveRelativeToFixed" ${getMoveRelativeToFixed() ? 'checked' : ''}>
-        Change relative positions to fixed ones when moving an element
-    </label>
-</div>
-<p class="hint">When unchecked, an element with a relative position stays relative: it can only be moved along its row, after the element before it, and its "+n" is written again.</p>
-
-<hr class="section">
-
-<h2>Source Editor</h2>
-<p class="hint">Help while editing the DDS source by hand.</p>
-<div class="row">
-    <label class="radio-label">
-        <input type="checkbox" id="columnRuler" ${getColumnRulerEnabled() ? 'checked' : ''}>
-        Show a column ruler above the line being edited (Shift+F4)
-    </label>
-</div>
+${block('group', 'groupNewRecords', 'New Records', sections.newWindows + sections.newSubfiles)}
+${block('group', 'groupPreview', 'Preview', sections.colors + sections.displayTypeSection + sections.overlay + sections.moving)}
+${block('group', 'groupNumbersDates', 'Numbers and Dates', sections.decimalFormatSection + sections.dateSeparatorSection)}
+<div class="group">${sections.sourceEditor}</div>
 <script>
     const vscode = acquireVsCodeApi();
+
+    // Each section's current value, read from its own controls, on its header.
+    const checkedOption = name => document.querySelector('input[name="' + name + '"]:checked')?.dataset.summary ?? '';
+    const isChecked = id => document.getElementById(id).checked;
+    const summaries = {
+        newWindows: () => checkedOption('newWindowMode'),
+        newSubfiles: () => document.getElementById('newSubfileForm').dataset.summary,
+        colors: () => {
+            const changed = [...document.querySelectorAll('input[type="color"]')]
+                .filter(input => input.value.toLowerCase() !== input.dataset.default.toLowerCase()).length;
+            return changed === 0 ? 'Default' : changed + ' changed';
+        },
+        displayTypeSection: () => checkedOption('displayType'),
+        overlay: () => [
+            isChecked('overlaySubfilePair') ? 'Subfile pair' : '',
+            isChecked('overlayKeepOnSwitch') ? 'Keep on switching' : ''
+        ].filter(Boolean).join(', ') || 'Off',
+        moving: () => isChecked('moveRelativeToFixed') ? 'Relative to fixed' : 'Keep relative',
+        decimalFormatSection: () => checkedOption('decimalFormat'),
+        dateSeparatorSection: () => checkedOption('dateSeparator'),
+        sourceEditor: () => isChecked('columnRuler') ? 'Column ruler on' : 'Column ruler off'
+    };
+    function updateSummaries() {
+        for (const [id, text] of Object.entries(summaries)) {
+            const value = document.querySelector('#' + id + ' > summary .value');
+            value.textContent = text();
+            value.title = value.textContent;
+        };
+    }
+    updateSummaries();
+    document.addEventListener('change', updateSummaries);
+
+    // What's open is remembered for the next time the panel opens. A <details> 'toggle' doesn't bubble.
+    document.querySelectorAll('details').forEach(details => {
+        details.addEventListener('toggle', () => {
+            const open = [...document.querySelectorAll('details[open]')].map(element => element.id);
+            vscode.postMessage({ type: 'setOpenSections', value: open });
+        });
+    });
 
     document.querySelectorAll('input[type="color"]').forEach(input => {
         // 'input' fires continuously while dragging inside the native picker — cheap enough for
@@ -525,6 +705,50 @@ ${displayTypeRows}
         });
     });
 
+${SUBFILE_FORM_SCRIPT}
+    subfileControls.forEach(control => {
+        control.addEventListener('change', () => {
+            updateSubfileRows();
+            vscode.postMessage({ type: 'setNewSubfile', values: subfileFormValues() });
+        });
+    });
+
+    document.getElementById('resetNewSubfile').addEventListener('click', () => {
+        vscode.postMessage({ type: 'resetNewSubfile' });
+    });
+
+    // Shows the new source, and brings its first changed line into view.
+    function updateNewSubfilePreview(lines) {
+        const preview = document.getElementById('newSubfilePreview');
+        const before = [...preview.children].map(line => line.textContent);
+        const changed = lines.findIndex((line, index) => line !== before[index]);
+        if (changed < 0 && lines.length === before.length) {
+            return;
+        };
+        preview.replaceChildren(...lines.map(text => Object.assign(document.createElement('div'), { textContent: text })));
+        const line = preview.children[changed < 0 ? lines.length - 1 : changed];
+        preview.scrollTop = line.offsetTop - preview.offsetTop - preview.clientHeight / 2;
+    }
+
+    function updateNewSubfile({ sent, values, errors, summary, preview }) {
+        updateNewSubfilePreview(preview);
+        subfileControls.forEach(control => {
+            const key = control.dataset.subfile;
+            // What was typed since the form was sent stays.
+            if (values && (!sent || subfileValue(control) === sent[key])) {
+                if (control.type === 'checkbox') {
+                    control.checked = values[key];
+                } else {
+                    control.value = values[key];
+                };
+            };
+        });
+        showSubfileErrors(errors);
+        document.getElementById('newSubfileNotSaved').hidden = Object.keys(errors).length === 0;
+        document.getElementById('newSubfileForm').dataset.summary = summary;
+        updateSubfileRows();
+    }
+
     // Reset/Fetch don't reload the panel's html (see updateDecimalFormatRadio's comment on the
     // extension side for why) — they instead send this message so the already-live radios get
     // updated directly, without depending on a reload happening at all.
@@ -551,6 +775,10 @@ ${displayTypeRows}
                 input.checked = input.value === event.data.value;
             });
         };
+        if (event.data?.type === 'updateNewSubfile') {
+            updateNewSubfile(event.data);
+        };
+        updateSummaries();
     });
 </script>
 </body>

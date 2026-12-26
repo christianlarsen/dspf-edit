@@ -248,6 +248,10 @@
         "title": "Change Window Title"
       },
       {
+        "command": "dspf-edit.subfile-settings",
+        "title": "Subfile Settings..."
+      },
+      {
         "command": "dspf-edit.hidden-fields",
         "title": "Hidden Fields..."
       },
@@ -320,6 +324,12 @@
         "category": "DSPF Edit"
       },
       {
+        "command": "dspf-edit.open-configuration",
+        "title": "Configuration",
+        "category": "DSPF Edit",
+        "icon": "$(gear)"
+      },
+      {
         "command": "dspf-edit.configure-preview-colors",
         "title": "Configure Preview Colors...",
         "category": "DSPF Edit"
@@ -371,6 +381,11 @@
           "command": "dspf-edit.collapse-tree",
           "when": "view == dspf-edit.schema-view",
           "group": "navigation@3"
+        },
+        {
+          "command": "dspf-edit.open-configuration",
+          "when": "view == dspf-edit.schema-view",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
@@ -483,6 +498,11 @@
           "command": "dspf-edit.add-buttons",
           "when": "view == dspf-edit.schema-view && viewItem =~ /\\brecord\\b/ && !dspf-edit.isMenu",
           "group": "records_navigation2@1"
+        },
+        {
+          "command": "dspf-edit.subfile-settings",
+          "when": "view == dspf-edit.schema-view && viewItem =~ /\\bsflctl\\b/",
+          "group": "records_navigation0@4"
         },
         {
           "command": "dspf-edit.add-commands-record",

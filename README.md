@@ -121,6 +121,7 @@ Everything DSPF-edit does is explained, step by step and with screenshots, in th
   - Add field, add constant, add "buttons" (constants for the record's command keys).
   - Command keys and indicators, as at file level; Change Input Default for the record.
   - Overlay (`OVERLAY`) and Return Cursor Location (`RTNCSRLOC`, and `SFLCSRRRN` on subfiles), creating and deleting their hidden fields.
+  - Subfile Settings: a subfile control record's size, page, keywords, indicators and hidden fields in one window, applied in one go.
   - Subfile control records: Add Commands Record, Subfile Drop/Fold (`SFLDROP`/`SFLFOLD`), Subfile End (`SFLEND`), Subfile Record Number (`SFLRCDNBR`), Subfile Columns (`SFLLIN`) and Subfile Messages (`SFLMSG`).
   - Window records: Change Window Size (every display size at once), Change Window Position and Change Window Title.
 
@@ -187,6 +188,7 @@ Through the [Code for i](https://marketplace.visualstudio.com/items?itemName=Hal
 ### 🎛️ Configuration panel
   - Preview colors, decimal format and date separator, and **Display Type** (graphical or text only).
   - How **New Record** creates windows: asking, at a fixed position, or relative to the cursor.
+  - What **New Record** writes on a subfile's control record: keywords, indicators and hidden fields.
   - Which records the preview overlays on its own, whether moving an element keeps its relative ("+n") position, and the column ruler.
 
 📖 Manual: [Configuration](https://christianlarsen.github.io/dspf-edit/guides/configuration/)

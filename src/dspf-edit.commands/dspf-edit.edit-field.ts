@@ -14,6 +14,7 @@ import { replaceKeywordTextInLines, findRecordEndInsertionPoint } from '../dspf-
 import { DDS_COL, replaceAt, formatPositionNumber, KEYWORD_LINE_PREFIX, getNameArea, getRowArea, getColArea } from '../dspf-edit.utils/dspf-edit.dds-line';
 import { removeWholeKeyword, reparseElement } from './dspf-edit.conditioned-keywords';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
+import { renameFieldInKeywords } from '../dspf-edit.utils/dspf-edit.field-references';
 import { insertHiddenField, usageOfLine } from './dspf-edit.hidden-fields';
 
 /**
@@ -391,9 +392,14 @@ export async function applyFieldEdit(editor: vscode.TextEditor, element: DdsFiel
     };
 
     await applyFieldChanges(editor, element, target.name, target.size, kindChanged ? target.isNumeric : undefined, usageChanged ? target.usage : undefined);
+    const renamedKeywords = await renameFieldInKeywords(editor, element.recordname, element.name, target.name);
+    if (!renamedKeywords) {
+        vscode.window.showWarningMessage(`Field '${element.name}' renamed to '${target.name}', but not in every keyword that uses it.`);
+        return true;
+    };
 
     const removalSummary = removedKeywords.length > 0 ? ` (removed ${removedKeywords.join(', ')})` : '';
-    const summary = target.name !== element.name ? `renamed to '${target.name}'`
+    const summary = target.name !== element.name ? `renamed to '${target.name}'${renamedKeywords.length > 0 ? `, also in ${renamedKeywords.join(', ')}` : ''}`
         : kindChanged ? `now ${target.isNumeric ? 'numeric' : 'alphanumeric'}, size ${sizeText(target.size.length, target.size.decimals)}`
         : usageChanged ? `now ${USAGE_LABELS[target.usage!].toLowerCase()}`
         : `now size ${sizeText(target.size.length, target.size.decimals)}`;

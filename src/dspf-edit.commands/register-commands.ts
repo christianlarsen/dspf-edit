@@ -40,6 +40,7 @@ import { fillConstant } from './dspf-edit.fill-constant';
 import { windowResize, windowPosition } from './dspf-edit.window-resize';
 import { windowTitle } from './dspf-edit.window-title';
 import { sortElements } from './dspf-edit.sort-elements';
+import { subfileSettings } from './dspf-edit.subfile-settings';
 import { hiddenFieldsWindow } from './dspf-edit.hidden-fields-window';
 import { copyField } from './dspf-edit.copy-field';
 import { removeElement } from './dspf-edit.remove-element';
@@ -73,6 +74,7 @@ export const commands = [
     { name: 'addOverlaySflEnd', handler: addOverlaySflEnd, needsTreeProvider: false },
     { name: 'addCursorLocation', handler: addCursorLocation, needsTreeProvider: false },
     { name: 'addSubfileRecordNumber', handler: addSubfileRecordNumber, needsTreeProvider: false },
+    { name: 'subfileSettings', handler: subfileSettings, needsTreeProvider: false },
     { name: 'subfileColumns', handler: subfileColumns, needsTreeProvider: false },
     { name: 'selectionFieldChoices', handler: selectionFieldChoices, needsTreeProvider: false },
     { name: 'addChginpdft', handler: addChginpdft, needsTreeProvider: false },
@@ -150,9 +152,10 @@ export function registerCommands(
             );
         }),
 
-        vscode.commands.registerCommand('dspf-edit.configure-preview-colors', () => {
-            PreviewColorsPanel.show();
-        })
+        // The Configuration button of the tree and of the preview: the panel as it was left.
+        vscode.commands.registerCommand('dspf-edit.open-configuration', () => PreviewColorsPanel.show()),
+
+        vscode.commands.registerCommand('dspf-edit.configure-preview-colors', () => PreviewColorsPanel.show(['groupPreview', 'colors']))
 
     );
 

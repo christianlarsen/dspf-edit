@@ -8,6 +8,8 @@ import * as vscode from 'vscode';
 import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { fieldsPerRecords, records, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { renameFieldInKeywords } from '../dspf-edit.utils/dspf-edit.field-references';
+import { renameRecordInKeywords } from '../dspf-edit.utils/dspf-edit.record-references';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // TYPE DEFINITIONS
@@ -115,10 +117,15 @@ async function handleRenameFieldCommand(node: DdsNode): Promise<void> {
         if (!(await executeFieldRename(editor, renameInfo))) {
             return;
         };
+        const keywords = await renameFieldInKeywords(editor, recordName, oldName, newName);
         await vscode.commands.executeCommand('cursorRight');
         await vscode.commands.executeCommand('cursorLeft');
 
-        vscode.window.showInformationMessage(`Field "${oldName}" renamed to "${newName}" successfully.`);
+        if (!keywords) {
+            vscode.window.showWarningMessage(`Field "${oldName}" renamed to "${newName}", but not in every keyword that uses it.`);
+            return;
+        };
+        vscode.window.showInformationMessage(`Field "${oldName}" renamed to "${newName}"${keywords.length > 0 ? `, also in ${keywords.join(', ')}` : ''}.`);
     });
 };
 
@@ -176,7 +183,12 @@ async function handleRenameRecordCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        vscode.window.showInformationMessage(`Record "${oldName}" renamed to "${newName}" successfully.`);
+        const keywords = oldName.toUpperCase() === newName ? [] : await renameRecordInKeywords(editor, oldName, newName);
+        if (!keywords) {
+            vscode.window.showWarningMessage(`Record "${oldName}" renamed to "${newName}", but not in every keyword that names it.`);
+            return;
+        };
+        vscode.window.showInformationMessage(`Record "${oldName}" renamed to "${newName}"${keywords.length > 0 ? `, also in ${keywords.join(', ')}` : ''}.`);
     });
 };
 

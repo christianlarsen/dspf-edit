@@ -25,6 +25,7 @@ import { getDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settin
 import { resolveRecordSizeForFormat, filterForActiveFormat, pickForActiveFormat, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { editWindowTitleForRecord } from '../dspf-edit.commands/dspf-edit.window-title';
 import { deleteUnusedWindowPositionFields } from '../dspf-edit.commands/dspf-edit.window-position-fields';
+import { SubfileSettingsPanel } from './dspf-edit.subfile-settings-panel';
 import { showHiddenFieldsWindow } from '../dspf-edit.commands/dspf-edit.hidden-fields-window';
 import { changeWindowPositionForRecord } from '../dspf-edit.commands/dspf-edit.window-resize';
 import { getConstantTextFromUser, insertNewConstant, updateExistingConstant } from '../dspf-edit.commands/dspf-edit.edit-constant';
@@ -2031,7 +2032,7 @@ export class RecordPreviewPanel {
                 // Configuration panel "beside" this one would silently drop focus mode (see
                 // 'focusModeChanged' in the injected script) instead of respecting it.
                 if (!RecordPreviewPanel.isFocusModeActive()) {
-                    await vscode.commands.executeCommand('dspf-edit.configure-preview-colors');
+                    await vscode.commands.executeCommand('dspf-edit.open-configuration');
                 };
                 return;
         };
@@ -2990,7 +2991,7 @@ export class RecordPreviewPanel {
      * Shows the record's actions menu: the "⋮ Actions" button with nothing selected.
      */
     private async showRecordMenu(): Promise<void> {
-        const options: (vscode.QuickPickItem & { action: 'hidden-fields' | 'paste' })[] = [];
+        const options: (vscode.QuickPickItem & { action: 'hidden-fields' | 'subfile-settings' | 'paste' })[] = [];
         const pasteOption = this.pasteOption();
         if (pasteOption) {
             options.push({ ...pasteOption, action: 'paste' });
@@ -2998,6 +2999,11 @@ export class RecordPreviewPanel {
         // A menu has no hidden fields
         if (!this.isMenu()) {
             options.push({ label: '$(eye-closed) Hidden Fields...', description: 'The fields of the record that are not displayed', action: 'hidden-fields' });
+        };
+        // Opening it beside the preview would end Focus mode, as with the Configuration panel
+        const isSubfileControl = findRecord(this.recordName)?.attributes?.some(attribute => /^SFLCTL\(/i.test(attribute.value.trim()));
+        if (isSubfileControl && !RecordPreviewPanel.isFocusModeActive()) {
+            options.push({ label: '$(settings) Subfile Settings...', description: 'Its keywords, indicators and hidden fields', action: 'subfile-settings' });
         };
         if (options.length === 0) {
             return;
@@ -3013,6 +3019,13 @@ export class RecordPreviewPanel {
 
         if (selection.action === 'paste') {
             this.startPastePlacement();
+            return;
+        };
+        if (selection.action === 'subfile-settings') {
+            const { document } = checkForEditorAndDocument();
+            if (document) {
+                SubfileSettingsPanel.show(document, this.recordName);
+            };
             return;
         };
 

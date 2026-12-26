@@ -12,6 +12,7 @@ const sources = path.resolve(here, '../sources');
 const work = path.resolve(here, '../.work');
 const outDir = path.join(work, 'ui', 'png');
 const { ExtensionState } = require(path.join(repo, 'out/dspf-edit.states/state.js'));
+const { setOpenConfigurationSections } = require(path.join(repo, 'out/dspf-edit.utils/dspf-edit.configuration-sections.js'));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** The test VS Code's window: the one whose process runs from .vscode-test (see winlist.swift). */
@@ -134,6 +135,9 @@ exports.run = async function () {
                 const position = new vscode.Position(scene.cursorLine - 1, 0);
                 editor.selection = new vscode.Selection(position, position);
                 await wait(300);
+            }
+            if (scene.openSections) {
+                await setOpenConfigurationSections(scene.openSections);
             }
             if (scene.command) {
                 // A picker stays open until it's answered: not awaited, unless the command returns at once

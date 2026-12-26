@@ -12,6 +12,7 @@ import { fileSizeAttributes, getAvailableDisplayFormats, recordExists } from '..
 import { RUNTIME_WINDOW_ORIGIN } from '../dspf-edit.parser/dspf-edit.parser';
 import { WindowPositionFields, collectWindowPositionFields, windowPositionFieldLines, windowStartText } from './dspf-edit.window-position-fields';
 import { getNewWindowMode, NEW_WINDOW_DEFAULT_SIZE, NEW_WINDOW_DEFAULT_START } from '../dspf-edit.utils/dspf-edit.new-window-settings';
+import { getNewSubfileSettings, newSubfileNeedsPaging, subfileControlFieldNames, subfileControlLines, subfileControlRecordLine, subfileSizeLines } from '../dspf-edit.utils/dspf-edit.new-subfile-settings';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 import { validateNumericRange } from '../dspf-edit.utils/dspf-edit.input-validation';
 
@@ -178,7 +179,7 @@ async function collectRecordConfiguration(needsDspsiz: boolean): Promise<NewReco
     let subfileConfig: SubfileConfig | undefined | null;
 
     if (recordType === 'WINDOW' || recordType === 'SFLWDW') {
-        windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? SUBFILE_CONTROL_FIELD_NAMES : []);
+        windowConfig = await collectWindowConfiguration(recordType === 'SFLWDW' ? subfileControlFieldNames(getNewSubfileSettings()) : []);
         if (!windowConfig) {
             return null;
         };
@@ -632,11 +633,15 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
         return null;
     };
 
+    const settings = getNewSubfileSettings();
+    const needsPaging = newSubfileNeedsPaging(settings);
+    const minSize = needsPaging ? 2 : 1;
     const size = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Size',
-        prompt: 'Enter total records in subfile (1-9999)',
+        prompt: `Enter total records in subfile (${minSize}-9999)`,
+        value: settings.size,
         placeHolder: '10',
-        validateInput: (value) => validateNumericRange(value, 1, 9999, "Subfile size")
+        validateInput: (value) => validateNumericRange(value, minSize, 9999, "Subfile size")
     });
     if (!size) {
         return null;
@@ -644,9 +649,12 @@ async function collectSubfileConfiguration(): Promise<SubfileConfig | null> {
 
     const page = await vscode.window.showInputBox({
         title: 'Subfile Configuration - Page Size',
-        prompt: 'Enter records per page (1-9999)',
+        prompt: needsPaging
+            ? `Enter records per page, fewer than the subfile's ${Number(size)}, as SFLDROP and SFLFOLD need it`
+            : 'Enter records per page (1-9999)',
+        value: settings.page,
         placeHolder: '9',
-        validateInput: (value) => validateNumericRange(value, 1, 9999, "Page size")
+        validateInput: (value) => validateNumericRange(value, 1, needsPaging ? Number(size) - 1 : 9999, "Page size")
     });
     if (!page) {
         return null;
@@ -694,24 +702,22 @@ function generateRecordLines(config: NewRecordConfig): string[] {
 
         case 'SFL':
             if (config.subfileConfig) {
-                lines.push(generateSubfileControlLine(config.name, config.subfileConfig));
-                lines.push(generateSubfileSizeLine(config.subfileConfig.size));
-                lines.push(generateSubfilePageLine(config.subfileConfig.page));
-                lines.push(...generateSubfileOtherLines());
+                lines.push(subfileControlRecordLine(config.name, config.subfileConfig.controlRecordName));
+                lines.push(...subfileSizeLines(String(config.subfileConfig.size), String(config.subfileConfig.page)));
+                lines.push(...subfileControlLines(getNewSubfileSettings()));
             }
             break;
 
         case 'SFLWDW':
             if (config.subfileConfig && config.windowConfig) {
-                lines.push(generateSubfileControlLine(config.name, config.subfileConfig));
+                lines.push(subfileControlRecordLine(config.name, config.subfileConfig.controlRecordName));
                 lines.push(...generateWindowLines(config.windowConfig.dimensionsByFormat));
                 if (config.windowConfig.title) {
                     lines.push(...generateWindowTitleLines(config.windowConfig.title));
                 }
                 lines.push(...generateWindowBorderLines());
-                lines.push(generateSubfileSizeLine(config.subfileConfig.size));
-                lines.push(generateSubfilePageLine(config.subfileConfig.page));
-                lines.push(...generateSubfileOtherLines());
+                lines.push(...subfileSizeLines(String(config.subfileConfig.size), String(config.subfileConfig.page)));
+                lines.push(...subfileControlLines(getNewSubfileSettings()));
                 lines.push(...windowPositionFieldLinesOf(config.windowConfig));
             }
             break;
@@ -816,70 +822,6 @@ function generateWindowBorderLines(): string[] {
     const baseLine = ' '.repeat(5) + 'A' + ' '.repeat(38) + 'WDWBORDER((*COLOR BLU) (*DSPATR RI)-';
     const continuationLine = ' '.repeat(5) + 'A' + ' '.repeat(39) + "(*CHAR '" + ' '.repeat(8) + "')) ";
     return [baseLine, continuationLine];
-};
-
-/**
- * Generates a subfile control record line.
- * @param subfileName - Name of the subfile record
- * @param config - Subfile configuration
- * @returns Formatted subfile control line
- */
-function generateSubfileControlLine(subfileName: string, config: SubfileConfig): string {
-    return ' '.repeat(5) + 'A' + ' '.repeat(10) + 'R ' + config.controlRecordName.padEnd(10, ' ') + 
-           ' '.repeat(16) + 'SFLCTL(' + subfileName.trim() + ')';
-};
-
-/**
- * Generates a subfile size specification line.
- * @param size - Subfile size
- * @returns Formatted SFLSIZ line
- */
-function generateSubfileSizeLine(size: number): string {
-    return ' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLSIZ(' + String(size).padStart(4, '0') + ')';
-};
-
-/**
- * Generates a subfile page specification line.
- * @param page - Page size
- * @returns Formatted SFLPAG line
- */
-function generateSubfilePageLine(page: number): string {
-    return ' '.repeat(5) + 'A' + ' '.repeat(38) + 'SFLPAG(' + String(page).padStart(4, '0') + ')';
-};
-
-/**
- * Generates rest of subfile control lines.
- * @returns Formatted lines with RTVCSRLOC, OVERLAY, SFLCSRRRN, SFLDSP, SFLDSPCTL, SFLCLR, SLFEND(*MORE)
- */
-/** The hidden fields generateSubfileOtherLines gives a new subfile control record. */
-const SUBFILE_CONTROL_FIELD_NAMES = ['NRR', 'NBR', 'WSRECNAM', 'WSFLDNAM', 'WSFLRRN'];
-
-function generateSubfileOtherLines(): string[] {
-    let lines : string[] = [];
-    const lineStart = ' '.repeat(5) + 'A' + ' '.repeat(38);
-    const lineStartField = ' '.repeat(5) + 'A' + ' '.repeat(12);
-
-    // Define lines
-    lines[0] = lineStart + 'OVERLAY';
-    lines[1] = lineStart + 'RTNCSRLOC(&WSRECNAM &WSFLDNAM)';
-    lines[2] = lineStart + 'SFLCSRRRN(&WSFLRRN)';
-    lines[3] = lineStart + 'SFLDSP';
-    lines[4] = lineStart + 'SFLDSPCTL';
-    lines[5] = lineStart + 'SFLCLR';
-    lines[6] = lineStart + 'SFLEND(*MORE)';
-    // Add indicators to SFLDSP, SFLDSPCTL, SFLCLR, SFLEND
-    lines[3] = lines[3].substring(0, 7) + 'N80' + lines[3].substring(10);
-    lines[4] = lines[4].substring(0, 7) + 'N80' + lines[4].substring(10);
-    lines[6] = lines[6].substring(0, 7) + 'N80' + lines[6].substring(10);
-    lines[5] = lines[5].substring(0, 8) + '80' + lines[5].substring(10);
-    // Add lines with hidden fields
-    lines[7] = lineStartField + 'NRR' + ' '.repeat(12) + '4S 0H';
-    lines[8] = lineStartField + 'NBR' + ' '.repeat(12) + '4S 0H';
-    lines[9] = lineStartField + 'WSRECNAM' + ' '.repeat(6) + '10A  H';
-    lines[10] = lineStartField + 'WSFLDNAM' + ' '.repeat(6) + '10A  H';
-    lines[11] = lineStartField + 'WSFLRRN' + ' '.repeat(8) + '5S 0H';
-
-    return lines;
 };
 
 // DOCUMENT INSERTION FUNCTIONS

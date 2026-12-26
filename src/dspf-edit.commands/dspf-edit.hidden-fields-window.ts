@@ -9,6 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { DdsField, FieldInfo, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { checkForEditorAndDocument } from '../dspf-edit.utils/dspf-edit.document';
+import { findKeywordsUsingField } from '../dspf-edit.utils/dspf-edit.field-references';
 import { collectNewHiddenField, insertNewField } from './dspf-edit.edit-field';
 
 /**
@@ -111,12 +112,10 @@ function definitionText(field: FieldInfo): string {
     return `${field.length}${type}${isNumeric ? ` ${field.decimals}` : ''}`;
 };
 
-/** The record keywords that name the field as a parameter (&NAME), e.g. "RTNCSRLOC(&RCD &FLD)". */
+/** The record's keywords that use the field, e.g. "RTNCSRLOC(&RCD &FLD)". */
 function recordKeywordsUsing(recordName: string, fieldName: string): string[] {
-    const pattern = new RegExp(`&${fieldName.replace(/[$#@]/g, '\\$&')}(?![A-Z0-9@#$_])`, 'i');
-    return (findRecord(recordName)?.attributes ?? [])
-        .map(attribute => attribute.value)
-        .filter(value => pattern.test(value));
+    const record = findRecord(recordName);
+    return record ? findKeywordsUsingField(record, fieldName).map(attribute => attribute.value) : [];
 };
 
 /**

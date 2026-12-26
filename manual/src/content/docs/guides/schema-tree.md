@@ -37,6 +37,7 @@ Each record node shows its own record-level attributes, and lists its constants 
 - **Change Window Position** (window records only) — moves the window without changing its size: fixed, relative to the cursor (`*DFT`), or at a line and/or position in fields.
 - **Change Window Title** (window records only) — targets the size currently being worked on, when the record declares more than one.
 - **Hidden Fields...** — the record's hidden fields in one window, to add, edit, copy or remove them. See [Hidden fields](/dspf-edit/guides/fields/#hidden-fields).
+- **Subfile Settings...** (subfile control records only) — its size, page, keywords, indicators and hidden fields in one window. See [Subfile settings](/dspf-edit/guides/subfiles/#subfile-settings).
 - **Sort elements.**
 - **Preview Screen Layout** — also available as an inline button on the record. See [Screen Preview](/dspf-edit/guides/screen-preview/).
 - **Preview in New Tab** — opens the record in a tab of its own; also available as an inline button. See [Several previews at once](/dspf-edit/guides/screen-preview/#several-previews-at-once).
@@ -92,3 +93,7 @@ Use **Filter Elements** to narrow the tree to a search term, and **Show All Elem
 After working with several records, many of them can be open at once. **Collapse to Records**, the button with the collapse icon in the panel's title bar, closes everything and leaves the list of records in sight, so you can pick the one to work with straight away.
 
 The [Screen Preview](/dspf-edit/guides/screen-preview/#staying-in-sync) keeps the tree tidy too: clicking an element of another record collapses the tree to its records first, then opens only that one.
+
+## Configuration
+
+The gear button in the panel's title bar opens the **⚙ Configuration** panel. It doesn't need a record or a preview, so you can set how new records are created before adding the first one. See [Configuration](/dspf-edit/guides/configuration/).
