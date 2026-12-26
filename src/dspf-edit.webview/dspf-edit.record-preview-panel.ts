@@ -2032,7 +2032,7 @@ export class RecordPreviewPanel {
                 // Configuration panel "beside" this one would silently drop focus mode (see
                 // 'focusModeChanged' in the injected script) instead of respecting it.
                 if (!RecordPreviewPanel.isFocusModeActive()) {
-                    await vscode.commands.executeCommand('dspf-edit.configure-preview-colors', 'configuration');
+                    await vscode.commands.executeCommand('dspf-edit.open-configuration');
                 };
                 return;
         };

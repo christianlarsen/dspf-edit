@@ -49,7 +49,7 @@ Each screenshot is a scene, named as its file in the manual:
   `button`, `click` with `additive`, `drag`, `marquee`) and the page's size (`windowSize`).
 - `ui/scenes.json`: the source (`file`, `testing05.dspf` if not given), the tree node selected
   (`select`: `record`, `element`, `file` or `records`), the command run (`command`, without
-  `dspf-edit.`), its `argument` instead of the node, the Configuration panel's sections open
+  `dspf-edit.`), the Configuration panel's sections open
   (`openSections`, by their ids), and the crop (`crop`: left, top, right, bottom, as fractions of the window).
 
 The sources are in `sources/`. They are invented examples: never use a real one (customers,

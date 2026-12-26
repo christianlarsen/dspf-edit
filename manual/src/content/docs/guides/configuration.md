@@ -5,6 +5,8 @@ description: Numeric formatting, new window and subfile records, preview overlay
 
 ![The Configuration panel, with the Colors section open and the current value of each closed section on its right](/dspf-edit/screenshots/ui-configuration.png)
 
+Open the panel with the gear button (**Configuration**) in the title bar of the **DSPF STRUCTURE** panel, which works before the file has any record, with **⚙ Configuration** in the [Screen Preview](/dspf-edit/guides/screen-preview/), or with **DSPF Edit: Configuration** in the Command Palette.
+
 The panel's settings are in sections that open and close with a click on their name: **New Records** (**Windows**, **Subfiles**), **Preview** (**Colors**, **Display Type**, **Overlay**, **Moving Elements**), **Numbers and Dates** (**Decimal Format**, **Date Separator**) and **Source Editor**. A closed section shows its current value on the right, and the panel remembers which ones you left open.
 
 ## Numeric (decimal) formatting

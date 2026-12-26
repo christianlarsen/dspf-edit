@@ -307,8 +307,7 @@
       "colors",
       "groupNumbersDates"
     ],
-    "command": "configure-preview-colors",
-    "argument": "configuration",
+    "command": "open-configuration",
     "await": true,
     "closeEditor": true,
     "crop": [
@@ -324,8 +323,7 @@
       "groupNewRecords",
       "newSubfiles"
     ],
-    "command": "configure-preview-colors",
-    "argument": "configuration",
+    "command": "open-configuration",
     "await": true,
     "closeEditor": true,
     "crop": [

@@ -141,7 +141,7 @@ exports.run = async function () {
             }
             if (scene.command) {
                 // A picker stays open until it's answered: not awaited, unless the command returns at once
-                const run = vscode.commands.executeCommand('dspf-edit.' + scene.command, scene.argument || node);
+                const run = vscode.commands.executeCommand('dspf-edit.' + scene.command, node);
                 if (scene.await) {
                     await run;
                 } else {

@@ -152,11 +152,10 @@ export function registerCommands(
             );
         }),
 
-        vscode.commands.registerCommand('dspf-edit.configure-preview-colors', async (from?: unknown) => {
-            // The preview's Configuration button opens the panel as it was left; the command, which
-            // is named after the colors, with them open.
-            await PreviewColorsPanel.show(from === 'configuration' ? [] : ['groupPreview', 'colors']);
-        })
+        // The Configuration button of the tree and of the preview: the panel as it was left.
+        vscode.commands.registerCommand('dspf-edit.open-configuration', () => PreviewColorsPanel.show()),
+
+        vscode.commands.registerCommand('dspf-edit.configure-preview-colors', () => PreviewColorsPanel.show(['groupPreview', 'colors']))
 
     );
 
