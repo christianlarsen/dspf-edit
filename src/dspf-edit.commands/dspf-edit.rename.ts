@@ -9,6 +9,7 @@ import { DdsNode } from '../dspf-edit.providers/dspf-edit.providers';
 import { applyWorkspaceEdit } from '../dspf-edit.utils/dspf-edit.workspace-edit';
 import { fieldsPerRecords, records, findRecord } from '../dspf-edit.model/dspf-edit.model';
 import { renameFieldInKeywords } from '../dspf-edit.utils/dspf-edit.field-references';
+import { renameRecordInKeywords } from '../dspf-edit.utils/dspf-edit.record-references';
 import { runWithDdsEditor } from '../dspf-edit.utils/dspf-edit.run-command';
 
 // TYPE DEFINITIONS
@@ -182,7 +183,12 @@ async function handleRenameRecordCommand(node: DdsNode): Promise<void> {
             return;
         };
 
-        vscode.window.showInformationMessage(`Record "${oldName}" renamed to "${newName}" successfully.`);
+        const keywords = oldName.toUpperCase() === newName ? [] : await renameRecordInKeywords(editor, oldName, newName);
+        if (!keywords) {
+            vscode.window.showWarningMessage(`Record "${oldName}" renamed to "${newName}", but not in every keyword that names it.`);
+            return;
+        };
+        vscode.window.showInformationMessage(`Record "${oldName}" renamed to "${newName}"${keywords.length > 0 ? `, also in ${keywords.join(', ')}` : ''}.`);
     });
 };
 

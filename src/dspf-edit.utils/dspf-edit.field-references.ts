@@ -50,26 +50,45 @@ export function findKeywordsUsingField(record: FieldsPerRecord, fieldName: strin
 };
 
 /**
- * After a field is renamed, changes its name in the record's keywords that use it.
+ * Changes a name in every keyword that has it.
+ * @param keywords - The keywords to look at, from the source as last parsed
+ * @param rename - Gives a keyword's text with the name changed, or the same text if it doesn't have it
  * @returns The names of the keywords changed, or undefined if one couldn't be
  */
-export async function renameFieldInKeywords(editor: vscode.TextEditor, recordName: string, oldName: string, newName: string): Promise<string[] | undefined> {
+export async function renameInKeywords(
+    editor: vscode.TextEditor,
+    keywords: () => AttributeWithIndicators[],
+    rename: (keyword: string) => string
+): Promise<string[] | undefined> {
     const changed: string[] = [];
-    if (oldName.toUpperCase() === newName.toUpperCase()) {
-        return changed;
-    };
     while (true) {
         // Read again each time: a longer name can make a keyword take one more line.
         parseDocument(editor.document.getText());
-        const record = findRecord(recordName);
-        const next = record && findKeywordsUsingField(record, oldName)[0];
+        const next = keywords().find(keyword => rename(keyword.value) !== keyword.value);
         if (!next) {
             return [...new Set(changed)];
         };
-        const text = renameFieldInKeyword(next.value, oldName, newName);
-        if (!(await replaceKeywordTextInLines(editor, next.lineIndex, next.lastLineIndex, next.value, text))) {
+        if (!(await replaceKeywordTextInLines(editor, next.lineIndex, next.lastLineIndex, next.value, rename(next.value)))) {
             return undefined;
         };
         changed.push(keywordName(next.value));
     };
+};
+
+/**
+ * After a field is renamed, changes its name in the record's keywords that use it.
+ * @returns The names of the keywords changed, or undefined if one couldn't be
+ */
+export async function renameFieldInKeywords(editor: vscode.TextEditor, recordName: string, oldName: string, newName: string): Promise<string[] | undefined> {
+    if (oldName.toUpperCase() === newName.toUpperCase()) {
+        return [];
+    };
+    return renameInKeywords(
+        editor,
+        () => {
+            const record = findRecord(recordName);
+            return record ? findKeywordsUsingField(record, oldName) : [];
+        },
+        keyword => renameFieldInKeyword(keyword, oldName, newName)
+    );
 };
