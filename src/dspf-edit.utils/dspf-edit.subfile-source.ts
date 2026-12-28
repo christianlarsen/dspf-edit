@@ -4,9 +4,10 @@
     utils/dspf-edit.subfile-source.ts
 */
 
-import { AttributeWithIndicators, FieldInfo, FieldsPerRecord, findRecord } from '../dspf-edit.model/dspf-edit.model';
+import { AttributeWithIndicators, FieldInfo, FieldsPerRecord, findRecord, getAvailableDisplayFormats } from '../dspf-edit.model/dspf-edit.model';
 import { getContinuationChar, joinContinuedKeywordParts, parseDocument } from '../dspf-edit.parser/dspf-edit.parser';
 import { DDS_COL, KEYWORD_LINE_PREFIX, getKeywordArea, getSpecArea, padToKeywordArea, replaceAt } from './dspf-edit.dds-line';
+import { writeDisplayFormatCondition } from './dspf-edit.display-size';
 import { findKeywordsUsingField, renameFieldInKeyword } from './dspf-edit.field-references';
 import {
     CURSOR_NAME_FIELD, CURSOR_RECORD_NUMBER_FIELD, HiddenFieldFormat, NewSubfileSettings, PROGRAM_FIELD,
@@ -16,8 +17,8 @@ import { findElementEnd, paginateKeywordText } from './dspf-edit.source-lines';
 
 /**
  * Reads the settings of a subfile control record from its source, and writes changes to them back.
- * Works on the source's lines, so that the Subfile Settings window applies everything it changes as
- * a single edit.
+ * Works on the source's lines, so that the Subfile Settings window writes a change, which can
+ * touch several lines, as a single edit.
  */
 
 // INTERFACES AND TYPES
@@ -28,27 +29,26 @@ type RecordKeywordId =
 /** SFLRCDNBR is a keyword of a field; the others are the record's. */
 export type SubfileKeywordId = RecordKeywordId | 'recordNumber';
 
-/** A hidden field of the control record that none of its keywords use. */
-export interface SubfileProgramField {
-    name: string;
-    /** "4S 0", "10A", "Referenced" */
-    definition: string;
-};
-
 export interface SubfileInSource {
     /** Its settings. What it doesn't have takes the given defaults, not included. programFields is empty. */
     settings: NewSubfileSettings;
     /** The keywords that can't be changed here, with the reason. */
     locked: Partial<Record<SubfileKeywordId, string>>;
-    programFields: SubfileProgramField[];
+    /** Whether it has SFLDSP, which has no 'include' in the settings. */
+    hasDisplay: boolean;
+    /** Its hidden fields that aren't a parameter of any keyword, such as NRR and NBR. */
+    programFields: FieldInfo[];
 };
 
 export interface SubfileChanges {
-    /** The settings wanted; its programFields are the ones to add. */
+    /** The settings wanted. Its programFields don't count. */
     settings: NewSubfileSettings;
     /** New names of the program's fields, by their current name. */
     renamedFields: Record<string, string>;
+    /** Hidden fields to delete. */
     removedFields: string[];
+    /** Whether to add SFLDSP if the record doesn't have it. */
+    addDisplay?: boolean;
 };
 
 // KEYWORDS
@@ -83,6 +83,20 @@ function keywordsLike(record: FieldsPerRecord, pattern: RegExp): AttributeWithIn
         .map(attribute => ({ ...attribute, lastLineIndex: attribute.lastLineIndex ?? attribute.lineIndex }));
 };
 
+/**
+ * The keyword's lines in effect for a display size. SFLSIZ and SFLPAG can have one for each: the one
+ * conditioned on it, or else the one without a condition.
+ */
+function keywordsInEffect(record: FieldsPerRecord, id: RecordKeywordId, displayFormat: string | undefined): AttributeWithIndicators[] {
+    const found = keywordsOf(record, id);
+    if (id !== 'size' && id !== 'page') {
+        return found;
+    };
+    const own = found.filter(keyword => keyword.displayFormat && keyword.displayFormat === displayFormat);
+    const shared = found.filter(keyword => !keyword.displayFormat);
+    return own.length > 0 ? own : shared.length > 0 ? shared : found;
+};
+
 /** The record's fields that have SFLRCDNBR, with the keyword. */
 function recordNumberFields(record: FieldsPerRecord): { field: FieldInfo; keyword: AttributeWithIndicators }[] {
     return record.fields.flatMap(field => field.attributes
@@ -93,6 +107,13 @@ function recordNumberFields(record: FieldsPerRecord): { field: FieldInfo; keywor
 /** The fields a keyword has as parameters: ['RCD', 'FLD'] for "RTNCSRLOC(&RCD &FLD)". */
 function parameterFields(keyword: string): string[] {
     return [...keyword.toUpperCase().matchAll(/&([A-Z0-9@#$_]+)/g)].map(match => match[1]);
+};
+
+/** A keyword as the settings write it, without its indicator: "SFLEND(*MORE)". */
+export function subfileKeywordText(settings: NewSubfileSettings, id: SubfileKeywordId): string {
+    return id === 'recordNumber' ? `${recordNumberKeyword(settings.recordNumber.options)} on ${settings.recordNumber.field}`
+        : id === 'initialize' ? settings.initialize.type
+        : KEYWORDS[id].text(settings);
 };
 
 /** Whether the settings have the keyword. SFLSIZ, SFLPAG and SFLDSP are always wanted. */
@@ -117,7 +138,7 @@ function parseRecord(lines: string[], recordName: string): FieldsPerRecord | und
 
 /** Why a keyword can't be changed with the settings' single value and indicator, if it can't. */
 function lockReason(id: SubfileKeywordId, found: AttributeWithIndicators[]): string | undefined {
-    if (found.some(keyword => keyword.displayFormat)) {
+    if (id !== 'size' && id !== 'page' && found.some(keyword => keyword.displayFormat)) {
         return 'It depends on the display size: change it in the source.';
     };
     if (found.length > 1) {
@@ -142,9 +163,10 @@ function conditionText(keyword: AttributeWithIndicators): string {
 /**
  * Reads a subfile control record's settings.
  * @param defaults - What to propose for the keywords it doesn't have
+ * @param displayFormat - The display size ('*DS4') to read SFLSIZ and SFLPAG for; the file's primary one if not given
  * @returns The settings, or undefined if there's no such record or it isn't a subfile control record
  */
-export function readSubfile(lines: string[], recordName: string, defaults: NewSubfileSettings): SubfileInSource | undefined {
+export function readSubfile(lines: string[], recordName: string, defaults: NewSubfileSettings, displayFormat?: string): SubfileInSource | undefined {
     const record = parseRecord(lines, recordName);
     if (!record || !record.attributes?.some(attribute => /^SFLCTL\(/i.test(attribute.value.trim()))) {
         return undefined;
@@ -156,7 +178,7 @@ export function readSubfile(lines: string[], recordName: string, defaults: NewSu
     const locked: SubfileInSource['locked'] = {};
 
     for (const id of KEYWORD_IDS) {
-        const found = keywordsOf(record, id);
+        const found = keywordsInEffect(record, id, displayFormat ?? getAvailableDisplayFormats()[0]?.name);
         const reason = lockReason(id, found);
         if (reason) {
             locked[id] = reason;
@@ -204,17 +226,9 @@ export function readSubfile(lines: string[], recordName: string, defaults: NewSu
         settings.recordNumber.options = ['CURSOR', '*TOP'].filter(option => options.includes(option)).join(' ');
     };
 
-    // SFLRCDNBR's field has its own row, unless there are several.
     const programFields = record.fields
-        .filter(field => !(recordNumbers.length === 1 && recordNumbers[0].field === field))
-        .filter(field => (field.usage ?? '').toUpperCase() === 'H' && findKeywordsUsingField(record, field.name).length === 0)
-        .map(field => ({ name: field.name.toUpperCase(), definition: definitionText(field) }));
-    return { settings, locked, programFields };
-};
-
-function definitionText(field: FieldInfo): string {
-    const type = (field.type || 'A').toUpperCase();
-    return field.referenced ? 'Referenced' : `${field.length}${type}${type !== 'A' && field.decimals !== undefined ? ` ${field.decimals}` : ''}`;
+        .filter(field => (field.usage ?? '').toUpperCase() === 'H' && findKeywordsUsingField(record, field.name).length === 0);
+    return { settings, locked, hasDisplay: keywordsOf(record, 'display').length > 0, programFields };
 };
 
 /** The fields the settings' keywords need, with how they have to be defined. */
@@ -256,9 +270,9 @@ function fitsRecordNumber(field: FieldInfo): boolean {
  * already has. A keyword being added can use a field that is already there, if it's defined as it
  * needs. By the control they were typed in; a program's field's is `field.NAME`.
  */
-export function findSubfileNameProblems(lines: string[], recordName: string, changes: SubfileChanges): Record<string, string> {
+export function findSubfileNameProblems(lines: string[], recordName: string, settings: NewSubfileSettings, renamedFields: Record<string, string> = {}): Record<string, string> {
     const problems: Record<string, string> = {};
-    const before = readSubfile(lines, recordName, changes.settings);
+    const before = readSubfile(lines, recordName, settings);
     const record = findRecord(recordName);
     if (!before || !record) {
         return problems;
@@ -267,8 +281,8 @@ export function findSubfileNameProblems(lines: string[], recordName: string, cha
     const taken = (name: string) => `${name} is already a field of ${recordName}.`;
     const wanted = new Set<string>();
     const add = (control: string, name: string, problem: string | undefined) => {
-        // SFLRCDNBR can go on one of the program's new fields.
-        const isShared = control === 'programFields' && changes.settings.recordNumber.include && name === changes.settings.recordNumber.field;
+        // SFLRCDNBR can be added to a field that is being renamed.
+        const isShared = control.startsWith('field.') && settings.recordNumber.include && name === settings.recordNumber.field && !before.settings.recordNumber.include;
         const repeated = wanted.has(name) && !isShared ? `${name} is used more than once here.` : undefined;
         wanted.add(name);
         if (problem ?? repeated) {
@@ -277,24 +291,19 @@ export function findSubfileNameProblems(lines: string[], recordName: string, cha
     };
 
     const currentNames = Object.fromEntries(keywordFields(before.settings).map(({ control, name }) => [control, name]));
-    for (const { id, control, name, format } of keywordFields(changes.settings)) {
+    for (const { id, control, name, format } of keywordFields(settings)) {
         const field = existing(name);
         if (currentNames[control] === name || !field) {
             add(control, name, undefined);
         } else if (currentNames[control] !== undefined) {
             add(control, name, taken(name));
         } else {
-            const isChanging = changes.removedFields.includes(name) || name in changes.renamedFields;
-            add(control, name, isChanging ? `${name} is being removed or renamed below.`
-                : (id === 'recordNumber' ? fitsRecordNumber(field) : fitsFormat(field, format)) ? undefined
+            add(control, name, (id === 'recordNumber' ? fitsRecordNumber(field) : fitsFormat(field, format)) ? undefined
                 : `${name} is already a field of ${recordName}, but not defined as this keyword needs.`);
         };
     };
-    for (const [oldName, name] of Object.entries(changes.renamedFields)) {
+    for (const [oldName, name] of Object.entries(renamedFields)) {
         add(`field.${oldName}`, name, existing(name) ? taken(name) : undefined);
-    };
-    for (const name of changes.settings.programFields) {
-        add('programFields', name, existing(name) ? taken(name) : undefined);
     };
     return problems;
 };
@@ -416,6 +425,26 @@ class SubfileEditor {
         };
     };
 
+    /**
+     * Changes SFLSIZ or SFLPAG for one display size. When both sizes share the line, each gets its
+     * own, so that the other one keeps its value. Only the secondary size's line has a condition:
+     * one on the primary size doesn't compile.
+     */
+    setTextForFormat(id: RecordKeywordId, newText: string, displayFormat: string | undefined): void {
+        const record = this.record();
+        const formats = getAvailableDisplayFormats().map(format => format.name);
+        const [primary, secondary] = formats;
+        const [keyword] = keywordsInEffect(record, id, displayFormat ?? primary);
+        const isShared = secondary !== undefined && keywordsOf(record, id).length === 1 && !keyword.displayFormat;
+        if (!isShared) {
+            this.setText(keyword, newText);
+            return;
+        };
+        const isPrimary = (displayFormat ?? primary) === primary;
+        const below = this.setText(keyword, isPrimary ? newText : keyword.value);
+        this.lines.splice(below, 0, writeDisplayFormatCondition(keywordLine(isPrimary ? keyword.value : newText), secondary));
+    };
+
     addKeyword(text: string, condition: string): void {
         this.lines.splice(this.endOf(this.record().startIndex), 0, keywordLine(text, condition));
     };
@@ -467,10 +496,11 @@ class SubfileEditor {
  * Writes the changes wanted to a subfile control record. Only what's different is touched.
  * @param lines - The whole source
  * @param defaults - The same defaults it was read with
+ * @param displayFormat - The same display size it was read for
  * @returns The new source, all of it
  */
-export function applySubfileChanges(lines: string[], recordName: string, changes: SubfileChanges, defaults: NewSubfileSettings): string[] {
-    const before = readSubfile(lines, recordName, defaults);
+export function applySubfileChanges(lines: string[], recordName: string, changes: SubfileChanges, defaults: NewSubfileSettings, displayFormat?: string): string[] {
+    const before = readSubfile(lines, recordName, defaults, displayFormat);
     if (!before) {
         return lines;
     };
@@ -478,14 +508,14 @@ export function applySubfileChanges(lines: string[], recordName: string, changes
     const editor = new SubfileEditor([...lines], recordName);
 
     const currentFields = Object.fromEntries(keywordFields(before.settings).map(field => [field.control, field.name]));
-    const renames = [
-        ...keywordFields(settings).filter(({ id }) => !before.locked[id]).map(({ control, name }) => [currentFields[control], name]),
-        ...Object.entries(changes.renamedFields)
-    ];
-    for (const [oldName, newName] of renames) {
-        if (oldName && oldName !== newName) {
-            editor.renameField(oldName, newName);
+    for (const { control, name } of keywordFields(settings).filter(({ id }) => !before.locked[id])) {
+        const oldName = currentFields[control];
+        if (oldName && oldName !== name) {
+            editor.renameField(oldName, name);
         };
+    };
+    for (const [oldName, name] of Object.entries(changes.renamedFields)) {
+        editor.renameField(oldName, name);
     };
 
     for (const id of KEYWORD_IDS) {
@@ -501,11 +531,15 @@ export function applySubfileChanges(lines: string[], recordName: string, changes
                 editor.setText(keyword, '');
             };
         } else if (!keyword) {
-            editor.addKeyword(text, condition ?? '');
+            if (id !== 'display' || changes.addDisplay) {
+                editor.addKeyword(text, condition ?? '');
+            };
         } else {
             // The names of RTNCSRLOC's and SFLCSRRRN's fields changed with the fields, above.
             const changesText = id !== 'cursorLocation' && id !== 'cursorRecordNumber' && text !== KEYWORDS[id].text(before.settings);
-            if (changesText) {
+            if (changesText && (id === 'size' || id === 'page')) {
+                editor.setTextForFormat(id, text, displayFormat);
+            } else if (changesText) {
                 editor.setText(keyword, text);
             };
             if (condition !== undefined && condition !== conditionOf(before.settings, id)) {
@@ -533,11 +567,7 @@ export function applySubfileChanges(lines: string[], recordName: string, changes
     };
 
     changes.removedFields.forEach(name => editor.removeField(name));
-    const needed = [
-        ...settings.programFields.map(name => ({ name, format: PROGRAM_FIELD })),
-        ...keywordFields(settings).filter(({ id }) => !before.locked[id])
-    ];
-    for (const { name, format } of needed) {
+    for (const { name, format } of keywordFields(settings).filter(({ id }) => !before.locked[id])) {
         if (!editor.hasField(name)) {
             editor.addField(name, format);
         };

@@ -25,8 +25,8 @@ import { getDisplayType } from '../dspf-edit.utils/dspf-edit.display-type-settin
 import { resolveRecordSizeForFormat, filterForActiveFormat, pickForActiveFormat, rewriteWindowDefinition, describeRuntimeWindowPlacement, windowPositionFieldNames, WindowDefinition } from '../dspf-edit.parser/dspf-edit.parser';
 import { editWindowTitleForRecord } from '../dspf-edit.commands/dspf-edit.window-title';
 import { deleteUnusedWindowPositionFields } from '../dspf-edit.commands/dspf-edit.window-position-fields';
-import { SubfileSettingsPanel } from './dspf-edit.subfile-settings-panel';
 import { showHiddenFieldsWindow } from '../dspf-edit.commands/dspf-edit.hidden-fields-window';
+import { showSubfileSettingsWindow } from '../dspf-edit.commands/dspf-edit.subfile-settings';
 import { changeWindowPositionForRecord } from '../dspf-edit.commands/dspf-edit.window-resize';
 import { getConstantTextFromUser, insertNewConstant, updateExistingConstant } from '../dspf-edit.commands/dspf-edit.edit-constant';
 import { addFieldAtPosition } from '../dspf-edit.commands/dspf-edit.edit-field';
@@ -3000,10 +3000,8 @@ export class RecordPreviewPanel {
         if (!this.isMenu()) {
             options.push({ label: '$(eye-closed) Hidden Fields...', description: 'The fields of the record that are not displayed', action: 'hidden-fields' });
         };
-        // Opening it beside the preview would end Focus mode, as with the Configuration panel
-        const isSubfileControl = findRecord(this.recordName)?.attributes?.some(attribute => /^SFLCTL\(/i.test(attribute.value.trim()));
-        if (isSubfileControl && !RecordPreviewPanel.isFocusModeActive()) {
-            options.push({ label: '$(settings) Subfile Settings...', description: 'Its keywords, indicators and hidden fields', action: 'subfile-settings' });
+        if (findRecord(this.recordName)?.attributes?.some(attribute => /^SFLCTL\(/i.test(attribute.value.trim()))) {
+            options.push({ label: '$(settings) Subfile Settings...', description: 'Its size, page, keywords and indicators', action: 'subfile-settings' });
         };
         if (options.length === 0) {
             return;
@@ -3022,14 +3020,10 @@ export class RecordPreviewPanel {
             return;
         };
         if (selection.action === 'subfile-settings') {
-            const { document } = checkForEditorAndDocument();
-            if (document) {
-                SubfileSettingsPanel.show(document, this.recordName);
-            };
-            return;
+            await showSubfileSettingsWindow(this.recordName);
+        } else {
+            await showHiddenFieldsWindow(this.recordName);
         };
-
-        await showHiddenFieldsWindow(this.recordName);
 
         const { editor } = checkForEditorAndDocument();
         if (editor) {

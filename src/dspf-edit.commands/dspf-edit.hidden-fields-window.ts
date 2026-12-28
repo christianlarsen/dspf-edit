@@ -103,7 +103,7 @@ function hiddenFieldsOf(recordName: string): FieldInfo[] {
 };
 
 /** How a hidden field's definition reads in the list: "10A", "4S 0", "Referenced". */
-function definitionText(field: FieldInfo): string {
+export function definitionText(field: FieldInfo): string {
     if (field.referenced) {
         return 'Referenced';
     };

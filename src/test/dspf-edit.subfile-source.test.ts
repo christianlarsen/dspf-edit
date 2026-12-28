@@ -26,7 +26,7 @@ suite('Subfile Settings: reading', () => {
         const subfile = readSubfile(source, 'CTL', D)!;
         assert.deepStrictEqual(subfile.settings, { ...D, size: '11', page: '10', programFields: [] });
         assert.deepStrictEqual(subfile.locked, {});
-        assert.deepStrictEqual(subfile.programFields, [{ name: 'NRR', definition: '4S 0' }, { name: 'NBR', definition: '4S 0' }]);
+        assert.strictEqual(subfile.hasDisplay, true);
         assert.strictEqual(readSubfile(source, 'SFL', D), undefined);
         assert.strictEqual(readSubfile(source, 'NONE', D), undefined);
     });
@@ -42,10 +42,10 @@ suite('Subfile Settings: reading', () => {
     test('what one value and one indicator cannot hold is locked', () => {
         const { locked } = readSubfile([
             ...before,
-            KW + 'SFLSIZ(&SIZ)', KW + 'SFLPAG(10)', '     A  *DS4'.padEnd(44) + 'SFLPAG(15)',
+            KW + 'SFLSIZ(&SIZ)', KW + 'SFLPAG(10)', KW + 'SFLPAG(12)', '     A  *DS4'.padEnd(44) + 'SFLCLR',
             '     A  01N02'.padEnd(44) + 'SFLDSP', conditioned('01', 'SFLEND(*MORE)'), conditioned('02', 'SFLEND(*PLUS)')
         ], 'CTL', D)!;
-        assert.deepStrictEqual(Object.keys(locked).sort(), ['display', 'end', 'page', 'size']);
+        assert.deepStrictEqual(Object.keys(locked).sort(), ['clear', 'display', 'end', 'page', 'size']);
     });
 });
 
@@ -95,15 +95,14 @@ suite('Subfile Settings: applying', () => {
     test('renaming, adding and removing fields', () => {
         const result = apply(source, s => {
             s.cursorRecordNumber.field = 'RRN';
-            s.programFields = ['TOTAL'];
-        }, { renamedFields: { NRR: 'LASTRRN' }, removedFields: ['NBR'] });
+            s.recordNumber = { include: true, field: 'TOTAL', options: '' };
+        }, { removedFields: ['NBR'] });
         assert.deepStrictEqual(difference(result, source), [
             KW + 'SFLCSRRRN(&RRN)',
-            '     A            LASTRRN        4S 0H',
             '     A            RRN            5S 0H',
-            '     A            TOTAL          4S 0H'
+            '     A            TOTAL          4S 0H'.padEnd(44) + 'SFLRCDNBR'
         ]);
-        assert.deepStrictEqual(difference(source, result).map(line => line.substring(18, 28).trim()).sort(), ['', 'NBR', 'NRR', 'WSFLRRN']);
+        assert.deepStrictEqual(difference(source, result).map(line => line.substring(18, 28).trim()).sort(), ['', 'NBR', 'WSFLRRN']);
         assert.deepStrictEqual(result.slice(-3), after);
     });
 
@@ -122,7 +121,13 @@ suite('Subfile Settings: applying', () => {
         // And back: the keyword and its fields are written again.
         const back = readSubfile(apply(result, s => { s.cursorLocation.include = true; }), 'CTL', D)!;
         assert.strictEqual(back.settings.cursorLocation.include, true);
-        assert.deepStrictEqual(back.programFields.map(field => field.name), ['NRR', 'NBR']);
+    });
+
+    test('SFLDSP is only added when asked for', () => {
+        const without = [...before, KW + 'SFLSIZ(11)', KW + 'SFLPAG(10)', ...after];
+        assert.strictEqual(readSubfile(without, 'CTL', D)!.hasDisplay, false);
+        assert.deepStrictEqual(difference(apply(without, s => { s.overlay.include = true; }), without), [KW + 'OVERLAY']);
+        assert.deepStrictEqual(difference(apply(without, () => undefined, { addDisplay: true }), without), [conditioned('N80', 'SFLDSP')]);
     });
 
     test('locked keywords stay as they are, comments before the next record too', () => {
@@ -153,7 +158,6 @@ suite('Subfile Settings: SFLINZ, SFLDLT and SFLRCDNBR', () => {
         assert.deepStrictEqual(added, source.map(line => line === NBR ? NBR.padEnd(44) + 'SFLRCDNBR(CURSOR)' : line));
         const subfile = readSubfile(added, 'CTL', D)!;
         assert.deepStrictEqual(subfile.settings.recordNumber, { include: true, field: 'NBR', options: 'CURSOR' });
-        assert.deepStrictEqual(subfile.programFields.map(field => field.name), ['NRR']);
 
         const created = apply(source, s => { s.recordNumber = { include: true, field: 'RCDNBR', options: '' }; });
         assert.deepStrictEqual(difference(created, source), ['     A            RCDNBR         4S 0H'.padEnd(44) + 'SFLRCDNBR']);
@@ -173,39 +177,71 @@ suite('Subfile Settings: SFLINZ, SFLDLT and SFLRCDNBR', () => {
     });
 
     test('a field that does not fit SFLRCDNBR', () => {
-        const problems = (field: string, programFields: string[] = []) => {
+        const problems = (field: string) => {
             const settings = structuredClone(readSubfile(source, 'CTL', D)!.settings);
             settings.recordNumber = { include: true, field, options: '' };
-            settings.programFields = programFields;
-            return Object.keys(findSubfileNameProblems(source, 'CTL', { settings, renamedFields: {}, removedFields: [] }));
+            return Object.keys(findSubfileNameProblems(source, 'CTL', settings));
         };
         assert.deepStrictEqual(problems('NBR'), []);
         assert.deepStrictEqual(problems('WSRECNAM'), ['recordNumber.field']);
-        assert.deepStrictEqual(problems('NEW', ['NEW']), []);
+        assert.deepStrictEqual(problems('NEW'), []);
+    });
+});
+
+suite('Subfile Settings: two display sizes', () => {
+    const DSPSIZ = KW + 'DSPSIZ(24 80 *DS3 27 132 *DS4)';
+    const onDS4 = (keyword: string) => '     A  *DS4'.padEnd(44) + keyword;
+    const change = (lines: string[], format: string, size: string, page: string) => {
+        const settings = structuredClone(readSubfile(lines, 'CTL', D, format)!.settings);
+        Object.assign(settings, { size, page });
+        return applySubfileChanges(lines, 'CTL', { settings, renamedFields: {}, removedFields: [] }, D, format);
+    };
+    const sizes = (lines: string[], format?: string) => {
+        const { settings, locked } = readSubfile(lines, 'CTL', D, format)!;
+        assert.deepStrictEqual(locked, {});
+        return [settings.size, settings.page];
+    };
+
+    test('a line for each size: only the one asked for changes', () => {
+        const lines = [DSPSIZ, ...before, KW + 'SFLSIZ(0010)', onDS4('SFLSIZ(0015)'), KW + 'SFLPAG(0009)', onDS4('SFLPAG(0014)'), KW + 'SFLDSP', ...after];
+        assert.deepStrictEqual([sizes(lines, '*DS3'), sizes(lines, '*DS4'), sizes(lines)], [['10', '9'], ['15', '14'], ['10', '9']]);
+        assert.deepStrictEqual(difference(change(lines, '*DS4', '20', '19'), lines), [onDS4('SFLSIZ(0020)'), onDS4('SFLPAG(0019)')]);
+        assert.deepStrictEqual(difference(change(lines, '*DS3', '8', '9'), lines), [KW + 'SFLSIZ(0008)']);
+        assert.deepStrictEqual(change(lines, '*DS4', '15', '14'), lines);
+    });
+
+    test('a line for both sizes gets split, and the other size keeps its value', () => {
+        const lines = [DSPSIZ, ...before, KW + 'SFLSIZ(0010) SFLPAG(0009)', KW + 'SFLDSP', ...after];
+        const wide = change(lines, '*DS4', '15', '14');
+        assert.deepStrictEqual(wide.slice(4, 8), [KW + 'SFLSIZ(0010) SFLPAG(0009)', onDS4('SFLPAG(0014)'), onDS4('SFLSIZ(0015)'), KW + 'SFLDSP']);
+        assert.deepStrictEqual([sizes(wide, '*DS3'), sizes(wide, '*DS4')], [['10', '9'], ['15', '14']]);
+        const normal = change(lines, '*DS3', '12', '9');
+        assert.deepStrictEqual(normal.slice(4, 7), [KW + 'SFLSIZ(0012) SFLPAG(0009)', onDS4('SFLSIZ(0010)'), KW + 'SFLDSP']);
+    });
+
+    test('with one size there is nothing to split', () => {
+        assert.strictEqual(change([KW + 'DSPSIZ(24 80 *DS3)', ...source], '*DS3', '12', '10').length, source.length + 1);
     });
 });
 
 suite('Subfile Settings: names', () => {
-    const problems = (change: (settings: NewSubfileSettings) => void, more: Partial<SubfileChanges> = {}, lines = source) => {
+    const problems = (change: (settings: NewSubfileSettings) => void, lines = source) => {
         const settings = structuredClone(readSubfile(lines, 'CTL', D)!.settings);
         change(settings);
-        return Object.keys(findSubfileNameProblems(lines, 'CTL', { settings, renamedFields: {}, removedFields: [], ...more }));
+        return Object.keys(findSubfileNameProblems(lines, 'CTL', settings));
     };
 
     test('a name another field has, or used twice', () => {
         assert.deepStrictEqual(problems(() => undefined), []);
         assert.deepStrictEqual(problems(s => { s.cursorRecordNumber.field = 'NRR'; }), ['cursorRecordNumber.field']);
-        assert.deepStrictEqual(problems(s => { s.programFields = ['NBR']; }), ['programFields']);
-        assert.deepStrictEqual(problems(s => { s.programFields = ['NEW']; }, { renamedFields: { NRR: 'NEW' } }), ['programFields']);
-        assert.deepStrictEqual(problems(() => undefined, { renamedFields: { NRR: 'WSRECNAM' } }), ['field.NRR']);
+        assert.deepStrictEqual(problems(s => { s.cursorLocation.recordField = 'NEW'; s.cursorLocation.nameField = 'NEW'; }), ['cursorLocation.nameField']);
     });
 
     test('a keyword being added can use a field already there, if it fits', () => {
         const without = source.filter(line => !line.includes('SFLCSRRRN'));
         const add = (field: string) => (s: NewSubfileSettings) => { s.cursorRecordNumber = { include: true, field }; };
-        assert.deepStrictEqual(problems(add('WSFLRRN'), {}, without), []);
-        assert.deepStrictEqual(problems(add('NRR'), {}, without), ['cursorRecordNumber.field']);
-        assert.deepStrictEqual(problems(add('WSFLRRN'), { removedFields: ['WSFLRRN'] }, without), ['cursorRecordNumber.field']);
+        assert.deepStrictEqual(problems(add('WSFLRRN'), without), []);
+        assert.deepStrictEqual(problems(add('NRR'), without), ['cursorRecordNumber.field']);
         assert.strictEqual(apply(without, add('WSFLRRN')).length, source.length);
     });
 });

@@ -17,7 +17,7 @@ export type NewSubfileFormResult =
     | { settings?: undefined; errors: Record<string, string> };
 
 /** One row of the form: a keyword (or the program's fields), with its controls. */
-interface FormRow {
+export interface SubfileRow {
     title: string;
     description: string;
     /** Its check box; without one, it's always written. */
@@ -28,7 +28,7 @@ interface FormRow {
 /** What the list shows for SFLRCDNBR without options, which are written as nothing. */
 const NO_OPTIONS = 'NONE';
 
-const ROWS: FormRow[] = [
+export const SUBFILE_ROWS: SubfileRow[] = [
     {
         title: 'SFLSIZ, SFLPAG', description: 'Proposed when asking for them. Blank for no proposal',
         controls: [
@@ -144,6 +144,20 @@ export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFo
         'recordNumber.options': settings.recordNumber.options || NO_OPTIONS,
         'programFields': settings.programFields.join(', ')
     };
+};
+
+/** The settings with the form's values, unchecked: to show how they read, not to write them. */
+export function settingsWithValues(settings: NewSubfileSettings, values: NewSubfileFormValues): NewSubfileSettings {
+    const result = structuredClone(settings) as unknown as Record<string, unknown>;
+    for (const [key, value] of Object.entries(values)) {
+        const [id, property] = key.split('.');
+        if (property) {
+            (result[id] as Record<string, unknown>)[property] = key === 'recordNumber.options' && value === NO_OPTIONS ? '' : value;
+        } else if (id !== 'programFields') {
+            result[id] = value;
+        };
+    };
+    return result as unknown as NewSubfileSettings;
 };
 
 /**
@@ -282,46 +296,24 @@ export function readNewSubfileForm(values: NewSubfileFormValues, asRead?: NewSub
 
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-/** What's different in the form of a subfile of the source. */
-export interface ExistingSubfileForm {
-    /** The rows that can't be changed, by the first part of their controls' keys, with the reason. */
-    locked: Partial<Record<string, string>>;
-    /** Html to go before the program's fields row, which there adds new ones. */
-    beforeProgramFields: string;
-};
-
-/** The rows whose text is different for a subfile of the source. */
-const EXISTING_ROWS: Record<string, Pick<FormRow, 'title' | 'description'>> = {
-    size: { title: 'SFLSIZ, SFLPAG', description: 'Records in the subfile, and in each page' },
-    programFields: { title: 'New fields', description: 'Hidden 4S 0 fields to add for the program, separated by commas' }
-};
-
 /** The form's rows. Each control carries its key in data-subfile, which the page's script reads. */
-export function newSubfileFormHtml(settings: NewSubfileSettings, existing?: ExistingSubfileForm): string {
+export function newSubfileFormHtml(settings: NewSubfileSettings): string {
     const values = newSubfileFormValues(settings);
-    return ROWS.map(eachRow => {
-        const row = existing ? { ...eachRow, ...EXISTING_ROWS[eachRow.controls[0].key] } : eachRow;
-        const reasonOf = (key: string) => existing?.locked[key.split('.')[0]];
-        const reasons = [...new Set(row.controls.map(({ key }) => reasonOf(key)).filter(Boolean))];
-        const before = existing && row.controls[0].key === 'programFields' ? existing.beforeProgramFields : '';
+    return SUBFILE_ROWS.map(row => {
         const controls = row.controls.map(({ key, label, kind, options = [] }) => {
             const value = escapeHtml(String(values[key]));
-            // A locked value can be longer than what can be typed there, as several indicators are.
-            const lock = reasonOf(key) ? `data-locked disabled style="min-width: ${value.length + 1}ch"` : '';
-            const listed = options.includes(String(values[key])) ? options : [value, ...options];
             const input = kind === 'select'
-                ? `<select data-subfile="${key}" ${lock}>${listed.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
-                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" ${lock} spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' || kind === 'number' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
+                ? `<select data-subfile="${key}">${options.map(type => `<option ${type === values[key] ? 'selected' : ''}>${type}</option>`).join('')}</select>`
+                : `<input type="text" class="${kind}" data-subfile="${key}" value="${value}" spellcheck="false" ${kind === 'indicator' ? 'maxlength="3"' : kind === 'key' || kind === 'number' ? 'maxlength="4"' : kind === 'name' ? 'maxlength="10"' : ''}>`;
             return `<label>${label} ${input}</label>`;
         }).join('\n');
         const checkbox = row.include
-            ? `<input type="checkbox" data-subfile="${row.include}" ${reasons.length > 0 ? 'disabled' : ''} ${values[row.include] ? 'checked' : ''}>`
+            ? `<input type="checkbox" data-subfile="${row.include}" ${values[row.include] ? 'checked' : ''}>`
             : '<span class="no-check"></span>';
-        return `${before}
+        return `
 <div class="subfile-row">
     <label class="keyword">${checkbox}<span><span class="hex">${row.title}</span><br><small>${row.description}</small></span></label>
     <div class="controls">${controls}</div>
-    ${reasons.length > 0 ? `<div class="locked">${reasons.join(' ')}</div>` : ''}
     <div class="error" hidden></div>
 </div>`;
     }).join('');
@@ -375,7 +367,6 @@ export const SUBFILE_FORM_STYLES = `    .subfile-row {
         font-size: 12px;
         color: var(--vscode-errorForeground, #f48771);
     }
-    .subfile-row .locked { flex-basis: 100%; padding-left: 27px; opacity: 0.8; font-style: italic; }
     .subfile-row .error { flex-basis: 100%; }`;
 
 /** What the form's page needs to work with it: its controls, their values, and showing what's wrong with them. */
@@ -387,7 +378,7 @@ export const SUBFILE_FORM_SCRIPT = `    const subfileControls = [...document.que
         document.querySelectorAll('.subfile-row').forEach(row => {
             const checkbox = row.querySelector('input[type="checkbox"]');
             row.querySelectorAll('.controls [data-subfile]').forEach(control => {
-                control.disabled = 'locked' in control.dataset || (!!checkbox && !checkbox.checked);
+                control.disabled = !!checkbox && !checkbox.checked;
             });
         });
     }
