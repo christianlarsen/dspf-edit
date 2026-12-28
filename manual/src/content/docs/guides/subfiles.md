@@ -13,19 +13,21 @@ Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [S
 
 ## Subfile settings
 
-**Subfile Settings...** lists what a subfile control record (`SFLCTL`) has: its size and page, and its subfile keywords with their indicators. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
+**Subfile Settings...** lists the subfile keywords and the hidden fields of a subfile control record (`SFLCTL`), each one checked if the record has it. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
 
 ![The Subfile Settings list of a subfile control record](/dspf-edit/screenshots/ui-subfile-settings.png)
 
-- **In the record** has the keywords already there. Select one to change it: each of its values is asked for, starting from the current one, and `Enter` keeps it. The trash button removes it. `SFLSIZ`, `SFLPAG` and `SFLDSP` can't be removed.
-- **Can be added** has the rest. Their values start from the ones set for [new subfile records](/dspf-edit/guides/configuration/#new-subfile-records).
-- **Hidden Fields...** opens [the record's hidden fields](/dspf-edit/guides/fields/#hidden-fields), such as `NRR` and `NBR`, to add, change or remove them.
-- Each change is written at once, and the list comes back until you press `Escape`. One undo takes back one change.
+- **Check** a keyword to add it, with the values and the indicator its row shows. They start from the ones set for [new subfile records](/dspf-edit/guides/configuration/#new-subfile-records). **Uncheck** it to take it out of the source.
+- The **pencil** at the end of a row changes its values, one after another: `Enter` keeps the current one.
+- **Hidden fields** has the ones that are for your program, such as `NRR` and `NBR`. The pencil renames them, and unchecking one removes it. To add one or change its size, use [Hidden Fields...](/dspf-edit/guides/fields/#hidden-fields).
+- Nothing is written until you press `Enter` or **OK**, which makes all the changes at once: one undo takes them all back. `Escape` leaves the source as it was.
+- In a file with [two display sizes](/dspf-edit/guides/display-sizes/), `SFLSIZ` and `SFLPAG` are those of the size selected in the [Screen Preview](/dspf-edit/guides/screen-preview/), which the title of the list says. Changing them leaves the other size as it was: if both sizes shared the line, each one gets its own. For the other size, select it in the preview and open the list again. Without a preview, it asks which size to use.
+- `SFLSIZ`, `SFLPAG` and `SFLDSP` can be changed but not unchecked, as a subfile needs them.
 - A new name for a keyword's field renames the field, also in the other keywords that use it. Adding a keyword creates its hidden fields, if the record doesn't have them.
 - `SFLDROP` and `SFLFOLD` must use the same key: changing one's key changes the other's too.
-- `SFLRCDNBR` can go on a field the record already has, if it's `S`, of up to 4 digits and with no decimals, or on a new one. To move it from one existing field to another, use **Subfile Record Number**.
-- Removing `RTNCSRLOC`, `SFLCSRRRN` or `SFLRCDNBR` asks whether to delete the hidden fields that are left unused, since your program may still use them.
-- A keyword with a lock can only be changed in the source, and the list says why: one with several indicators, one written more than once, one that depends on the display size, or an `SFLSIZ` set by the program in a field.
+- `SFLRCDNBR` can go on a field the record already has, if it's `S`, of up to 4 digits and with no decimals, or on a new one. Unchecking that field also unchecks `SFLRCDNBR`. To move it from one existing field to another, use **Subfile Record Number**.
+- Taking out `RTNCSRLOC` or `SFLCSRRRN` asks whether to delete the hidden fields that are left unused, since your program may still use them.
+- A keyword with a lock can only be changed in the source, and the list says why: one with several indicators, one written more than once, one other than `SFLSIZ` or `SFLPAG` that depends on the display size, or an `SFLSIZ` set by the program in a field.
 
 ## Subfile page rows
 

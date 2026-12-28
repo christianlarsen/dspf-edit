@@ -15,7 +15,7 @@ const source = [...before, KW + 'SFLSIZ(0011)', KW + 'SFLPAG(0010)', ...subfileC
 function apply(lines: string[], change: (settings: NewSubfileSettings) => void, more: Partial<SubfileChanges> = {}): string[] {
     const settings = structuredClone(readSubfile(lines, 'CTL', D)!.settings);
     change(settings);
-    return applySubfileChanges(lines, 'CTL', { settings, removedFields: [], ...more }, D);
+    return applySubfileChanges(lines, 'CTL', { settings, renamedFields: {}, removedFields: [], ...more }, D);
 };
 
 /** The lines of one source that aren't in the other. */
@@ -42,10 +42,10 @@ suite('Subfile Settings: reading', () => {
     test('what one value and one indicator cannot hold is locked', () => {
         const { locked } = readSubfile([
             ...before,
-            KW + 'SFLSIZ(&SIZ)', KW + 'SFLPAG(10)', '     A  *DS4'.padEnd(44) + 'SFLPAG(15)',
+            KW + 'SFLSIZ(&SIZ)', KW + 'SFLPAG(10)', KW + 'SFLPAG(12)', '     A  *DS4'.padEnd(44) + 'SFLCLR',
             '     A  01N02'.padEnd(44) + 'SFLDSP', conditioned('01', 'SFLEND(*MORE)'), conditioned('02', 'SFLEND(*PLUS)')
         ], 'CTL', D)!;
-        assert.deepStrictEqual(Object.keys(locked).sort(), ['display', 'end', 'page', 'size']);
+        assert.deepStrictEqual(Object.keys(locked).sort(), ['clear', 'display', 'end', 'page', 'size']);
     });
 });
 
@@ -114,7 +114,7 @@ suite('Subfile Settings: applying', () => {
         shared.splice(source.length - 3, 0, KW + 'ERRMSGID(USR0001 MYMSGF &WSRECNAM)');
         assert.deepStrictEqual(fieldsLeftUnused(shared, 'CTL', settings), ['WSFLDNAM']);
 
-        const result = applySubfileChanges(source, 'CTL', { settings, removedFields: ['WSRECNAM', 'WSFLDNAM'] }, D);
+        const result = applySubfileChanges(source, 'CTL', { settings, renamedFields: {}, removedFields: ['WSRECNAM', 'WSFLDNAM'] }, D);
         assert.deepStrictEqual(difference(result, source), []);
         assert.strictEqual(result.length, source.length - 3);
 
@@ -185,6 +185,42 @@ suite('Subfile Settings: SFLINZ, SFLDLT and SFLRCDNBR', () => {
         assert.deepStrictEqual(problems('NBR'), []);
         assert.deepStrictEqual(problems('WSRECNAM'), ['recordNumber.field']);
         assert.deepStrictEqual(problems('NEW'), []);
+    });
+});
+
+suite('Subfile Settings: two display sizes', () => {
+    const DSPSIZ = KW + 'DSPSIZ(24 80 *DS3 27 132 *DS4)';
+    const onDS4 = (keyword: string) => '     A  *DS4'.padEnd(44) + keyword;
+    const change = (lines: string[], format: string, size: string, page: string) => {
+        const settings = structuredClone(readSubfile(lines, 'CTL', D, format)!.settings);
+        Object.assign(settings, { size, page });
+        return applySubfileChanges(lines, 'CTL', { settings, renamedFields: {}, removedFields: [] }, D, format);
+    };
+    const sizes = (lines: string[], format?: string) => {
+        const { settings, locked } = readSubfile(lines, 'CTL', D, format)!;
+        assert.deepStrictEqual(locked, {});
+        return [settings.size, settings.page];
+    };
+
+    test('a line for each size: only the one asked for changes', () => {
+        const lines = [DSPSIZ, ...before, KW + 'SFLSIZ(0010)', onDS4('SFLSIZ(0015)'), KW + 'SFLPAG(0009)', onDS4('SFLPAG(0014)'), KW + 'SFLDSP', ...after];
+        assert.deepStrictEqual([sizes(lines, '*DS3'), sizes(lines, '*DS4'), sizes(lines)], [['10', '9'], ['15', '14'], ['10', '9']]);
+        assert.deepStrictEqual(difference(change(lines, '*DS4', '20', '19'), lines), [onDS4('SFLSIZ(0020)'), onDS4('SFLPAG(0019)')]);
+        assert.deepStrictEqual(difference(change(lines, '*DS3', '8', '9'), lines), [KW + 'SFLSIZ(0008)']);
+        assert.deepStrictEqual(change(lines, '*DS4', '15', '14'), lines);
+    });
+
+    test('a line for both sizes gets split, and the other size keeps its value', () => {
+        const lines = [DSPSIZ, ...before, KW + 'SFLSIZ(0010) SFLPAG(0009)', KW + 'SFLDSP', ...after];
+        const wide = change(lines, '*DS4', '15', '14');
+        assert.deepStrictEqual(wide.slice(4, 8), [KW + 'SFLSIZ(0010) SFLPAG(0009)', onDS4('SFLPAG(0014)'), onDS4('SFLSIZ(0015)'), KW + 'SFLDSP']);
+        assert.deepStrictEqual([sizes(wide, '*DS3'), sizes(wide, '*DS4')], [['10', '9'], ['15', '14']]);
+        const normal = change(lines, '*DS3', '12', '9');
+        assert.deepStrictEqual(normal.slice(4, 7), [KW + 'SFLSIZ(0012) SFLPAG(0009)', onDS4('SFLSIZ(0010)'), KW + 'SFLDSP']);
+    });
+
+    test('with one size there is nothing to split', () => {
+        assert.strictEqual(change([KW + 'DSPSIZ(24 80 *DS3)', ...source], '*DS3', '12', '10').length, source.length + 1);
     });
 });
 

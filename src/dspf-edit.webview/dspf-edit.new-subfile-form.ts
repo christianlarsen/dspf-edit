@@ -146,6 +146,20 @@ export function newSubfileFormValues(settings: NewSubfileSettings): NewSubfileFo
     };
 };
 
+/** The settings with the form's values, unchecked: to show how they read, not to write them. */
+export function settingsWithValues(settings: NewSubfileSettings, values: NewSubfileFormValues): NewSubfileSettings {
+    const result = structuredClone(settings) as unknown as Record<string, unknown>;
+    for (const [key, value] of Object.entries(values)) {
+        const [id, property] = key.split('.');
+        if (property) {
+            (result[id] as Record<string, unknown>)[property] = key === 'recordNumber.options' && value === NO_OPTIONS ? '' : value;
+        } else if (id !== 'programFields') {
+            result[id] = value;
+        };
+    };
+    return result as unknown as NewSubfileSettings;
+};
+
 /**
  * Reads the form into settings, checking what wouldn't compile: indicators, field names, and the
  * same field defined twice. What's wrong in an unchecked row doesn't count, as it isn't written: it
