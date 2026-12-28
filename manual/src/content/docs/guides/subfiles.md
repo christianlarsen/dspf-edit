@@ -13,18 +13,19 @@ Subfile (`SFL`/`SFLCTL`) records are recognized and rendered specially in the [S
 
 ## Subfile settings
 
-**Subfile Settings...** shows what a subfile control record (`SFLCTL`) has in one window: its size and page, its keywords with their indicators, and its hidden fields. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
+**Subfile Settings...** lists what a subfile control record (`SFLCTL`) has: its size and page, and its subfile keywords with their indicators. Right-click the record in the tree, or use **⋮ Actions** in its preview with nothing selected.
 
-![The Subfile Settings window for a subfile control record](/dspf-edit/screenshots/ui-subfile-settings.png)
+![The Subfile Settings list of a subfile control record](/dspf-edit/screenshots/ui-subfile-settings.png)
 
-- The rows are those of [New subfile records](/dspf-edit/guides/configuration/#new-subfile-records), with this subfile's values. Uncheck a keyword to take it out, or check one to add it.
-- Below them are the record's hidden fields that no keyword uses, such as `NRR` and `NBR`: change their name, or uncheck them to remove them. **New fields** adds more, as `4S 0`. To change a field's size or kind, use [Hidden Fields...](/dspf-edit/guides/fields/#hidden-fields).
-- A new name for a field also changes in the keywords that use it.
-- Nothing is written until you press **Apply**, which makes all the changes at once: one undo takes them all back. Values that aren't valid are marked, and nothing is applied until they're corrected. **Discard Changes** goes back to what the source has.
+- **In the record** has the keywords already there. Select one to change it: each of its values is asked for, starting from the current one, and `Enter` keeps it. The trash button removes it. `SFLSIZ`, `SFLPAG` and `SFLDSP` can't be removed.
+- **Can be added** has the rest. Their values start from the ones set for [new subfile records](/dspf-edit/guides/configuration/#new-subfile-records).
+- **Hidden Fields...** opens [the record's hidden fields](/dspf-edit/guides/fields/#hidden-fields), such as `NRR` and `NBR`, to add, change or remove them.
+- Each change is written at once, and the list comes back until you press `Escape`. One undo takes back one change.
+- A new name for a keyword's field renames the field, also in the other keywords that use it. Adding a keyword creates its hidden fields, if the record doesn't have them.
+- `SFLDROP` and `SFLFOLD` must use the same key: changing one's key changes the other's too.
 - `SFLRCDNBR` can go on a field the record already has, if it's `S`, of up to 4 digits and with no decimals, or on a new one. To move it from one existing field to another, use **Subfile Record Number**.
-- Taking out `RTNCSRLOC`, `SFLCSRRRN` or `SFLRCDNBR` asks whether to delete the hidden fields that are left unused, since your program may still use them.
-- Some keywords can only be changed in the source, and the window says why: one with several indicators, one written more than once, one that depends on the display size, or an `SFLSIZ` set by the program in a field.
-- If the source changes while the window is open, it shows the new values.
+- Removing `RTNCSRLOC`, `SFLCSRRRN` or `SFLRCDNBR` asks whether to delete the hidden fields that are left unused, since your program may still use them.
+- A keyword with a lock can only be changed in the source, and the list says why: one with several indicators, one written more than once, one that depends on the display size, or an `SFLSIZ` set by the program in a field.
 
 ## Subfile page rows
 
