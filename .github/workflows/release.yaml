@@ -35,7 +35,7 @@ jobs:
         run: vsce package
 
       - name: Publish to VS Code Marketplace
-        run: vsce publish -p $PUBLISHER_TOKEN --packagePath *.vsix
+        run: vsce publish -p $PUBLISHER_TOKEN --packagePath *.vsix --skip-duplicate
         env:
           PUBLISHER_TOKEN: ${{ secrets.PUBLISHER_TOKEN }}
 
